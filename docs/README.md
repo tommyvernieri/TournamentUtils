@@ -1,0 +1,14 @@
+# Pairing and arena assignment docs
+
+These docs support work on improving how players are grouped and how arenas
+(machines) are assigned in match-play pinball tournaments, using the code in
+this repository, which is the open-source utility library behind
+[Match Play Events](https://matchplay.events/) (MPE).
+
+| Doc | What it covers |
+| --- | --- |
+| [mpe-access-rules.md](mpe-access-rules.md) | **Read first.** The rules for how this project may and may not touch Match Play Events. |
+| [existing-code.md](existing-code.md) | What is in the repo today, how the grouping and arena classes work, and the issues found while reviewing them. |
+| [goals.md](goals.md) | What players and tournament directors want from pairings, turned into measurable targets. |
+| [benchmark-plan.md](benchmark-plan.md) | How to measure the behavior (quality) and performance (speed) of the current algorithms. |
+| [algorithm-improvement-plan.md](algorithm-improvement-plan.md) | How to design, evaluate, and ship improved algorithms. |

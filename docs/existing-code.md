@@ -1,0 +1,196 @@
+# What exists in this repository
+
+This repo is a fork of
+[`haugstrup/tournamentutils`](https://github.com/haugstrup/tournamentutils),
+the PHP utility library written by the author of Match Play Events. It is a
+plain PHP library (namespace `haugstrup\TournamentUtils`, PSR-4 autoloaded from
+`src/`), with PHPUnit tests in `tests/` and runnable examples in `example/`.
+There is no app, database, or network code: every class takes arrays in and
+returns arrays out.
+
+Reviewed at upstream commit `cfa66a9` ("Fix bad bracket map", 2026-03-19).
+
+## Inventory
+
+| Class | Kind | Summary |
+| --- | --- | --- |
+| `Base` | helper | Wraps `array_rand` and `shuffle` so tests can stub randomness. |
+| `RandomOptimizer` | helper | Generic "try N random solutions, keep the cheapest" loop. Subclasses implement `solution()` and `cost()`. Stops early on cost 0. |
+| **`BalancedPairing`** | grouping | Random-restart grouping that minimizes repeat opponents and repeat 3-player groups. Default 1000 iterations. |
+| **`BalancedGreedyPairing`** | grouping | Randomized greedy grouping with a richer cost. Default 100 iterations. |
+| **`BalancedArena`** | arenas | Random-restart arena assignment that minimizes repeat machine plays. Default 1000 iterations. |
+| **`BalancedGreedyArena`** | arenas | Randomized greedy arena assignment. Default 100 iterations. |
+| **`BalancedPlayerArenaPairing`** | both | Newest class (contributed July 2025): grouping and arena assignment in one greedy pass. |
+| `ArenaSelector` | arenas | Picks one arena for one group: random unplayed arena, else the least-played. |
+| `BalancedPlayerOrder` | order | Random-restart assignment of play order (positions 1 to 4) that balances how often each player gets each position. |
+| `AdjacentPairing`, `CrossPairing`, `SlaughterPairing` | seeded grouping | Classic deterministic seed-based pairings (1v2, 1v(n/2+1), 1vN). |
+| `RoundRobinPairing` | schedule | Single or double round robin schedules. |
+| `GroupTieredSwissPairing` | seeded grouping | Pinburgh-style tiered Swiss for 4-player groups, driven by hard-coded tier maps per player count (3 to 6 rounds, 16 to 160 players). |
+| `WCSGroups` | seeded grouping | Snake-like seeded groups with extras placed from the bottom or top. |
+| `HeadToHeadSwissPairing` | Swiss | Simple head-to-head Swiss within score groups. |
+| `HeadToHeadStrictSwissPairing` | Swiss | Head-to-head Swiss solved exactly as a maximum-weight matching (uses `MaxWeightMatching`). |
+| `MaxWeightMatching` | solver | PHP port of the Edmonds blossom maximum-weight matching algorithm, O(n³). |
+| `SingleEliminationBracket` | brackets | Bracket math, including double-bye maps. |
+| `GlickoCalculator` | ratings | Glicko rating updates, with a group-size adjustment for multiplayer games. |
+| `GolfHole` | scoring | Score-to-strokes conversion for golf-style formats. |
+
+The focus of this project is the bold classes: the "balanced" grouping and
+arena classes. Which classes MPE calls for which tournament formats is not
+visible from this repo and should be confirmed with the MPE author.
+
+## How the balanced classes work
+
+### Shared inputs
+
+All balanced classes take history as plain arrays built by the caller (MPE):
+
+- **Players:** `[id => player]`. The ids are what the history arrays refer to.
+- **Opponent history** (`previously_matched` / `opponent_counts`):
+  `[player_id => [opponent_id, opponent_id, ...]]`, with an opponent id listed
+  once per meeting.
+- **3-player history** (`three_player_group_counts`): `[player_id => count]`.
+- **Arena history** (`arena_plays` / `arena_counts`):
+  `[player_id => [arena_id => times_played]]`.
+- **Arenas:** a list of available arena ids. `amount` is how many games
+  (arenas) each group plays this round.
+- **Skip list** (arena classes): `"group_index,game_index"` strings for slots
+  that should not get an arena.
+
+Nothing carries a player rating or an arena category.
+
+### Group sizes
+
+With `group_size = 4`, every grouping class computes the number of 3-player
+groups from `player_count % 4` (0 → none, 3 → one, 2 → two, 1 → three), which
+is the per-round minimum. Small counts are special-cased: 5 players become a
+3 and a 2 in the two pairing classes, 6 is 3+3, and 9 is 3+3+3. With
+`group_size = 2` and an odd count, the pairing classes create a 1-player
+group (a bye), while `BalancedPlayerArenaPairing` creates a 3-player group.
+
+### `BalancedPairing` (random restarts)
+
+Each iteration shuffles players into groups with `array_rand`. The cost is:
+
+- for each ordered pair of players in a group: (times they have met)², and
+- for each player in a short group who already has a 3-player group:
+  (their 3-player count + 12)².
+
+The +12 makes a second 3-player group much more expensive than a repeat
+opponent. Players missing from the 3-player history pay nothing, but a player listed with a count of 0 still pays 12² = 144.
+It keeps the cheapest of 1000 random groupings. Because the search is blind,
+quality drops quickly as the field grows: the chance that a random grouping
+avoids all repeats is tiny for large fields late in an event.
+
+### `BalancedGreedyPairing` (randomized greedy)
+
+Each iteration shuffles the players, creates empty groups of the right sizes,
+then places players one at a time into whichever open group adds the least
+cost (stopping early on a zero-cost group). The group cost is:
+
+- for each unordered pair: (times met)²;
+- a "spread" penalty: if a player gets a repeat opponent, add the counts of
+  all their *other* past opponents, so players with many repeats already are
+  protected first; and
+- in short groups, (2 × 3-player count)² per player.
+
+It keeps the best of 100 iterations and returns groups with the 3-player
+groups last.
+
+### `BalancedArena` (random restarts)
+
+Each iteration shuffles groups and arenas and gives each group `amount`
+random distinct arenas, never using an arena twice in the same game slot.
+The cost is the sum over players and assigned arenas of (times played)². It
+keeps the best of 1000 iterations. When there are more groups than arenas,
+some groups get `null` (they wait for a machine).
+
+### `BalancedGreedyArena` (randomized greedy)
+
+For each game slot (`amount`), it shuffles arenas and groups, then gives each
+group the open arena with the lowest cost. A per-group skip list stops a
+group from getting the same arena twice. The cost per player is
+(times played this arena)², plus a spread penalty (the sum of their other
+arena counts) when the arena is a repeat for them. It keeps the best of 100
+iterations.
+
+### `BalancedPlayerArenaPairing` (combined greedy)
+
+This class places players one at a time like `BalancedGreedyPairing`. When a
+player would complete a group, it also tries up to 10 shuffled greedy arena
+assignments for that group and adds the arena cost to the decision. Arenas
+are reserved as soon as a group fills. It keeps the best of `iterations`
+(default 100) runs.
+
+## Issues found during review
+
+These were reproduced locally with small PHP scripts against `cfa66a9`.
+
+### Bugs in `BalancedPlayerArenaPairing`
+
+1. **Players are silently dropped at 5, 9, and 13 players** (group size 4).
+   A special case caps the number of groups (≤5 players → 1 group,
+   ≤9 → 2, ≤13 → 3) without matching the 3-player-group count, so:
+
+   | Players | Groups returned | Players left out |
+   | --- | --- | --- |
+   | 5 | [3] | 2 |
+   | 9 | [3, 3] | 3 |
+   | 13 | [3, 3, 3] | 4 |
+
+   The other two grouping classes return [3, 2], [3, 3, 3] and
+   [4, 3, 3, 3] for the same counts.
+2. **A group can get the same arena more than once** when `amount > 1`.
+   Each game slot is chosen independently with no per-group exclusion (unlike
+   `BalancedGreedyArena`). In one 16-player, 12-arena, 3-game run, 2 of 4
+   groups got a duplicate arena.
+3. **Odd head-to-head fields get a 3-player group** instead of a bye, which
+   differs from the other classes and from head-to-head formats.
+
+### Test issues
+
+- `BalancedPairingArenaIntegrationTest` and `BalancedPairingComparisonTest`
+  pass `array_keys($group)` to the arena classes. Groups are lists of player
+  values, so the keys are always `0..3`, not player ids. Arena history is
+  therefore recorded against positions, not players, and the comparison
+  numbers these tests print do not measure what they claim.
+- The comparison test asserts that the combined approach is never worse than
+  the separate approach. Both are randomized and unseeded, so this test can
+  be flaky.
+
+### Design limitations relative to the goals
+
+- **No arena categories.** Nothing can balance "old / mid / new" plays, so
+  IFPA category compliance is impossible today.
+- **No skill input.** Opponent variety is measured only by repeat counts. A
+  player can face the four strongest players in the field in every round with
+  zero cost.
+- **Pairing and arenas are mostly decided separately.** The grouping is fixed
+  before machines are considered, so a group of players who have all played
+  the same few machines can be formed even when a different grouping would
+  give everyone fresh machines.
+- **Single-round, myopic decisions.** Each round is optimized alone. Nothing
+  plans 3-player rotations or category quotas across the event.
+- **Search quality.** Random restarts and single-pass greedy have no local
+  improvement step (for example swapping two players between groups), so they
+  stop at the first decent solution and can miss easy improvements.
+- **Inconsistent cost functions.** The three grouping classes weight
+  3-player history differently ((c+12)², (2c)², (2c)²) and define the spread
+  penalty differently, so switching classes changes behavior in ways that are
+  hard to predict.
+- **Hard to reproduce.** The greedy classes call PHP's `shuffle()` directly
+  instead of `Base::shuffle()`, so tests cannot stub them. Seeding PHP's global
+  generator with `mt_srand()` does make runs repeatable, which the benchmark
+  harness will rely on.
+- **Hard-coded iteration counts** (1000 or 100) regardless of field size, so
+  run time and quality both depend on field size in ways nobody has measured.
+
+## Running the tests
+
+```sh
+composer install
+vendor/bin/phpunit
+```
+
+The suite was not run as part of this review because Composer could not
+download dependencies in the review environment; the issues above were
+reproduced with standalone scripts that load `src/` directly.

@@ -1,6 +1,8 @@
 # Tournament Utilities
 This is a handful of utility classes for handling group generation, seeding etc. for match-play tournaments
 
+See [docs/](docs/README.md) for a review of the grouping and arena assignment code, project goals, and plans for benchmarking and improving the algorithms.
+
 ## ArenaSelector
 Pretty naive arena selector. Input an array of arenas and the amount of times each have been played and an array of available arenas (each arena must be an object that implements a `getArenaId` method). The selector will pick a random arena that hasn't been played before or failing that the least played arena of the available ones. Example in `example/ArenaSelector`.
 
