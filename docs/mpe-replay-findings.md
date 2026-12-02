@@ -111,6 +111,35 @@ Side notes for later:
 - In both events, game index order follows standings (higher-scoring groups
   get lower game indexes in 70 to 100 percent of adjacent pairs).
 
+## Test events: same machine twice in a group, and starting a round early
+
+The owner ran two test events on MPE (fixtures in `fixtures/mpe-tests/`,
+kept out of the benchmark suite) to check a 2024 report that "Balanced" arena
+assignment sometimes gave a group the same machine for two of its games.
+
+| Event | Setup | Groups with the same machine twice |
+| --- | --- | --- |
+| 287023 | 16 players, 7 machines, 3 games per round, 4 rounds, Balanced / Balanced | 0 of 16 group-rounds |
+| 287025 | 16 players, 5 machines, 2 games per round, 6 rounds, Balanced / Balanced | 0 of 24 group-rounds |
+
+If each game's machine were picked on its own, the chance of seeing no
+duplicate at all would be about 0.04% (287023) and 0.5% (287025). So MPE
+today keeps a group off the same machine within a round, as both arena
+classes in this library do (`BalancedArena` since 2019,
+`BalancedGreedyArena` since July 2024). Repeat machine plays again match
+`BalancedArena` (287023: actual 92, `BalancedArena` median 92).
+
+**Starting a round before the last one finishes** (287025, round 6 started
+with 3 of round 5's 8 games still in progress): MPE assigned machines only
+from the machines that were free. Round 5 still occupied 3 of the 5
+machines, so only 2 were free. Two groups got both free machines (each
+playing them in the opposite order), and the other two groups got no
+machine yet. Presumably MPE assigns those games one at a time as
+machines free up, which matches `ArenaSelector` (pick the least-played
+available machine for one game). The event can't show whether pairing
+counted round 5's unfinished games, because with 16 players every pair had
+already met by round 6.
+
 ## API facts confirmed from real responses
 
 - The tournament object carries the settings directly: `seeding`,
