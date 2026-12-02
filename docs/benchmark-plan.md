@@ -60,8 +60,11 @@ A generator with these parameters:
   14, 15, and 4k+1 to 4k+3 at larger sizes).
 - **Rounds:** 3 to 20. **Games per round** (`amount`): 1 to 5.
 - **Arenas:** count relative to groups (scarce: fewer arenas than groups;
-  tight: about equal; plentiful: 2 to 3 times as many), with category labels
+  tight: about equal; plentiful: 2 to 3 times as many), with arena labels
   (for example old, mid, and new in even or uneven splits).
+- **Arena labels:** 2 to 4 labels (the typical range), with machine counts per
+  label that are both even and uneven (for example 10 new, 6 mid, 4 old), so
+  the "idle machines" problem in [goals.md](goals.md) shows up.
 - **Ratings:** normal or skewed distributions, to measure skill mixing.
 - **Churn:** late arrivals, withdrawals, and arenas going out of service
   mid-event. These are common in real events and are where myopic
@@ -76,7 +79,14 @@ arenas (ids and labels), and per-round attendance. Real pairings, if
 exported, give a "what MPE actually did" baseline to compare against.
 Only anonymized files get committed.
 
-A starter set: a weekly league night (about 16 to 30 players, 3 to 4 rounds),
+Fields the exporter needs (names as seen by the owner's companion client; see
+[mpe-api-data.md](mpe-api-data.md)): tournament `type`, `gamesPerRound`, and
+`arenaAssignment`; players with `tournamentPlayer.seed`, `status`, `labels`, and
+`claimedBy` (used to look up ratings); arenas with their tournament status and
+labels; rounds; and games with `roundId`, `arenaId`, `playerIds`, and
+`resultPositions`.
+
+A starter set: a weekly league night (about 16 to 30 players, 4 to 6 rounds),
 a large qualifying event (100+ players), and a small event with an odd count.
 
 ## 3. Metrics
@@ -90,7 +100,7 @@ spread across players):
 | 3-player groups | `three_player_groups_excess` vs the per-round minimum, `three_player_spread`, `three_player_overloaded` |
 | Opponent variety | `opponent_distinct_ratio`, `opponent_repeat_pairs`, `opponent_max_meetings`, `first_forced_repeat_round` vs the theoretical bound |
 | Skill variety | `sos_spread`, `sos_worst_gap`, `skill_band_coverage` |
-| IFPA categories | `category_violations`, `category_max_deviation` |
+| IFPA grouping rule | `category_violations`, `category_max_deviation`, `pairings_per_game`, `machine_idle_share`, `round_duration` (needs simulated game lengths per machine) |
 | Validity | dropped or duplicated players, invalid group sizes, arena double-booking, duplicate arena in a group (any nonzero value is a failure) |
 
 Where possible, compare against a **lower bound** so we know how much room is
@@ -101,6 +111,15 @@ small scenarios, an exact solver (see the
 the true optimum for a single round.
 
 ## 4. Performance measurements
+
+**The bar:** a new algorithm must be **as fast as or faster than the current
+default algorithm**. That applies to large tournaments and to the load of
+many small tournaments running at the same time on one server. Quality gains
+do not justify a slowdown. So every performance report compares against the
+current default on the same machine. Which classes MPE uses by default is
+not visible from the API. The benchmark assumes `BalancedGreedyPairing` plus
+`BalancedGreedyArena` (MPE's `arenaAssignment: balanced` setting) until the
+project owner confirms.
 
 - Wall time per round (`hrtime`), median and p95 across seeds, and peak memory
   (`memory_get_peak_usage`).
@@ -113,6 +132,13 @@ the true optimum for a single round.
 - **Early-exit effect:** `RandomOptimizer` stops on cost 0, so early rounds are
   fast and late rounds are slow. Report time per round number, not just
   totals.
+- **Concurrent small events:** run a batch of many small scenarios (for
+  example 200 leagues of 12 to 24 players) back to back and in parallel
+  processes, and report total CPU time and throughput (rounds per second).
+  This catches per-call overhead (setup, allocation, history scans) that a
+  single large event hides.
+- **CPU, not just wall time:** report `getrusage` CPU time as well, because
+  MPE pays for CPU across all tenants.
 - Run on a fixed PHP version (8.3) and record CPU and model in the results
   header. Treat results from different machines as non-comparable.
 

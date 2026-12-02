@@ -36,7 +36,7 @@ Reviewed at upstream commit `cfa66a9` ("Fix bad bracket map", 2026-03-19).
 
 The focus of this project is the bold classes: the "balanced" grouping and
 arena classes. Which classes MPE calls for which tournament formats is not
-visible from this repo and should be confirmed with the MPE author.
+visible from this repo or from the API (see [mpe-api-data.md](mpe-api-data.md)).
 
 ## How the balanced classes work
 
@@ -56,7 +56,7 @@ All balanced classes take history as plain arrays built by the caller (MPE):
 - **Skip list** (arena classes): `"group_index,game_index"` strings for slots
   that should not get an arena.
 
-Nothing carries a player rating or an arena category.
+Nothing carries a player rating or an arena label.
 
 ### Group sizes
 
@@ -159,8 +159,8 @@ These were reproduced locally with small PHP scripts against `cfa66a9`.
 
 ### Design limitations relative to the goals
 
-- **No arena categories.** Nothing can balance "old / mid / new" plays, so
-  IFPA category compliance is impossible today.
+- **No arena labels.** Nothing can balance "old / mid / new" plays, so
+  the IFPA machine-grouping rule cannot be enforced today.
 - **No skill input.** Opponent variety is measured only by repeat counts. A
   player can face the four strongest players in the field in every round with
   zero cost.
@@ -191,6 +191,7 @@ composer install
 vendor/bin/phpunit
 ```
 
-The suite was not run as part of this review because Composer could not
-download dependencies in the review environment; the issues above were
-reproduced with standalone scripts that load `src/` directly.
+All 85 tests pass at `cfa66a9`. The integration test's own output shows the
+seat-position bug described above ("Player 0 faced Player 1 20 times"). In
+environments where Composer's normal downloads stall,
+`composer install --prefer-source` works.

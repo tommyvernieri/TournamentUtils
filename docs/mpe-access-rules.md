@@ -9,7 +9,8 @@ assistant, must follow these rules.
 
 1. **Never access the MPE website directly.** No browsing, page fetching,
    scraping, crawling, headless-browser automation, or screenshotting of
-   `matchplay.events` or its subdomains.
+   `matchplay.events` or its subdomains. **One exception:** the public API
+   documentation at <https://docs.matchplay.events/> may be read.
 2. **The MPE API is the only allowed way to get MPE data.**
 3. **Only call the API from code that runs under the project owner's control:**
    - code running locally on the project owner's own machine, or
@@ -34,7 +35,18 @@ assistant, must follow these rules.
   file, and anonymizes it (player names replaced with stable opaque ids)
   before anything is shared or committed. Only anonymized fixtures may be
   committed.
-- **Be a good API citizen.** Cache responses locally, throttle requests, and
-  only fetch what the benchmark needs.
+- **Ratings data counts as MPE data.** Match Play ratings come from the API
+  (`GET /api/ratings?userIds=…`) or from MPE's published ratings CSV. Either
+  one is fetched only by the owner's tooling, never by an assistant.
+- **Be a good API citizen.** The documented limits are generally 120
+  requests per minute and 22,000 per day, with lower limits on some endpoints. Cache responses locally, throttle requests, and
+  only fetch what the benchmark needs. The project owner's
+  [TournamentCompanionForMatchPlay](https://github.com/tommyvernieri/TournamentCompanionForMatchPlay)
+  repo already has a throttled MPE client with a live-request safety switch
+  and a sample-data name scrubber. An exporter should reuse those.
+- **Nothing goes upstream without review.** Changes leave this fork for the
+  upstream `haugstrup/tournamentutils` repo only after the project owner has
+  reviewed a preview of the exact PR (see
+  [algorithm-improvement-plan.md](algorithm-improvement-plan.md#phase-4-deliver-upstream-only-after-owner-review)).
 - **When in doubt, don't fetch.** Ask the project owner, or work from data
   they provide.

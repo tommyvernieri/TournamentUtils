@@ -59,22 +59,52 @@ Today's balanced algorithms ignore skill entirely.
 
 ## What tournament directors want
 
-### 5. Comply with IFPA machine-category rules
-New IFPA rules require that players play the same number of machines from each
-category or label, for example "old", "mid", and "new" era games. Today
-arenas have no category information at all.
+### 5. Comply with the IFPA machine-grouping rule
+The IFPA rule, as provided by the project owner:
 
-- **Input:** a label per arena (one label per arena to start; supporting
-  several label sets later is a stretch goal).
-- **Target:** every player's count per label matches the required quota, as a
-  hard constraint. Where quotas cannot be met exactly (for example a round with
-  fewer games than labels), counts never differ by more than 1, and they come
-  out even by the end of the event.
-- **Metrics:** `category_violations` (players whose label counts break the
-  rule), `category_max_deviation`.
-- **Open question:** we need the exact IFPA rule text (which formats it
-  applies to, whether it is per round or per event, and how it handles odd
-  game counts) before treating any reading as final.
+> "Events with direct play qualifying that choose to not split machines into
+> groupings during qualifying will not be allowed to split them into
+> groupings for finals either (typically groupings are split per era). In
+> qualifying, all players must play from the same grouping of games each
+> round if groupings exist."
+
+**How MPE models it:** groupings are **arena labels**. An event that uses
+groupings typically has 2 to 4 labels (for example "old", "mid", "new"), and
+each label covers several machines. Every player should end up with the same
+mix of machines by label.
+
+**The hard part is machine throughput, not the assignment itself.** If a
+round uses only one label, the machines in the other labels sit idle while
+groups wait for machines in the active label. The common workaround is to
+play *n* games per round, where *n* is the number of labels, one game per
+label, and let groups start on different machines so they share machines
+within the round. That workaround costs opponent variety. For example, an
+event with 24 games and 3 labels runs as 8 rounds of 3 games (8 pairings)
+instead of 24 rounds of 1 game (24 pairings), so each player meets far fewer
+different opponents. It is also messy to run.
+
+- **Input:** `arena_labels` (`[arena_id => label]`) and the number of machines per
+  label.
+- **Targets:**
+  - *Compliance (hard):* in each round, every player plays the same label mix.
+    By the end of qualifying, every player has the same count per label.
+  - *Opponent variety under compliance:* get as many distinct pairings as
+    possible out of the event's games, rather than the n-times-fewer
+    pairings of the workaround.
+  - *Throughput:* keep machines in every label busy, with little waiting.
+  - *Machine variety within each label:* the goal 1 rules, applied per label.
+- **Metrics:** `category_violations` (rounds or players breaking the rule),
+  `category_max_deviation`, `pairings_per_game` (distinct pairings ÷ games each
+  player plays; 1.0 means a fresh grouping every game), `machine_idle_share`
+  (simulated share of machine-time idle), and `round_duration` (simulated time
+  to finish a round, given machine counts and game lengths).
+- **Open questions:**
+  - Does "the same grouping of games each round" allow a round in which
+    every group plays one game from each label in a different order (the
+    current workaround), and would it allow a round split into
+    label-specific waves?
+  - Is there a target for how even the label counts must be when the number
+    of games is not a multiple of the number of labels?
 
 ## Constraints that apply to every algorithm
 
@@ -82,11 +112,14 @@ arenas have no category information at all.
   are valid (4s and 3s for group play, 2s for head-to-head); no arena is used by
   two groups in the same game slot; no group plays the same arena twice in a
   round.
-- **Speed:** a round has to be generated while players wait. A working budget
-  is under 1 second for 200 players on typical server hardware; to be confirmed.
+- **Speed (hard requirement):** a new algorithm must be **as fast as or faster
+  than the current default algorithm**. That applies to large tournaments and
+  to many small tournaments running at the same time. Quality improvements
+  must fit inside the current algorithm's time and CPU cost; they cannot
+  trade speed for quality.
 - **Compatibility:** new algorithms should keep the current input and output
   shapes (or add new classes next to the old ones) so MPE can adopt them
   without a rewrite.
-- **Priority order when goals conflict (proposal):** validity, then IFPA
-  categories, then 3-player fairness, then opponent repeats, then machine
+- **Priority order when goals conflict (proposal):** validity, then the IFPA
+  grouping rule, then 3-player fairness, then opponent repeats, then machine
   variety, then skill balance. Each weight should be configurable.
