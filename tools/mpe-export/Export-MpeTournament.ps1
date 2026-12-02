@@ -52,11 +52,35 @@ $headers = @{ Authorization = "Bearer $token"; Accept = 'application/json' }
 
 # ---------- HTTP ----------
 
+# Throttling: at most one request every 2 seconds (30 per minute, a quarter
+# of the API's general 120 per minute limit). On 429 or 5xx, wait (honoring
+# Retry-After) and retry up to 3 times, then stop.
+$script:MinGapMs = 2000
+$script:LastRequest = [DateTime]::MinValue
+$script:RequestCount = 0
+
 function Invoke-Api([string]$path) {
-  Start-Sleep -Milliseconds 600   # stay far below 120 requests/minute
   $uri = "$BaseUrl$path"
-  Write-Host "  GET $path"
-  return Invoke-RestMethod -Uri $uri -Headers $headers -Method Get
+  for ($attempt = 1; $attempt -le 4; $attempt++) {
+    $elapsed = ([DateTime]::UtcNow - $script:LastRequest).TotalMilliseconds
+    if ($elapsed -lt $script:MinGapMs) { Start-Sleep -Milliseconds ([int]($script:MinGapMs - $elapsed)) }
+    $script:LastRequest = [DateTime]::UtcNow
+    $script:RequestCount++
+    Write-Host "  GET $path"
+    try {
+      return Invoke-RestMethod -Uri $uri -Headers $headers -Method Get
+    } catch {
+      $code = Get-StatusCode $_
+      if (($code -ne 429 -and $code -lt 500) -or $attempt -eq 4) { throw }
+      $wait = 30 * $attempt
+      try {
+        $ra = $_.Exception.Response.Headers['Retry-After']
+        if ($ra) { $wait = [Math]::Max($wait, [int]$ra) }
+      } catch { }
+      Write-Host "  HTTP $code, waiting $wait s before retrying"
+      Start-Sleep -Seconds $wait
+    }
+  }
 }
 
 function Get-StatusCode($err) {
@@ -75,7 +99,7 @@ function Get-AllPages([string]$path) {
   $all = New-Object System.Collections.ArrayList
   $pagesInfo = @()
   $prevFirst = $null
-  for ($page = 1; $page -le 200; $page++) {
+  for ($page = 1; $page -le 50; $page++) {
     $resp = Invoke-Api "$path${sep}page=$page"
     $items = Get-Items $resp
     if ($items.Count -eq 0) { break }
@@ -213,6 +237,8 @@ function Get-KeyList($obj) {
 
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 
+if ($TournamentId.Count -gt 20) { throw 'At most 20 tournaments per run, to keep the load on the API small.' }
+
 foreach ($tid in $TournamentId) {
   Write-Host "Tournament $tid"
 
@@ -309,3 +335,5 @@ foreach ($tid in $TournamentId) {
   [IO.File]::WriteAllText($file, $json, (New-Object Text.UTF8Encoding($false)))
   Write-Host "  wrote $file ($($games.Count) games, $($map.Count) players, $($warnings.Count) warnings)"
 }
+
+Write-Host "Done: $script:RequestCount API requests."

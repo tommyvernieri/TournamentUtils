@@ -21,3 +21,7 @@ powershell -ExecutionPolicy Bypass -File .\Export-MpeTournament.ps1 210709 20298
   before committing it.
 - `export.rawKeys` lists the field names of each object type, so field names
   can be confirmed without keeping raw data.
+- Throttled to at most one request every 2 seconds (30 per minute, a quarter
+  of the API's general limit), at most 20 tournaments and 50 pages per list
+  per run. A 429 or 5xx waits (honoring `Retry-After`) and retries up to 3
+  times. One tournament is about 5 requests.
