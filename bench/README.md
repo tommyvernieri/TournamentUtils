@@ -13,11 +13,14 @@ Plain PHP 8.3, no dependencies. Run from the repository root.
 | `php bench/check-labels.php [cases]` | Random-event checks for `LabelPlanner` and `LabelBanksArena` (valid buckets, equal final label counts, no double-booked machines). |
 | `php bench/label-banks-queue.php <fixture>` | Replays a real Label banks event through a queue model (machines shared within a slot make groups wait) and runs the label prototypes on the same field. |
 | `php bench/check-fast-arena.php` | Checks that the speed-patched greedy arena class makes exactly the same choices as `src/BalancedGreedyArena.php`. |
+| `php bench/check-fair-pairing.php` | Checks `src/BalancedGreedyPairingFair.php`: same cost as the parent, same groups when the new rule can't apply, and a 3-player spread of at most 1 over random events. |
 | `php bench/replay.php fixtures/mpe/tournament-<id>.json` | Replays a real event and compares MPE's actual choices with each class ([docs/mpe-replay-findings.md](../docs/mpe-replay-findings.md)). |
 
-`--configs=baseline,greedy_arena,greedy_arena_fast,greedy_arena_spread,legacy,random` (label configurations: `label_banks_staggered`, `label_rounds_arena`, `label_rounds_planned`) picks the
+`--configs=baseline,greedy_arena,greedy_arena_fast,greedy_arena_spread,fair3,legacy,random` (label configurations: `label_banks_staggered`, `label_rounds_arena`, `label_rounds_planned`) picks the
 configurations (defined in `lib/Simulator.php`). `baseline` is MPE's current
-"Balanced" setup: `BalancedGreedyPairing` + `BalancedArena`.
+"Balanced" setup: `BalancedGreedyPairing` + `BalancedArena`. `fair3` is
+`BalancedGreedyPairingFair` + `BalancedArena` ([docs/three-player-groups.md](../docs/three-player-groups.md));
+`fair3_rate` passes rounds played explicitly (same results as `fair3`, which infers them), `fair3_gap2` uses the relaxed rule.
 
 Files:
 
