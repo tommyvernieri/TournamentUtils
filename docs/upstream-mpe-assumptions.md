@@ -1,0 +1,103 @@
+# How live MPE uses this library: what we know and what we assume
+
+Match Play Events (MPE) runs on private code that calls the classes in this
+library. We can't see that code. Everything below comes from three sources:
+
+- **Replay:** real events exported through the MPE API (by the owner, with
+  their own key) and replayed against each class in this repo
+  ([mpe-replay-findings.md](mpe-replay-findings.md)).
+- **Test event:** small events the owner ran on MPE on purpose to answer one
+  question (fixtures in `fixtures/mpe-tests/`).
+- **UI text:** what the tournament director settings and the "Start next
+  round" dialog say, from the owner's screenshots, plus the upstream git
+  history.
+
+Both upstream previews
+([greedy arena](upstream-preview-greedy-arena.md),
+[combined-algorithm fix](upstream-preview-combined-fix.md)) depend on the
+rows below. The point of this page is that the MPE author can read down the
+**Assumed** list and say "no, that's not how it works" before any change is
+reviewed on its merits.
+
+## Status labels
+
+| Label | Meaning |
+| --- | --- |
+| Confirmed | Several real events or a purpose-built test event fit this and rule out the alternative we checked. Still "consistent with", not proof of which file runs: MPE could run a private copy that differs. |
+| Owner | The project owner saw it in MPE's UI or was told it by the MPE author. Not checked against data. |
+| Inferred | Our best reading, with no direct evidence. |
+| Unknown | We have no evidence either way. |
+
+## Which file runs for each setting
+
+| MPE setting or situation | Library file we think runs | Status | Evidence |
+| --- | --- | --- | --- |
+| Player pairing: **Balanced pairing** | `BalancedGreedyPairing` | Confirmed | Replay of 4 events (233031, 282604, 272804, 255774): repeat opponent pairs fall inside the greedy class's range in 40 of 40 rounds, and inside `BalancedPairing`'s range in 9 of 40. 233031: 1 actual repeat, greedy median 0, `BalancedPairing` median 552. |
+| Arena assignment: **Balanced** | `BalancedArena` (random restarts), **not** `BalancedGreedyArena` | Confirmed | Replay of 6 events: repeat machine plays fall inside `BalancedArena`'s range in 58 of 69 rounds, inside `BalancedGreedyArena`'s in 18 of 69. 233031: 330 actual, `BalancedArena` median 302, greedy median 0. Test event 287023: actual 92, `BalancedArena` median 92. |
+| A group never gets the same machine twice in one round | Both arena classes already guarantee this | Confirmed | Test events 287023 and 287025: 0 of 40 group-rounds had a repeat. Picking each game's machine on its own would show none only 0.04% and 0.5% of the time. |
+| All games of a round start together | One call for the whole round | Confirmed | 202988: all 35 games of a round have the same start time. |
+| Director starts a round while some machines are still busy | Arenas given only from free machines; the rest of the groups get no machine and wait | Confirmed | Test event 287025, round 6: 2 of 5 machines free, two groups got both of them, the other two groups got none. |
+| A waiting group gets a machine later, when one frees up | `ArenaSelector` (one game, least-played free machine) | Inferred | Fits the behavior above and is the only one-game arena class here. Not tested: nobody watched a waiting game get its machine. |
+| Opponent history passed to pairing | Every game created in this tournament, finished or not | Confirmed | Test event 287025, round 7: "completed games only" is ruled out (actual cost 371 against a simulated range of 282 to 301). Can't separate "games with a machine" from "all games". |
+| Arena history passed to arena assignment | Same as opponent history (every game created) | Inferred | Only pairing was tested. |
+| `amount` passed to arena classes | The "Matches each round" setting (`gamesPerRound`) | Inferred | Matches the games per group seen in every export. |
+| `available_arenas` | Active machines not currently in use | Inferred | Inactive machines never show up in new games; busy ones don't either (287025). Machines turned off part way through can't be seen in exports. |
+| Arena assignment: **Label banks** (API `category_banks`) | Private code, not in this repo | Owner + Replay | The director picks a label per game slot; every group plays that slot on a machine with that label (236037: game 1 `NEW`, game 2 `OLD`, game 3 `MID` in every round). Two groups sometimes share a machine in the same slot (236037: 2 times, 275183: 1 time), which neither arena class here ever does. |
+| Arena assignment: **Arena banks (balanced)** | Probably a balanced arena class choosing among bank ids | Inferred | No export uses it. |
+| **Balanced pairing / arenas across series** | The same balanced classes, with history from every event in the series | Inferred | Setting text only. No export uses it. |
+| Start next round: **Limit arenas to a category** | Filters `available_arenas` to one label, then the normal arena class | Inferred | Setting text only. |
+| Start next round: **Combined algorithm (experimental)** | `BalancedPlayerArenaPairing` | Owner | The checkbox text, and upstream history: the author merged it (PR #12, 2025-08-30) and renamed and reordered its arguments over the next two days, which suggests it was being wired into MPE. No export uses it, so how MPE calls it is unseen. |
+| Pace match play | Pairing like `BalancedGreedyPairing`, arenas like `BalancedArena` | Confirmed (one event) | 272804: pairing inside the greedy range 10 of 10 rounds, arenas inside `BalancedArena`'s range 8 of 10. |
+| Player pairing: **Swiss** | `AdjacentPairing` on current standings | Owner | |
+| Player pairing: **Tiered swiss** | `GroupTieredSwissPairing`, extended or replaced in private code | Replay | 202988 ran 20 tiered rounds, beyond the 3 to 6 round maps in this repo. A reminder that MPE's code is not always the same as this repo. |
+
+## Assumptions the previews rely on
+
+Each item says which preview depends on it and what changes if it's wrong.
+These are the questions for the MPE author.
+
+1. **MPE calls the library classes as they are in this repo** (upstream
+   `cfa66a9`), not private copies with different logic. Both previews.
+   If MPE has its own copy of `BalancedArena` or `BalancedPlayerArenaPairing`,
+   the patch would have to go there instead.
+2. **The "Balanced" arena setting constructs `BalancedArena` in one place**,
+   so switching to `BalancedGreedyArena` is a one-line change. Greedy arena
+   preview. If several code paths construct it (late assignment, series,
+   arena banks), each one would switch, or we should list which should.
+3. **Label banks doesn't call `BalancedArena`.** Greedy arena preview. The
+   machine sharing within a slot says it isn't using either arena class as
+   written. If it does call `BalancedArena` somewhere (for example per
+   group), the swap would change Label banks too.
+4. **Late assignment for a waiting group uses `ArenaSelector`, not
+   `BalancedArena`.** Greedy arena preview. If it uses `BalancedArena` with
+   one group, the swap changes that path too; `BalancedGreedyArena` accepts
+   the same input, so it would still work.
+5. **MPE leaves `BalancedArena`'s iteration count at the default (1000)
+   and sets `skip_list` the same way for both classes.** Greedy arena
+   preview. The speed comparison assumes the defaults.
+6. **Arena history counts every created game.** Greedy arena preview. The
+   tie-breaker toward the least-played machine sums `$arena_plays`, so it
+   counts whatever MPE passes. Nothing breaks either way.
+7. **The "Combined algorithm (experimental)" checkbox calls
+   `BalancedPlayerArenaPairing` with `group_size` 4 and `amount` =
+   `gamesPerRound`, and uses its groups and arenas as returned.**
+   Combined-fix preview. If MPE already guards against the 5, 9 and 13
+   player cases (for example, falls back to the separate classes, or checks
+   that every player was placed), users wouldn't have seen players go
+   missing, and the fix only matters for anyone else using the library.
+8. **When the checkbox is on, the round's pairing and arena settings are
+   not used.** Combined-fix preview. Doesn't change the fix, only how much
+   it matters.
+9. **Run time on MPE's servers scales like it does here** (PHP 8.3 CLI on a
+   shared cloud machine). Greedy arena preview. The claim is relative
+   (greedy-with-patch versus `BalancedArena`, same machine), so this matters
+   only if MPE's PHP setup favors one style of code a lot.
+
+## How the owner could check some of these without the author
+
+- Assumption 7: run a 9-player test event with "Combined algorithm
+  (experimental)" checked. If one group of 3 comes back and 3 players have
+  no game, the bug is live.
+- Assumption 4: in a test event, start a round early, then finish one game
+  on a busy machine and export again. If the waiting group's machine is the
+  least-played free one for its players, that fits `ArenaSelector`.

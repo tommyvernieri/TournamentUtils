@@ -126,7 +126,7 @@ If each game's machine were picked on its own, the chance of seeing no
 duplicate at all would be about 0.04% (287023) and 0.5% (287025). So MPE
 today keeps a group off the same machine within a round, as both arena
 classes in this library do (`BalancedArena` since 2019,
-`BalancedGreedyArena` since July 2024). Repeat machine plays again match
+`BalancedGreedyArena` since May 2024). Repeat machine plays again match
 `BalancedArena` (287023: actual 92, `BalancedArena` median 92).
 
 **Starting a round before the last one finishes** (287025, round 6 started

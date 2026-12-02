@@ -1,0 +1,125 @@
+# Preview: fixing `BalancedPlayerArenaPairing` upstream (not sent)
+
+This is a **preview for the project owner only**. Nothing goes upstream until
+the owner has reviewed it (see [mpe-access-rules.md](mpe-access-rules.md)).
+It shows what a pull request to `haugstrup/tournamentutils` would contain if
+the owner decides the fix for the "Combined algorithm (experimental)" class is
+worth sending.
+
+## What the pull request would change
+
+Two parts, so the author can take the first without the second.
+
+**Part 1 (the fix):** [upstream-preview-combined-fix.diff](upstream-preview-combined-fix.diff),
+2 files, applies cleanly to upstream `cfa66a9`.
+
+- `src/BalancedPlayerArenaPairing.php`
+  - **Every player gets a group.** Group sizes come from a new
+    `group_sizes()` method and always add up to the player count. Today, with
+    groups of 4, 5 players return one group of 3 (2 players left out), 9
+    return [3, 3] (3 left out) and 13 return [3, 3, 3] (4 left out). With the
+    fix they return [3, 2], [3, 3, 3] and [4, 3, 3, 3], the same as
+    `BalancedGreedyPairing`. With groups of 2, an odd count used to create
+    one group too many (5 players: slots for 2 + 2 + 3), which now becomes
+    [2, 3].
+  - **A group never gets the same machine twice in a round.** With more
+    than one game per round, each game's machine was picked on its own, so a
+    group could get the same machine twice (2 of 4 groups in one 16-player,
+    12-machine, 3-game run). Now a machine already given to the group is
+    skipped, as `BalancedGreedyArena` does.
+  - **The new 2-player group counts as short.** With groups of 4, the
+    3-player-group penalty now also applies to the 2-player group that
+    5 players produce. A 3-player group gets the penalty as before, for both
+    group sizes.
+- `tests/BalancedPlayerArenaPairingTest.php` (new): group sizes for 1 to 17
+  and 21 players with groups of 4, and 1 to 9 with groups of 2; every player
+  placed exactly once; every group has a machine at 5, 9 and 13 players; no
+  group gets a machine twice; no machine goes to two groups in the same game.
+
+**Part 2 (test fixes, optional):** [upstream-preview-combined-tests.diff](upstream-preview-combined-tests.diff),
+2 existing test files.
+
+- `BalancedPairingArenaIntegrationTest` and `BalancedPairingComparisonTest`
+  pass `array_keys($group)` to the arena classes. Groups hold player values,
+  so those keys are seat numbers (0 to 3), not player ids, and arena history
+  ends up recorded against seats. The fix maps each value back to its
+  player id.
+- With real ids, two assertions no longer hold, because they only held
+  because of the seat numbers: "combined is never worse than separate"
+  (separate usually reaches zero repeat opponents for 16 players over 5
+  rounds, combined doesn't) and "there must be some repeat opponents" (a
+  schedule with none exists, and the greedy classes find it). Part 2 removes
+  them and says why in a comment.
+
+Part 1 passes the existing upstream tests unchanged (90 tests, 15 runs in a
+row with no failure), so Part 2 isn't needed for Part 1 to land.
+
+## How this differs from the fork
+
+The fork's fix (commit `6d1c536`) also changed which groups count as short:
+it dropped the 3-player-group penalty for the 3-player group that an odd
+head-to-head field creates. Part 1 keeps that penalty, so the only behavior
+changes upstream are the three listed above. The fork should get the same
+one-line change.
+
+## What this assumes about MPE
+
+From [upstream-mpe-assumptions.md](upstream-mpe-assumptions.md), the rows
+this change depends on:
+
+| What | Status | Evidence |
+| --- | --- | --- |
+| The "Combined algorithm (experimental)" checkbox in the Start next round dialog runs `BalancedPlayerArenaPairing` | Owner | The checkbox text, and the author merging the class (PR #12) then renaming and reordering its arguments over the next two days. |
+| MPE calls it with groups of 4 and `amount` = matches per round, and uses the groups and machines it returns as they are | Assumed | No exported event used the checkbox, so we've never seen its output. |
+| When the checkbox is on, the round's pairing and arena settings are not used | Assumed | Setting text only. |
+| MPE runs the class as it is upstream, not a private copy | Assumed | Can't be checked from outside. |
+
+If MPE already guards against the 5, 9 and 13 player cases (for example by
+falling back to the separate classes), players never went missing on MPE and
+the fix matters only to other users of the library. The owner can check
+before sending: run a 9-player test event with the checkbox on and see
+whether 3 players get no game.
+
+## Draft pull request description
+
+> **Fix BalancedPlayerArenaPairing leaving players out at 5, 9 and 13 players**
+>
+> With groups of 4, `BalancedPlayerArenaPairing` caps the number of groups
+> for small fields, so 5 players come back as one group of 3, 9 as two groups
+> of 3 and 13 as three groups of 3. The players who don't fit are left out
+> with no error. With more than one game per round, a group can also get the
+> same machine twice, because each game's machine is chosen on its own.
+>
+> This PR:
+>
+> - computes group sizes so they always add up to the player count, using
+>   the same sizes as `BalancedGreedyPairing` (5 → 3 + 2, 9 → 3 + 3 + 3,
+>   13 → 4 + 3 + 3 + 3), and fixes the odd head-to-head case making one
+>   group too many;
+> - skips machines already given to the group, like `BalancedGreedyArena`;
+> - treats the 2-player group from a 5-player field as short in the cost;
+> - adds `tests/BalancedPlayerArenaPairingTest.php`.
+>
+> Nothing else changes: same constructor, same output shape, same cost
+> otherwise. All existing tests pass unchanged.
+>
+> **What I assumed about Match Play Events,** since I can't see that code.
+> Please correct any of these:
+>
+> 1. The "Combined algorithm (experimental)" checkbox runs this class, with
+>    groups of 4 and `amount` set to matches per round, and uses its output
+>    as is.
+> 2. MPE doesn't already work around the small-field case. If it does, this
+>    only matters for other users of the library.
+>
+> There's a separate, optional fix for the two existing comparison tests:
+> they pass seat numbers (`array_keys($group)`) to the arena classes instead
+> of player ids, so their arena history and printed numbers are off. Happy
+> to send it as its own PR.
+
+## Verification
+
+- `git apply --check` of both diffs against upstream `cfa66a9`: clean.
+- Upstream `cfa66a9` plus Part 1: `vendor/bin/phpunit` passes (90 tests) in
+  15 runs in a row, with the existing upstream test files unchanged.
+- Upstream `cfa66a9` plus Parts 1 and 2: passes (90 tests).
