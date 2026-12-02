@@ -9,11 +9,14 @@ Plain PHP 8.3, no dependencies. Run from the repository root.
 | `php bench/run.php --suite=leagues` | 200 small league nights back to back; CPU time and rounds per CPU second. |
 | `php bench/run.php --suite=all` | All three. |
 | `php bench/check-fast-arena.php` | Checks that the speed-patched greedy arena class makes exactly the same choices as `src/BalancedGreedyArena.php`. |
+| `php bench/check-fair-pairing.php` | Checks `src/BalancedGreedyPairingFair.php`: same cost as the parent, same groups when the new rule can't apply, and a 3-player spread of at most 1 over random events. |
 | `php bench/replay.php fixtures/mpe/tournament-<id>.json` | Replays a real event and compares MPE's actual choices with each class ([docs/mpe-replay-findings.md](../docs/mpe-replay-findings.md)). |
 
-`--configs=baseline,greedy_arena,greedy_arena_fast,greedy_arena_spread,legacy,random` picks the
+`--configs=baseline,greedy_arena,greedy_arena_fast,greedy_arena_spread,fair3,legacy,random` picks the
 configurations (defined in `lib/Simulator.php`). `baseline` is MPE's current
-"Balanced" setup: `BalancedGreedyPairing` + `BalancedArena`.
+"Balanced" setup: `BalancedGreedyPairing` + `BalancedArena`. `fair3` is
+`BalancedGreedyPairingFair` + `BalancedArena` ([docs/three-player-groups.md](../docs/three-player-groups.md));
+`fair3_rate` passes rounds played explicitly (same results as `fair3`, which infers them), `fair3_gap2` uses the relaxed rule.
 
 Files:
 
