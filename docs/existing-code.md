@@ -124,6 +124,9 @@ are reserved as soon as a group fills. It keeps the best of `iterations`
 ## Issues found during review
 
 These were reproduced locally with small PHP scripts against `cfa66a9`.
+Bugs 1 and 2 and the test issues are fixed in this fork, with regression
+tests in `tests/BalancedPlayerArenaPairingTest.php`. These fixes are not
+planned for upstream.
 
 ### Bugs in `BalancedPlayerArenaPairing`
 
@@ -144,7 +147,8 @@ These were reproduced locally with small PHP scripts against `cfa66a9`.
    `BalancedGreedyArena`). In one 16-player, 12-arena, 3-game run, 2 of 4
    groups got a duplicate arena.
 3. **Odd head-to-head fields get a 3-player group** instead of a bye, which
-   differs from the other classes and from head-to-head formats.
+   differs from the other classes and from head-to-head formats. Left as is,
+   because it may be intended; the fix kept this behavior.
 
 ### Test issues
 
@@ -153,9 +157,19 @@ These were reproduced locally with small PHP scripts against `cfa66a9`.
   values, so the keys are always `0..3`, not player ids. Arena history is
   therefore recorded against positions, not players, and the comparison
   numbers these tests print do not measure what they claim.
-- The comparison test asserts that the combined approach is never worse than
-  the separate approach. Both are randomized and unseeded, so this test can
-  be flaky.
+- The comparison test asserted that the combined approach is never worse than
+  the separate approach. That only held because of the `array_keys` bug.
+  With real player ids, the separate approach (`BalancedGreedyPairing` plus
+  `BalancedGreedyArena`) usually reaches **zero repeat opponents** for 16
+  players over 5 rounds. The combined approach typically gets several repeat
+  pairs. It does somewhat better on arena repeats (about 10 to 25 percent fewer
+  in five runs), but its total score was 33 to 87 percent worse in 4 of 5
+  runs. So the case for the combined class does not hold up yet. The
+  assertion has been replaced by a comment, and the benchmark will measure
+  this properly.
+- The integration test asserted that some opponent repeats must happen.
+  They don't have to: a no-repeat schedule exists for 16 players over 5
+  rounds, and the greedy classes find it, so that assertion was removed.
 
 ### Design limitations relative to the goals
 
