@@ -43,9 +43,29 @@ class BalancedGreedyPairingFair extends BalancedGreedyPairing
     /** Swap passes over the best greedy solution (0 turns them off). */
     public $swap_passes = 2;
 
-    public function __construct($list, $previously_matched = [], $group_size = 2, $three_player_group_counts = [])
+    /**
+     * Optional [player_id => rounds played so far in this event]. With it,
+     * short seats go by short groups per round played instead of by total,
+     * so a late arrival isn't pushed into short groups round after round to
+     * catch up with players who have played more rounds.
+     */
+    public $rounds_played = [];
+
+    /**
+     * 1: strict, nobody gets a second short group until everyone has had
+     * one. 2: a player may fall 2 behind when the usual cost prefers it (for
+     * example to avoid a repeat opponent), but never 3. Only counts are used
+     * in mode 2.
+     */
+    public $max_spread = 1;
+
+    /** @var array<string|int, float> player => what decides who sits short (count or rate) */
+    protected $short_key = [];
+
+    public function __construct($list, $previously_matched = [], $group_size = 2, $three_player_group_counts = [], $rounds_played = [])
     {
         parent::__construct($list, $previously_matched, $group_size, $three_player_group_counts);
+        $this->rounds_played = $rounds_played;
 
         foreach ($this->previously_matched as $id => $opponents) {
             $counts = array_count_values($opponents);
@@ -87,6 +107,53 @@ class BalancedGreedyPairingFair extends BalancedGreedyPairing
         return $sizes;
     }
 
+    /**
+     * What decides who sits short: the short-group count. With
+     * $rounds_played, a player who missed rounds is compared by their count
+     * scaled up to the rounds the longest-present players have played
+     * (rounded), that is by rate. A late arrival who just sat short then
+     * looks "ahead" and waits, instead of catching up round after round.
+     * Players who played every round keep their plain count, so the strict
+     * rule and the ties among them are unchanged. A player in their first
+     * round gets the field's average count.
+     */
+    protected function short_keys($ids)
+    {
+        $keys = [];
+        foreach ($ids as $id) {
+            $keys[$id] = $this->three_player_group_counts[$id] ?? 0;
+        }
+        if (! $this->rounds_played || $this->max_spread >= 2) {
+            return $keys;
+        }
+
+        $most = 0;
+        foreach ($ids as $id) {
+            $most = max($most, $this->rounds_played[$id] ?? 0);
+        }
+        if ($most === 0) {
+            return $keys;
+        }
+        $short = 0;
+        $full = 0;
+        foreach ($ids as $id) {
+            if (($this->rounds_played[$id] ?? 0) === $most) {
+                $short += $keys[$id];
+                $full++;
+            }
+        }
+        foreach ($ids as $id) {
+            $n = $this->rounds_played[$id] ?? 0;
+            if ($n === 0) {
+                $keys[$id] = (int) round($short / $full);
+            } elseif ($n < $most) {
+                $keys[$id] = (int) round($keys[$id] * $most / $n);
+            }
+        }
+
+        return $keys;
+    }
+
     public function solution($input)
     {
         $ids = array_keys($input);
@@ -106,36 +173,53 @@ class BalancedGreedyPairingFair extends BalancedGreedyPairing
             }
         }
 
-        // Who may sit in a short group: everyone below the cut-off must, the
-        // players at the cut-off may, the rest may not.
         $role = [];   // id => 'must' | 'may' | 'not'
         $may_left = 0;
         $not_left = 0;
         if ($short_seats > 0) {
-            $counts = [];
-            foreach ($ids as $id) {
-                $counts[$id] = $this->three_player_group_counts[$id] ?? 0;
-            }
-            $sorted = array_values($counts);
-            sort($sorted);
-            $cutoff = $sorted[$short_seats - 1];
-
-            $must = [];
-            $rest = [];
-            foreach ($ids as $id) {
-                if ($counts[$id] < $cutoff) {
-                    $role[$id] = 'must';
-                    $must[] = $id;
-                } else {
-                    $role[$id] = $counts[$id] === $cutoff ? 'may' : 'not';
-                    $rest[] = $id;
-                    $role[$id] === 'may' ? $may_left++ : $not_left++;
+            $this->short_key = $this->short_keys($ids);
+            if ($this->max_spread >= 2) {
+                // Relaxed: only players already 2 ahead of the lowest are
+                // kept out of short groups; everyone else is free and the
+                // cost decides. Falls back to strict if that can't fit.
+                $low = min($this->short_key);
+                $not = array_filter($ids, fn ($id) => $this->short_key[$id] >= $low + $this->max_spread);
+                if (count($not) <= $full_seats) {
+                    foreach ($ids as $id) {
+                        if (in_array($id, $not, true)) {
+                            $role[$id] = 'not';
+                            $not_left++;
+                        } else {
+                            $role[$id] = 'may';
+                            $may_left++;
+                        }
+                    }
                 }
             }
-            // Place the players who must take a short seat first, so the
-            // seats are still free for them. Order within each part stays
-            // random.
-            $ids = array_merge($must, $rest);
+            if (! $role) {
+                // Strict: everyone below the cut-off must sit short, the
+                // players at the cut-off may, the rest may not.
+                $sorted = array_values($this->short_key);
+                sort($sorted);
+                $cutoff = $sorted[$short_seats - 1];
+                $must = [];
+                $rest = [];
+                foreach ($ids as $id) {
+                    $k = $this->short_key[$id];
+                    if ($k < $cutoff - 1e-9) {
+                        $role[$id] = 'must';
+                        $must[] = $id;
+                    } else {
+                        $role[$id] = $k <= $cutoff + 1e-9 ? 'may' : 'not';
+                        $rest[] = $id;
+                        $role[$id] === 'may' ? $may_left++ : $not_left++;
+                    }
+                }
+                // Place the players who must take a short seat first, so the
+                // seats are still free for them. Order within each part stays
+                // random.
+                $ids = array_merge($must, $rest);
+            }
         }
 
         foreach ($ids as $id) {
@@ -198,6 +282,19 @@ class BalancedGreedyPairingFair extends BalancedGreedyPairing
         return $solution;
     }
 
+    /** Whether two players can swap between a short and a full group without breaking the rule. */
+    public function same_short_key($a, $b)
+    {
+        if ($this->max_spread >= 2) {
+            // Relaxed: either may sit short as long as neither is 2 ahead.
+            $low = $this->short_key ? min($this->short_key) : 0;
+
+            return ($this->short_key[$a] ?? 0) < $low + $this->max_spread && ($this->short_key[$b] ?? 0) < $low + $this->max_spread;
+        }
+
+        return abs(($this->short_key[$a] ?? 0) - ($this->short_key[$b] ?? 0)) < 1e-9;
+    }
+
     public function solve($input)
     {
         $result = parent::solve($input);
@@ -235,7 +332,7 @@ class BalancedGreedyPairingFair extends BalancedGreedyPairing
                     $three_b = $this->three_player_cost && $solution[$b]['short'];
                     foreach ($solution[$a]['players'] as $i => $pa) {
                         foreach ($solution[$b]['players'] as $j => $pb) {
-                            if ($mixed && ($this->three_player_group_counts[$pa] ?? 0) !== ($this->three_player_group_counts[$pb] ?? 0)) {
+                            if ($mixed && ! $this->same_short_key($pa, $pb)) {
                                 continue;
                             }
                             $new_a = $solution[$a]['players'];

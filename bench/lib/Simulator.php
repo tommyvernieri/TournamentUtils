@@ -35,15 +35,26 @@ class Configs
         'greedy_arena_spread' => ['BalancedGreedyPairing', 'BalancedGreedyArenaSpread'],
         // Fair 3-player groups (src/BalancedGreedyPairingFair.php), baseline arenas.
         'fair3' => ['BalancedGreedyPairingFair', 'BalancedArena'],
+        // Same, but short seats go by short groups per round played (needs rounds played as input).
+        'fair3_rate' => ['BalancedGreedyPairingFairRate', 'BalancedArena'],
+        // Relaxed: a player may fall 2 behind (never 3) when the cost prefers it.
+        'fair3_gap2' => ['BalancedGreedyPairingFairGap2', 'BalancedArena'],
         // The older random-restart pairing, for reference.
         'legacy' => ['BalancedPairing', 'BalancedArena'],
         // Floor: random groups and random machines.
         'random' => ['RandomPairing', 'RandomArena'],
     ];
 
-    public static function pairing(string $name, array $list, array $opp, int $groupSize, array $three): array
+    public static function pairing(string $name, array $list, array $opp, int $groupSize, array $three, array $roundsPlayed = []): array
     {
         switch ($name) {
+            case 'BalancedGreedyPairingFairRate':
+                return (new BalancedGreedyPairingFair($list, $opp, $groupSize, $three, $roundsPlayed))->build()['groups'];
+            case 'BalancedGreedyPairingFairGap2':
+                $c = new BalancedGreedyPairingFair($list, $opp, $groupSize, $three);
+                $c->max_spread = 2;
+
+                return $c->build()['groups'];
             case 'BalancedGreedyPairing':
                 return (new BalancedGreedyPairing($list, $opp, $groupSize, $three))->build()['groups'];
             case 'BalancedGreedyPairingFair':
@@ -164,6 +175,7 @@ class Simulator
         $three = [];
         $plays = [];
         $rounds = [];
+        $roundsPlayed = [];
 
         foreach ($scenario['rounds'] as $ri => $r) {
             $list = [];
@@ -177,7 +189,7 @@ class Simulator
             // only in the arena step.
             mt_srand($seed * 1000003 + $ri * 2);
             $t0 = hrtime(true);
-            $groups = Configs::pairing($pairingCls, $list, $opp, $gs, $three);
+            $groups = Configs::pairing($pairingCls, $list, $opp, $gs, $three, $roundsPlayed);
             $t1 = hrtime(true);
             $groups = array_values($groups);
             mt_srand($seed * 1000003 + $ri * 2 + 1);
@@ -212,6 +224,9 @@ class Simulator
             ];
             $rounds[] = $round;
 
+            foreach ($r['players'] as $p) {
+                $roundsPlayed[$p] = ($roundsPlayed[$p] ?? 0) + 1;
+            }
             foreach ($groups as $gi => $g) {
                 $games = max(1, count($assigned[$gi] ?? []));
                 foreach ($g as $p) {

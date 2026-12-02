@@ -37,9 +37,13 @@ already passes. Three changes:
    `array_count_values` in every cost call. `cost_for_players()` returns
    exactly what the parent's does.
 
-Late arrivals start at 0 short groups, so they take short seats until they
-catch up with the field's count. That matches how the parent counts (totals,
-not a rate per round played).
+Two options, both off by default so the class keeps the parent's inputs:
+
+- **`$rounds_played`** (optional 5th constructor argument,
+  `[player_id => rounds played so far in this event]`; MPE knows this). See
+  [Late arrivals](#late-arrivals).
+- **`$max_spread = 2`** relaxes the rule: a player may fall 2 behind when the
+  usual cost prefers it, never 3. See [Strict or a gap of 2](#strict-or-a-gap-of-2).
 
 ## Checks
 
@@ -52,7 +56,7 @@ not a rate per round played).
   for 4 to 40 players (and pairs for 2 to 21), the short seats go to the
   players with fewest short groups even when they have all met, the spread
   stays at most 1 for 13 awkward player counts over 8 rounds, and the cost
-  matches the parent. The full suite passes (94 tests).
+  matches the parent. It also checks that late arrivals with `$rounds_played` never sit short in back-to-back rounds, and that the relaxed rule never lets the spread reach 3. The full suite passes (96 tests).
 
 ## Results
 
@@ -129,6 +133,75 @@ Many small events (200 league nights, 1,002 rounds, one process):
 The worst rounds in 32 to 64 player fields drop the most, because the
 baseline's cost lookups (`array_count_values` and `in_array` inside the inner
 loops) dominate when all 100 restarts run.
+
+## Late arrivals
+
+Without `$rounds_played`, a late arrival starts at 0 short groups and the
+strict rule sends them to short groups round after round until they reach
+the field's count. In league-21-late (17 players for 3 rounds, then 4 join,
+9 short seats in every round) a late arrival sat short 3 rounds in a row in
+nearly every seed.
+
+With `$rounds_played`, players who missed rounds are ranked by rate: their
+count is scaled up to the rounds the longest-present players have played
+(`round(count * most / played)`), and a player in their first round gets
+the field's average count. A late arrival who just sat short now looks
+ahead of the field and waits. Players who played every round keep their
+plain count, so the strict rule and its ties among them don't change.
+
+10 seeds (40 for the two late scenarios gave the same picture):
+
+| Scenario | Longest run of back-to-back short groups for a late arrival or early leaver: counts / with rounds played | Highest short groups per round played for those players | Repeat meetings |
+| --- | --- | --- | --- |
+| league-21-late | 3.0 / 1.0 | 0.75 / 0.50 | 23.5 / 22.3 |
+| league-14-late (11 players, 3 join at round 3) | 2.1 / 1.0 | 0.60 / 0.50 | 21.6 / 25.4 |
+| league-30-churn (3 join at round 2) | 1.0 / 1.0 | 0.24 / 0.24 | 1.2 / 1.2 |
+| mpe-272804 (real attendance) | 2.0 / 2.0 | 0.40 / 0.40 | 42.4 / 42.4 |
+| all other scenarios | same | same | same |
+
+So late arrivals never sit short twice in a row in the synthetic
+scenarios, and nobody who played every round is affected (their spread is
+still at most 1). The cost: in league-14-late, 3 more repeat meetings over
+the event, because the late arrivals' scaled counts break up the ties the
+greedy search chooses among. In mpe-272804 the run of 2 belongs to players
+who left and came back; the export can't tell that apart from a late start.
+
+`bench/run.php` runs this as `fair3_rate`. Two scenarios were added for it:
+league-21-late and league-14-late.
+
+## Strict or a gap of 2
+
+The question: is it better for players to get the 3-player groups strictly
+evenly, or to let a couple of players fall 2 behind when that avoids a
+repeat opponent? `fair3_gap2` runs the relaxed rule (`$max_spread = 2`),
+10 seeds:
+
+| Scenario | Players 2+ short groups ahead of someone: strict / gap 2 / baseline | Repeat meetings: strict / gap 2 / baseline | Players with any repeat opponent: strict / gap 2 / baseline |
+| --- | --- | --- | --- |
+| league-18 (18 players, 6 rounds) | 0 / 2.3 / 2.3 | 15.8 / 12.3 / 12.0 | 16.6 / 14.6 / 15.1 |
+| league-21-late | 0 / 1.2 / 3.1 | 23.5 / 18.3 / 20.8 | 17.3 / 15.6 / 17.7 |
+| league-13 | 0 / 1.4 / 0.7 | 9.3 / 9.9 / 11.5 | 11.5 / 11.4 / 11.8 |
+| mpe-272804 | 0 / 0 / 0.2 | 42.4 / 40.1 / 38.4 | 18.9 / 16.6 / 17.1 |
+| mpe-255774 | 0 / 0.3 / 0.3 | 3.7 / 3.0 / 3.2 | 6.7 / 5.7 / 6.0 |
+| mpe-210709 | 0 / 0.2 / 0.2 | 10.7 / 9.4 / 9.4 | 8.4 / 7.9 / 7.9 |
+| all others | 0 / 0 / 0 | same | same |
+
+In league-18 the choice is between:
+
+- **Strict:** all 18 players get exactly 2 three-player groups. About 2 more
+  players meet someone a second time (16.6 of 18 instead of 14.6), and the
+  most anyone meets one opponent stays 2.
+- **Gap of 2:** about 2 players get 3 three-player groups while about 2 get
+  only 1, which is what the baseline does today.
+
+**Recommendation: keep strict.** In a small league, meeting someone twice
+is already normal (15 of 18 players do with either rule) and nobody meets
+anyone a third time, so a few more second meetings are hard to notice.
+Getting 3 three-player groups while someone else gets 1 is easy to notice:
+it shows on every round's group list and is the kind of thing players ask
+the TD about. The relaxed rule mostly reproduces today's behavior in the
+events where it differs. It stays available as `$max_spread = 2` if a TD
+or MPE prefers it.
 
 ## Not done
 

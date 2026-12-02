@@ -15,7 +15,8 @@ Plain PHP 8.3, no dependencies. Run from the repository root.
 `--configs=baseline,greedy_arena,greedy_arena_fast,greedy_arena_spread,fair3,legacy,random` picks the
 configurations (defined in `lib/Simulator.php`). `baseline` is MPE's current
 "Balanced" setup: `BalancedGreedyPairing` + `BalancedArena`. `fair3` is
-`BalancedGreedyPairingFair` + `BalancedArena` ([docs/three-player-groups.md](../docs/three-player-groups.md)).
+`BalancedGreedyPairingFair` + `BalancedArena` ([docs/three-player-groups.md](../docs/three-player-groups.md));
+`fair3_rate` also passes rounds played (late arrivals), `fair3_gap2` uses the relaxed rule.
 
 Files:
 

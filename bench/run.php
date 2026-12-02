@@ -78,6 +78,10 @@ function syntheticScenarios(): array
     $s[] = Scenario::synthetic('league-24-x3', ['players' => 24, 'rounds' => 4, 'arenas' => 12, 'amount' => 3, 'note' => 'league night, 3 games per round']);
     $s[] = Scenario::synthetic('league-30-churn', ['players' => 30, 'rounds' => 6, 'arenas' => 12,
         'late' => [1 => 3], 'drop' => [4 => 2], 'note' => '3 late arrivals, 2 leave']);
+    $s[] = Scenario::synthetic('league-21-late', ['players' => 21, 'rounds' => 7, 'arenas' => 8,
+        'late' => [3 => 4], 'note' => '17 players, 4 more join at round 4']);
+    $s[] = Scenario::synthetic('league-14-late', ['players' => 14, 'rounds' => 6, 'arenas' => 6,
+        'late' => [2 => 3], 'note' => '11 players, 3 more join at round 3']);
     // Big events.
     $s[] = Scenario::synthetic('big-64', ['players' => 64, 'rounds' => 10, 'arenas' => 24, 'note' => 'large, 1 game per round']);
     $s[] = Scenario::synthetic('big-130', ['players' => 130, 'rounds' => 15, 'arenas' => 40, 'note' => 'large, 4k+2 players']);

@@ -106,4 +106,75 @@ class BalancedGreedyPairingFairTest extends TestCase
             $this->assertSame($old->cost_for_players($g, true), $new->cost_for_players($g, true));
         }
     }
+
+    public function test_late_arrivals_do_not_sit_short_round_after_round()
+    {
+        // 17 players for 3 rounds, then 4 more join (21 players, 9 short
+        // seats per round). With rounds played given, no late arrival gets
+        // short groups in two consecutive rounds.
+        for ($seed = 1; $seed <= 10; $seed++) {
+            mt_srand($seed);
+            $list = $this->players(17);
+            $opp = [];
+            $three = [];
+            $played = [];
+            $last = [];
+            for ($r = 0; $r < 8; $r++) {
+                if ($r === 3) {
+                    $list += ['L1' => 'L1', 'L2' => 'L2', 'L3' => 'L3', 'L4' => 'L4'];
+                }
+                $groups = (new BalancedGreedyPairingFair($list, $opp, 4, $three, $played))->build()['groups'];
+                foreach ($groups as $g) {
+                    foreach ($g as $p) {
+                        foreach ($g as $q) {
+                            if ($p !== $q) {
+                                $opp[$p][] = $q;
+                            }
+                        }
+                        if (count($g) < 4) {
+                            $three[$p] = ($three[$p] ?? 0) + 1;
+                            if ($p[0] === 'L') {
+                                $this->assertNotSame($r - 1, $last[$p] ?? null, "seed $seed: $p short in rounds ".($r - 1)." and $r");
+                            }
+                            $last[$p] = $r;
+                        }
+                    }
+                }
+                foreach ($list as $p) {
+                    $played[$p] = ($played[$p] ?? 0) + 1;
+                }
+
+                // Players present from the start still differ by at most 1.
+                $full = array_map(fn ($i) => $three['P'.$i] ?? 0, range(1, 17));
+                $this->assertLessThanOrEqual(1, max($full) - min($full), "seed $seed round $r");
+            }
+        }
+    }
+
+    public function test_relaxed_mode_never_lets_spread_reach_three()
+    {
+        foreach ([13, 18, 22] as $n) {
+            $list = $this->players($n);
+            $opp = [];
+            $three = [];
+            for ($r = 0; $r < 10; $r++) {
+                $c = new BalancedGreedyPairingFair($list, $opp, 4, $three);
+                $c->max_spread = 2;
+                foreach ($c->build()['groups'] as $g) {
+                    foreach ($g as $p) {
+                        foreach ($g as $q) {
+                            if ($p !== $q) {
+                                $opp[$p][] = $q;
+                            }
+                        }
+                        if (count($g) < 4) {
+                            $three[$p] = ($three[$p] ?? 0) + 1;
+                        }
+                    }
+                }
+                $counts = array_map(fn ($p) => $three[$p] ?? 0, array_keys($list));
+                $this->assertLessThanOrEqual(2, max($counts) - min($counts), "$n players, round $r");
+            }
+        }
+    }
 }
