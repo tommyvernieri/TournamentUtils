@@ -12,9 +12,10 @@ library. We can't see that code. Everything below comes from three sources:
   round" dialog say, from the owner's screenshots, plus the upstream git
   history.
 
-Both upstream previews
+The upstream previews
 ([greedy arena](upstream-preview-greedy-arena.md),
-[combined-algorithm fix](upstream-preview-combined-fix.md)) depend on the
+[combined-algorithm fix](upstream-preview-combined-fix.md),
+[fair pairing](upstream-preview-fair-pairing.md)) depend on the
 rows below. The point of this page is that the MPE author can read down the
 **Assumed** list and say "no, that's not how it works" before any change is
 reviewed on its merits.
@@ -93,11 +94,30 @@ These are the questions for the MPE author.
    (greedy-with-patch versus `BalancedArena`, same machine), so this matters
    only if MPE's PHP setup favors one style of code a lot.
 
+10. **"Balanced pairing" constructs `BalancedGreedyPairing` in one place,
+    with the default 100 iterations.** Fair-pairing preview. If several
+    paths construct it (series, late rounds), each would switch, or we
+    should list which should.
+11. **`$previously_matched` has one entry per game played together, and
+    `$three_player_group_counts` counts rounds (not games) in a 3-player or
+    2-player group.** Fair-pairing preview. The class works out each
+    player's rounds played from these two, to space out late arrivals'
+    3-player groups. If either is counted differently, the worked-out rounds
+    are off: late arrivals would be ranked a little wrong, but the
+    3-player rule among players who played every round is unaffected.
+12. **For "across series", the history and the 3-player counts cover the
+    same events.** Fair-pairing preview. If the history covers the series
+    but the counts cover one event, set `$infer_rounds = false` for that
+    setting.
+
 ## How the owner could check some of these without the author
 
 - Assumption 7: run a 9-player test event with "Combined algorithm
   (experimental)" checked. If one group of 3 comes back and 3 players have
   no game, the bug is live.
+- Assumption 11: in a test event with 3 games per round, export it and
+  count opponent entries per game (the export has one record per game).
+  Checking what MPE passes in `$three_player_group_counts` needs the author.
 - Assumption 4: in a test event, start a round early, then finish one game
   on a busy machine and export again. If the waiting group's machine is the
   least-played free one for its players, that fits `ArenaSelector`.

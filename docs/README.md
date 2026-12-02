@@ -16,6 +16,7 @@ this repository, which is the open-source utility library behind
 | [benchmark-results.md](benchmark-results.md) | First benchmark results: the baseline's gaps, and the `BalancedGreedyArena` quick win. |
 | [upstream-preview-greedy-arena.md](upstream-preview-greedy-arena.md) | Preview (not sent) of the proposed arena change for the MPE author. |
 | [upstream-preview-combined-fix.md](upstream-preview-combined-fix.md) | Preview (not sent) of sending the `BalancedPlayerArenaPairing` bug fix upstream. |
+| [upstream-preview-fair-pairing.md](upstream-preview-fair-pairing.md) | Preview (not sent) of proposing `BalancedGreedyPairingFair` as what "Balanced pairing" calls. |
 | [upstream-mpe-assumptions.md](upstream-mpe-assumptions.md) | What we know and what we assume about which library files live MPE runs for each setting, with evidence. Both previews depend on it. |
 | [three-player-groups.md](three-player-groups.md) | `BalancedGreedyPairingFair`: 3-player groups rotate fairly (spread at most 1), with benchmark results. |
 | [skill-mix.md](skill-mix.md) | `BalancedGreedyPairingMix`: a fair mix of opponent strengths from this event's standings, with benchmark results. |
