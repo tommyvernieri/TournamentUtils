@@ -211,6 +211,7 @@ class Simulator
 
             $buckets = null;
             $queued = [];   // [groupIndex][slot] => label of a game that waits for a machine
+            $sharing = false; // Label banks as MPE runs it: groups may share a machine in a slot
             if ($pairingCls === 'LabelPlanner') {
                 // Plan labels, then pair within each label (timed as pairing).
                 mt_srand($seed * 1000003 + $ri * 2);
@@ -269,8 +270,29 @@ class Simulator
                     $avail = array_values(array_filter($r['arenas'],
                         fn ($a) => in_array($label, $scenario['arenaLabels'][$a] ?? [], true)));
                     $res = Configs::arenas($arenaCls, $groups, $avail, 1, $plays);
+                    $load = [];
                     foreach ($groups as $gi => $_) {
                         $assigned[$gi][$slot] = $res[$gi][0] ?? null;
+                        if ($assigned[$gi][$slot] !== null) {
+                            $load[$assigned[$gi][$slot]] = 1;
+                        }
+                    }
+                    // MPE's Label banks gives a group without a free machine
+                    // one that another group already has in this slot, and
+                    // the groups queue (seen in test event 287030). Share the
+                    // least-loaded machine of the label.
+                    foreach ($groups as $gi => $_) {
+                        if ($assigned[$gi][$slot] === null && $avail) {
+                            $best = null;
+                            foreach ($avail as $a) {
+                                if ($best === null || ($load[$a] ?? 0) < ($load[$best] ?? 0)) {
+                                    $best = $a;
+                                }
+                            }
+                            $assigned[$gi][$slot] = $best;
+                            $load[$best] = ($load[$best] ?? 0) + 1;
+                            $sharing = true;
+                        }
                     }
                 }
             } else {
@@ -282,6 +304,7 @@ class Simulator
                 'groups' => $groups,
                 'arenas' => $assigned,
                 'queued' => $queued,
+                'sharing' => $sharing,
                 'players' => $r['players'],
                 'available' => $r['arenas'],
                 'amount' => $amount,

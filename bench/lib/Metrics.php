@@ -96,7 +96,7 @@ class Metrics
                     if ($a === null) {
                         continue;
                     }
-                    if (isset($slotUse[$slot][$a])) {
+                    if (isset($slotUse[$slot][$a]) && empty($r['sharing'])) {
                         $invalid++;  // two groups on one machine in the same game slot
                     }
                     $slotUse[$slot][$a] = true;
@@ -176,22 +176,38 @@ class Metrics
                 }
             }
 
-            // Simple time model: each game takes a random time (mean 1,
-            // about 30% spread; 3-player games 0.8 of that). A group plays
-            // its games back to back; a game with no machine waits for one,
-            // counted as one extra game. The round ends with its slowest
-            // group, and machines idle while they wait for the next round.
+            // Time model: each game takes a random time (mean 1, about 30%
+            // spread; 3-player games 0.8 of that). Groups play their games in
+            // slot order; each machine serves one group at a time, in slot
+            // order and then group order, so a machine shared in a slot, or
+            // reused by another group in the next slot, makes groups wait. A
+            // game with no machine waits one game, then plays. The round ends
+            // with its last group; machines idle until the next round.
             $roundTime = 0.0;
-            foreach ($r['groups'] as $gi => $g) {
-                $t = 0.0;
-                foreach ($r['arenas'][$gi] ?? [] as $slot => $a) {
+            $free = [];
+            $ready = [];
+            $slots = 0;
+            foreach ($r['arenas'] as $list) {
+                $slots = max($slots, count($list));
+            }
+            for ($slot = 0; $slot < $slots; $slot++) {
+                foreach ($r['groups'] as $gi => $g) {
+                    if (! array_key_exists($slot, $r['arenas'][$gi] ?? [])) {
+                        continue;
+                    }
+                    $a = $r['arenas'][$gi][$slot];
                     $d = self::gameLength($ri, $gi, $slot) * (count($g) < 4 ? 0.8 : 1.0);
-                    $t += $a === null ? 2 * $d : $d;
-                    if ($a !== null) {
+                    $start = $ready[$gi] ?? 0.0;
+                    if ($a === null) {
+                        $start += $d;
+                    } else {
+                        $start = max($start, $free[$a] ?? 0.0);
+                        $free[$a] = $start + $d;
                         $busyTime += $d;
                     }
+                    $ready[$gi] = $start + $d;
+                    $roundTime = max($roundTime, $ready[$gi]);
                 }
-                $roundTime = max($roundTime, $t);
             }
             $eventTime += $roundTime;
             $machineTime += $roundTime * count($r['available']);

@@ -92,18 +92,19 @@ rounds with the same games per player. 10 seeds each. Pairing is
   common mix among players with the same number of games. 0 means compliant.
 - **Worst gap:** the largest per-label gap between two players with the
   same number of games after any round.
-- **Waits:** games that had no free machine of their label. "Label banks,
-  today" models MPE's Label banks as one arena call per game slot limited to
-  that slot's label, so a group that doesn't get a machine has no game.
-  **Test event 287030 showed MPE really shares machines instead** (see the
-  next section): every game is played and label counts stay equal, but
-  groups queue. So in the "today" rows, read Waits as "games that queued
-  behind another group" and ignore their Label off and Worst gap, which are
-  artifacts of the model. For the new paths, a waiting game is played later
-  in the round on its planned label and counts toward the label totals.
+- **Waits:** games that had no free machine of their label at all (the new
+  paths only): the game is played later in the round on its planned label
+  and counts toward the label totals.
+- **Label banks, today** follows what test event 287030 showed MPE does
+  (next section): every group plays the labels in the TD's order, the arena
+  class picks a machine per game slot within the slot's label, and a group
+  that doesn't get a free machine is given one another group already has in
+  that slot (the least shared one). Those groups queue.
 - **Time:** simulated event length in average games. Each game takes a
-  random time (mean 1, about 30% spread); a round ends when its slowest
-  group finishes; a game that waits counts double. It is a rough model.
+  random time (mean 1, about 30% spread). Groups play their games in slot
+  order and each machine serves one group at a time, so a machine shared in
+  a slot, or reused by another group in the next slot, makes groups wait. A
+  round ends when its last group finishes. It is a rough model.
 
 ### What MPE actually does: test event 287030
 
@@ -131,43 +132,53 @@ when the last group finishes) and runs the prototypes on the same field
 | --- | --- | --- | --- | --- | --- |
 | MPE Label banks (actual) | 40.0 | 144 | 324 | 18.0 | 0 |
 | Label banks, staggered (prototype) | **18.0** | 0 | 314 | 18.0 | 0 |
+| Label banks, simulator model of today | 38.2 | 144 | 357 | 18.0 | 0 |
 | Single-game rounds, label planner (prototype) | **18.0** | 0 | 314 | **41.3** | 0 |
 
 The unit-time queue model favours single-game rounds (with equal game
 lengths, the "wait for the slowest group" cost disappears), so compare
 staggered banks and the planner using the random-length model in the tables
-below. Against what MPE does today, both are about twice as fast on this
-field.
+below. The simulator's "Label banks, today" now shares machines the same way
+and lands close to the real event (41.2 game-lengths with random game times
+against 40 in the unit model).
 
 ### Scarce labels (synthetic)
 
 Means over 10 seeds.
 
+Label banks (today and staggered) always keeps label counts equal, so the
+Label off and Worst gap columns only matter for single-game rounds.
+
 | Event | Structure | Label off | Worst gap | Distinct opponents | Opponent repeats | Waits | Time |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 48 players, 4/4/4 machines (12 groups) | Label banks, today | 29.1 | 5 | 18.0 | 0 | 144 | 42.9 |
-| | Label banks, staggered | **0** | 0 | 18.0 | 0 | **0** | **23.4** |
+| 48 players, 4/4/4 machines (12 groups) | Label banks, today | 0 | 0 | 18.0 | 0 | 0 | 41.2 |
+| | Label banks, staggered | 0 | 0 | 18.0 | 0 | 0 | **25.2** |
 | | Single-game, labels ignored | 39.4 | 7 | 44.9 | 218 | 0 | 28.0 |
 | | Single-game, arena-only labels | 32.2 | 4 | 44.9 | 218 | 0 | 28.0 |
 | | Single-game, planned | **0** | 1 | **41.1** | 309 | 0 | 28.0 |
-| 47 players, 5/4/3 machines | Label banks, today | 28.5 | 4 | 17.6 | 0 | 144 | 41.9 |
-| | Label banks, staggered | **0** | 0 | 17.6 | 0 | 18 | 27.4 |
+| 47 players, 5/4/3 machines | Label banks, today | 0 | 0 | 17.6 | 0 | 0 | 43.4 |
+| | Label banks, staggered | 0 | 0 | 17.6 | 0 | 18 | **28.3** |
 | | Single-game, planned | **0** | 1 | **40.2** | 261 | 18 | 33.4 |
-| 64 players, 5/5/5 machines (16 groups) | Label banks, today | 41.2 | 4 | 15.0 | 0 | 165 | 36.2 |
-| | Label banks, staggered | **0** | 0 | 15.0 | 0 | 15 | 24.7 |
+| 64 players, 5/5/5 machines (16 groups) | Label banks, today | 0 | 0 | 15.0 | 0 | 0 | 36.7 |
+| | Label banks, staggered | 0 | 0 | 15.0 | 0 | 15 | **25.6** |
 | | Single-game, planned | **0** | 1 | **42.5** | 80 | 15 | 32.3 |
-| 40 players, 10/6/4 machines | Label banks, today | 16.3 | 3 | 18.0 | 0.3 | 60 | 35.0 |
-| | Label banks, staggered | **0** | 0 | 18.0 | 0.3 | 0 | **22.9** |
+| 40 players, 10/6/4 machines | Label banks, today | 0 | 0 | 18.0 | 0.3 | 0 | 34.1 |
+| | Label banks, staggered | 0 | 0 | 18.0 | 0.3 | 0 | **24.0** |
 | | Single-game, planned | **0** | 1 | **36.0** | 360 | 0 | 27.7 |
-| 32 players, 2 labels, 4/4 machines | Label banks, today | 12.3 | 3 | 17.9 | 1.4 | 48 | 27.1 |
-| | Label banks, staggered | **0** | 0 | 17.9 | 1.4 | 0 | **15.8** |
+| 32 players, 2 labels, 4/4 machines | Label banks, today | 0 | 0 | 17.9 | 1.4 | 0 | 24.3 |
+| | Label banks, staggered | 0 | 0 | 17.9 | 1.4 | 0 | **16.1** |
 | | Single-game, planned | **0** | 1 | **27.0** | 143 | 0 | 17.9 |
-| 30 players, 4 labels, 3/3/2/2 machines | Label banks, today | 18.2 | 3 | 11.2 | 0 | 88 | 33.9 |
-| | Label banks, staggered | **0** | 0 | 11.2 | 0 | 0 | **18.1** |
+| 30 players, 4 labels, 3/3/2/2 machines | Label banks, today | 0 | 0 | 11.2 | 0 | 0 | 33.9 |
+| | Label banks, staggered | 0 | 0 | 11.2 | 0 | 0 | **20.0** |
 | | Single-game, planned | **0** | 1 | **26.0** | 282 | 0 | 22.0 |
-| 50 players, 4/4/4, 3 late arrivals, 3 leave | Label banks, today | 30.4 | 4 | 16.9 | 0 | 150 | 42.8 |
-| | Label banks, staggered | **0** | 0 | 16.9 | 0 | 6 | **24.8** |
+| 50 players, 4/4/4, 3 late arrivals, 3 leave | Label banks, today | 0 | 0 | 16.9 | 0 | 0 | 40.8 |
+| | Label banks, staggered | 0 | 0 | 16.9 | 0 | 6 | **26.6** |
 | | Single-game, planned | **0** | 1 | **40.2** | 264 | 6 | 31.0 |
+
+Staggered Label banks cuts the event time by 30 to 41% against today's Label
+banks in every scarce case, with identical groups and equal label counts. It
+also lowers repeat machine plays (for example 354 to 314 with 4/4/4, where 288
+is the minimum), because MPE's sharing piles groups onto the same machines.
 
 Where some waits remain (5/4/3 and 5/5/5), a label simply has fewer
 machines than its share of the groups, so one group per round has to wait
@@ -208,8 +219,8 @@ two slots).
   slowest group 24 times, while 8 rounds of 3 games wait 8 times, and a
   group's 3-game total varies less than a single game. In 236037 that is
   39.4 against 30.6 (+29%). In the scarce events, single-game planned rounds
-  are still much faster than Label banks today (28 against 43), but slower
-  than staggered Label banks (28 against 23). The model is rough; real
+  are still faster than Label banks today (28 against 41 with 4/4/4), but
+  slower than staggered Label banks (28 against 25). The model is rough; real
   events with a "start the next round when ready" habit may lose less.
 
 So there is a real choice for the tournament director: staggered Label banks
@@ -268,9 +279,6 @@ All three use inputs MPE already has. The differences are where they plug in:
 
 ## Open questions and next steps
 
-- Model MPE's machine sharing directly in the simulator's Label banks
-  baseline (today it leaves the extra groups without a machine), now that
-  287030 shows how MPE does it.
 - Better mixing inside the planner (choose which players of a type go to
   which label by opponent history) to cut the extra repeat meetings.
 - A hybrid structure (planned 2-game rounds) for events that want fewer,

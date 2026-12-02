@@ -114,7 +114,7 @@ $rows = ['MPE Label banks (actual)' => [summary($actual, $sc)]];
 
 $single = Scenario::asSingleGame($sc);
 foreach ([['Label banks, staggered (prototype)', $sc, 'label_banks_staggered'],
-    ['Label banks, today\'s model (slot-by-slot, no sharing)', $sc, 'baseline'],
+    ['Label banks, simulator model of today (shares machines)', $sc, 'baseline'],
     ['Single-game rounds, label planner (prototype)', $single, 'label_rounds_planned']] as [$name, $scenario, $cfg]) {
     for ($seed = 1; $seed <= $seeds; $seed++) {
         $sim = [];
