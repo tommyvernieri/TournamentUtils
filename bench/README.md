@@ -8,10 +8,13 @@ Plain PHP 8.3, no dependencies. Run from the repository root.
 | `php bench/run.php --suite=scaling` | Time per round by field size (8 to 256), games per round (1, 3) and machine supply. |
 | `php bench/run.php --suite=leagues` | 200 small league nights back to back; CPU time and rounds per CPU second. |
 | `php bench/run.php --suite=all` | All three. |
+| `php bench/run.php --suite=labels` | IFPA label rule: each Label banks event (3 real, 7 synthetic) as Label banks and as single-game rounds, with the label-aware configurations ([docs/label-arena-results.md](../docs/label-arena-results.md)). |
+| `php bench/run.php --suite=labelspeed` | Time per round of the label-aware paths against the baseline, and 150 small labelled events back to back. |
+| `php bench/check-labels.php [cases]` | Random-event checks for `LabelPlanner` and `LabelBanksArena` (valid buckets, equal final label counts, no double-booked machines). |
 | `php bench/check-fast-arena.php` | Checks that the speed-patched greedy arena class makes exactly the same choices as `src/BalancedGreedyArena.php`. |
 | `php bench/replay.php fixtures/mpe/tournament-<id>.json` | Replays a real event and compares MPE's actual choices with each class ([docs/mpe-replay-findings.md](../docs/mpe-replay-findings.md)). |
 
-`--configs=baseline,greedy_arena,greedy_arena_fast,greedy_arena_spread,legacy,random` picks the
+`--configs=baseline,greedy_arena,greedy_arena_fast,greedy_arena_spread,legacy,random` (label configurations: `label_banks_staggered`, `label_rounds_arena`, `label_rounds_planned`) picks the
 configurations (defined in `lib/Simulator.php`). `baseline` is MPE's current
 "Balanced" setup: `BalancedGreedyPairing` + `BalancedArena`.
 
@@ -29,6 +32,8 @@ Files:
   `BalancedGreedyArena` (same choices).
 - `lib/BalancedGreedyArenaSpread.php`: speed variant plus a tie-breaker
   toward the least-played machine (the proposed upstream behavior).
+- `lib/LabelPlanner.php`: plans each player's label for a single-game round (the IFPA rule); pairing then runs once per label.
+- `lib/LabelArenas.php`: `LabelBanksArena` (Label banks with staggered label order when a label is scarce) and `LabelBalancedArena` (arena-only label choice, for comparison).
 - `baselines/`: checked-in results. Results from different machines are not
   comparable; rerun the baseline on the same machine before comparing.
 

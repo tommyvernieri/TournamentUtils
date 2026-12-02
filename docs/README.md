@@ -15,4 +15,5 @@ this repository, which is the open-source utility library behind
 | [benchmark-plan.md](benchmark-plan.md) | How to measure the behavior (quality) and performance (speed) of the current algorithms. |
 | [benchmark-results.md](benchmark-results.md) | First benchmark results: the baseline's gaps, and the `BalancedGreedyArena` quick win. |
 | [upstream-preview-greedy-arena.md](upstream-preview-greedy-arena.md) | Preview (not sent) of the proposed arena change for the MPE author. |
+| [label-arena-results.md](label-arena-results.md) | Label-aware arena assignment for the IFPA grouping rule: staggered Label banks, the label planner for single-game rounds, and their benchmark results. |
 | [algorithm-improvement-plan.md](algorithm-improvement-plan.md) | How to design, evaluate, and ship improved algorithms. |
