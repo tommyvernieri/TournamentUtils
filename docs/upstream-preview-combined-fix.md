@@ -19,9 +19,12 @@ Two parts, so the author can take the first without the second.
     groups of 4, 5 players return one group of 3 (2 players left out), 9
     return [3, 3] (3 left out) and 13 return [3, 3, 3] (4 left out). With the
     fix they return [3, 2], [3, 3, 3] and [4, 3, 3, 3], the same as
-    `BalancedGreedyPairing`. With groups of 2, an odd count used to create
-    one group too many (5 players: slots for 2 + 2 + 3), which now becomes
-    [2, 3].
+    `BalancedGreedyPairing`. The same method also covers the class's
+    groups-of-2 option, where an odd count used to create one group too many
+    (5 players: slots for 2 + 2 + 3) and now gives [2, 3]. MPE probably
+    never uses that option: in head-to-head play MPE gives the odd player a
+    bye (owner), not a 3-player group, so this part only matters to other
+    users of the library.
   - **A group never gets the same machine twice in a round.** With more
     than one game per round, each game's machine was picked on its own, so a
     group could get the same machine twice (2 of 4 groups in one 16-player,
@@ -54,13 +57,13 @@ Two parts, so the author can take the first without the second.
 Part 1 passes the existing upstream tests unchanged (90 tests, 15 runs in a
 row with no failure), so Part 2 isn't needed for Part 1 to land.
 
-## How this differs from the fork
+## Same as the fork
 
-The fork's fix (commit `6d1c536`) also changed which groups count as short:
-it dropped the 3-player-group penalty for the 3-player group that an odd
-head-to-head field creates. Part 1 keeps that penalty, so the only behavior
-changes upstream are the three listed above. The fork should get the same
-one-line change.
+The fork's first fix (commit `6d1c536`) also dropped the 3-player-group
+penalty for the 3-player group the class makes with groups of 2 and an odd
+count. Part 1 keeps that penalty, and the fork now does too, with a test
+(`test_three_player_group_penalty_applies_with_two_player_groups`). So Part
+1 matches the fork's `src/BalancedPlayerArenaPairing.php`.
 
 ## What this assumes about MPE
 
@@ -72,13 +75,15 @@ this change depends on:
 | The "Combined algorithm (experimental)" checkbox in the Start next round dialog runs `BalancedPlayerArenaPairing` | Owner | The checkbox text, and the author merging the class (PR #12) then renaming and reordering its arguments over the next two days. |
 | MPE calls it with groups of 4 and `amount` = matches per round, and uses the groups and machines it returns as they are | Assumed | No exported event used the checkbox, so we've never seen its output. |
 | When the checkbox is on, the round's pairing and arena settings are not used | Assumed | Setting text only. |
+| The class is only used for group match play with groups of 4, never with groups of 2 | Assumed | In head-to-head play MPE gives an odd player a bye (owner), while this class would make a 3-player group. |
 | MPE runs the class as it is upstream, not a private copy | Assumed | Can't be checked from outside. |
 
 If MPE already guards against the 5, 9 and 13 player cases (for example by
 falling back to the separate classes), players never went missing on MPE and
 the fix matters only to other users of the library. The owner can check
 before sending: run a 9-player test event with the checkbox on and see
-whether 3 players get no game.
+whether 3 players get no game. Exact setups are in
+[mpe-test-events.md](mpe-test-events.md).
 
 ## Draft pull request description
 
@@ -94,8 +99,8 @@ whether 3 players get no game.
 >
 > - computes group sizes so they always add up to the player count, using
 >   the same sizes as `BalancedGreedyPairing` (5 → 3 + 2, 9 → 3 + 3 + 3,
->   13 → 4 + 3 + 3 + 3), and fixes the odd head-to-head case making one
->   group too many;
+>   13 → 4 + 3 + 3 + 3) (the same method fixes the groups-of-2 option
+>   making one group too many for an odd count);
 > - skips machines already given to the group, like `BalancedGreedyArena`;
 > - treats the 2-player group from a 5-player field as short in the cost;
 > - adds `tests/BalancedPlayerArenaPairingTest.php`.
@@ -111,6 +116,13 @@ whether 3 players get no game.
 >    as is.
 > 2. MPE doesn't already work around the small-field case. If it does, this
 >    only matters for other users of the library.
+> 3. MPE never runs this class with groups of 2 (head-to-head gives the odd
+>    player a bye instead).
+>
+> More detail is in my fork:
+> [this change and its tests](https://github.com/tommyvernieri/TournamentUtils/blob/master/docs/upstream-preview-combined-fix.md),
+> [what I know and assume about how Match Play Events uses this library](https://github.com/tommyvernieri/TournamentUtils/blob/master/docs/upstream-mpe-assumptions.md),
+> and [my review of the class](https://github.com/tommyvernieri/TournamentUtils/blob/master/docs/existing-code.md#issues-found-during-review).
 >
 > There's a separate, optional fix for the two existing comparison tests:
 > they pass seat numbers (`array_keys($group)`) to the arena classes instead
