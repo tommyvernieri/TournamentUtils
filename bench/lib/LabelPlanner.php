@@ -52,6 +52,8 @@ class LabelPlanner
 
     public $label_counts = [];
 
+    protected $rankMemo = [];
+
     public function __construct($players, $arena_plays, $arena_labels, $available_arenas, $group_size = 4)
     {
         $this->players = array_values($players);
@@ -131,26 +133,12 @@ class LabelPlanner
         sort($allLabels);
         $counts = $this->labelCounts($allLabels);
         $this->label_counts = $counts;
+        $this->rankMemo = [];
 
-        $li = array_flip($labels);
         // Tier 0: labels at the player's minimum. Tier 1 adds min + 1, and
         // tier 2 is every label: used only if tier 0 can't be grouped.
         foreach ([0, 1, 2] as $tier) {
-            $allowed = [];
-            foreach ($counts as $p => $c) {
-                $min = min($c);
-                $mask = 0;
-                foreach ($labels as $l) {
-                    if ($tier === 2 || $c[$l] <= $min + $tier) {
-                        $mask |= 1 << $li[$l];
-                    }
-                }
-                if ($mask === 0) {
-                    // Needs only labels with no machine this round.
-                    $mask = (1 << count($labels)) - 1;
-                }
-                $allowed[$p] = $mask;
-            }
+            $allowed = $this->allowedMasks($counts, $labels, $tier);
             $result = $this->solve($labels, $cap, $allowed, $counts, $tier);
             if ($result !== null) {
                 return $result;
@@ -160,21 +148,47 @@ class LabelPlanner
         return [$labels[0] => $this->players];
     }
 
-    /**
-     * Choose bucket sizes and fill them. Returns null if no grouping exists
-     * with these allowed sets.
-     */
-    protected function solve(array $labels, array $cap, array $allowed, array $counts, int $tier): ?array
+    /** Allowed label mask per player: labels within $tier of the player's minimum. */
+    protected function allowedMasks(array $counts, array $labels, int $tier): array
     {
-        $L = count($labels);
-        $n = count($this->players);
-        $full = (1 << $L) - 1;
-
-        // Players per allowed set ("type").
-        $types = [];
-        foreach ($allowed as $p => $mask) {
-            $types[$mask][] = $p;
+        $allowed = [];
+        foreach ($counts as $p => $c) {
+            $min = min($c);
+            $mask = 0;
+            foreach ($labels as $j => $l) {
+                if ($tier === 2 || $c[$l] <= $min + $tier) {
+                    $mask |= 1 << $j;
+                }
+            }
+            // Needs only labels with no machine this round: any label.
+            $allowed[$p] = $mask ?: (1 << count($labels)) - 1;
         }
+
+        return $allowed;
+    }
+
+    /**
+     * Bucket size vectors that can be filled from these player types,
+     * best first. A size vector is scored by how far it is from each
+     * label's demand, extra 3-player groups, and groups left without a
+     * machine.
+     *
+     * @return array [[score, [size per label]], ...]
+     */
+    protected function rank(array $types, array $cap, int $L, int $radius = 6): array
+    {
+        $n = 0;
+        $sig = [];
+        foreach ($types as $mask => $ps) {
+            $n += count($ps);
+            $sig[$mask] = count($ps);
+        }
+        ksort($sig);
+        $key = $radius.':'.json_encode($sig);
+        if (isset($this->rankMemo[$key])) {
+            return $this->rankMemo[$key];
+        }
+        $full = (1 << $L) - 1;
 
         // Demand pressure per label: a player who could play k labels adds
         // 1/k to each. Bucket sizes near this keep the field's needs even.
@@ -192,7 +206,6 @@ class LabelPlanner
         $capList = array_values($cap);
 
         // Candidate sizes per label: valid bucket sizes near the target.
-        $radius = max(8, (int) ceil($n / (4 * $L)));
         $options = [];
         for ($j = 0; $j < $L - 1; $j++) {
             $lo = max(0, (int) floor($w[$j]) - $radius);
@@ -206,7 +219,7 @@ class LabelPlanner
             $options[$j] = $o;
         }
 
-        // Count of players whose allowed set is inside each subset (Hall).
+        // Players whose allowed labels all lie inside each subset (Hall).
         $inside = array_fill(0, $full + 1, 0);
         foreach ($types as $mask => $ps) {
             for ($S = 1; $S <= $full; $S++) {
@@ -216,13 +229,10 @@ class LabelPlanner
             }
         }
 
-        $cands = $this->candidates($options, $n, $L);
-
         $scored = [];
-        foreach ($cands as $sizes) {
+        foreach ($this->candidates($options, $n, $L) as $sizes) {
             // Hall's condition: every subset of labels can hold everyone
             // whose allowed labels are all inside it.
-            $ok = true;
             for ($S = 1; $S < $full; $S++) {
                 $sum = 0;
                 for ($j = 0; $j < $L; $j++) {
@@ -231,42 +241,126 @@ class LabelPlanner
                     }
                 }
                 if ($inside[$S] > $sum) {
-                    $ok = false;
-                    break;
+                    continue 2;
                 }
-            }
-            if (! $ok) {
-                continue;
             }
             $score = 0.0;
             $short = 0;
             for ($j = 0; $j < $L; $j++) {
                 $score += ($sizes[$j] - $w[$j]) ** 2;
                 $short += self::shortGroups($sizes[$j]);
-                $groups = (int) ceil($sizes[$j] / 4);
-                $score += max(0, $groups - $capList[$j]) * self::GROUP_WITHOUT_MACHINE;
+                $score += max(0, (int) ceil($sizes[$j] / 4) - $capList[$j]) * self::GROUP_WITHOUT_MACHINE;
             }
             $score += max(0, $short - $minShort) * self::EXTRA_SHORT_GROUP;
             $scored[] = [$score, $sizes];
         }
+        usort($scored, fn ($a, $b) => $a[0] <=> $b[0]);
+        if (! $scored && $radius < $n) {
+            // Nothing near the targets: search every size.
+            $scored = $this->rank($types, $cap, $L, $n);
+        }
+
+        return $this->rankMemo[$key] = $scored;
+    }
+
+    /** Label counts after the players in $buckets play their bucket's label. */
+    protected static function apply(array $counts, array $buckets, array $labels): array
+    {
+        foreach ($buckets as $j => $ps) {
+            foreach ($ps as $p) {
+                $counts[$p][$labels[$j]]++;
+            }
+        }
+
+        return $counts;
+    }
+
+    protected static function typesOf(array $allowed): array
+    {
+        $types = [];
+        foreach ($allowed as $p => $mask) {
+            $types[$mask][] = $p;
+        }
+
+        return $types;
+    }
+
+    /**
+     * Whether the next $depth rounds can all be planned without sending
+     * anyone to a label they don't need, assuming the same players come.
+     */
+    protected function chainOk(array $counts, array $labels, array $cap, int $depth): bool
+    {
+        $L = count($labels);
+        $types = self::typesOf($this->allowedMasks($counts, $labels, 0));
+        foreach (array_slice($this->rank($types, $cap, $L), 0, 4) as [$score, $sizes]) {
+            for ($try = 0; $try < 3; $try++) {
+                $fill = $this->fill($types, $sizes, $L, $try > 0);
+                if ($fill === null) {
+                    continue;
+                }
+                if ($depth <= 1 || $this->chainOk(self::apply($counts, $fill, $labels), $labels, $cap, $depth - 1)) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Choose bucket sizes and fill them. Returns null if no grouping exists
+     * with these allowed sets.
+     *
+     * At tier 0 it looks ahead to the end of the current label cycle (the
+     * rounds until every player has played every label once more) and
+     * prefers a plan after which the rest of the cycle can be planned
+     * cleanly. Without that, small fields with 3 or 4 labels can reach the
+     * last round of a cycle with, say, 5 players who all need the same
+     * label and no way to group them.
+     */
+    protected function solve(array $labels, array $cap, array $allowed, array $counts, int $tier): ?array
+    {
+        $L = count($labels);
+        $types = self::typesOf($allowed);
+        $scored = $this->rank($types, $cap, $L);
         if (! $scored) {
             return null;
         }
-        usort($scored, fn ($a, $b) => $a[0] <=> $b[0]);
 
-        // Look one round ahead on the best few: fill the buckets, and
-        // penalize plans after which some label is needed by a number of
-        // players that can't be grouped (1, 2 or 5).
-        $best = null;
-        foreach (array_slice($scored, 0, 6) as [$score, $sizes]) {
-            $fill = $this->fill($types, $sizes, $L);
-            if ($fill === null) {
-                continue;
+        // Rounds left in the cycle after this one.
+        // Only small fields need it: with many players per label, every
+        // label's demand is a size that groups easily.
+        $depth = 0;
+        if ($tier === 0 && count($allowed) < 16 * $L) {
+            foreach ($allowed as $mask) {
+                $depth = max($depth, self::bits($mask) - 1);
             }
-            $score += $this->lookahead($fill, $counts, $labels) * self::BAD_NEXT_ROUND;
-            $score += $tier > 0 ? $this->relaxedCount($fill, $counts, $labels) * self::RELAXED_PLAYER : 0;
-            if ($best === null || $score < $best[0]) {
-                $best = [$score, $fill];
+        }
+
+        $best = null;
+        foreach (array_slice($scored, 0, 8) as [$score0, $sizes]) {
+            for ($try = 0; $try < ($depth > 0 ? 3 : 1); $try++) {
+                $score = $score0;
+                $fill = $this->fill($types, $sizes, $L, $try > 0);
+                if ($fill === null) {
+                    continue;
+                }
+                if ($depth > 0) {
+                    if ($this->chainOk(self::apply($counts, $fill, $labels), $labels, $cap, $depth)) {
+                        $best = [$score, $fill];
+                        break 2;
+                    }
+                    $score += self::BAD_NEXT_ROUND;
+                }
+                $score += $this->lookahead($fill, $counts, $labels) * self::BAD_NEXT_ROUND;
+                if ($tier > 0) {
+                    $fill = $this->repair($fill, $counts, $labels);
+                    $score += $this->relaxedCount($fill, $counts, $labels) * self::RELAXED_PLAYER;
+                }
+                if ($best === null || $score < $best[0]) {
+                    $best = [$score, $fill];
+                }
             }
         }
         if ($best === null) {
@@ -319,12 +413,15 @@ class LabelPlanner
      *
      * @return array|null [labelIndex => [player ids]]
      */
-    protected function fill(array $types, array $sizes, int $L): ?array
+    protected function fill(array $types, array $sizes, int $L, bool $jitter = false): ?array
     {
         $typeKeys = array_keys($types);
+        if ($jitter) {
+            shuffle($typeKeys);
+        }
         $flow = [];   // [mask][j] => players
         $room = $sizes;
-        // Most constrained types first.
+        // Most constrained types first (stable sort keeps the shuffle).
         usort($typeKeys, fn ($a, $b) => self::bits($a) <=> self::bits($b));
         foreach ($typeKeys as $mask) {
             $cnt = count($types[$mask]);
@@ -337,7 +434,12 @@ class LabelPlanner
                 }
             }
             foreach ($js as $j) {
-                $take = $tot > 0 ? min($room[$j], (int) floor($cnt * $room[$j] / $tot)) : 0;
+                $x = $tot > 0 ? $cnt * $room[$j] / $tot : 0;
+                $take = (int) floor($x);
+                if ($jitter && mt_rand() / mt_getrandmax() < $x - $take) {
+                    $take++;
+                }
+                $take = min($room[$j], $take);
                 $flow[$mask][$j] = $take;
                 $room[$j] -= $take;
             }
@@ -412,7 +514,7 @@ class LabelPlanner
             } else {
                 $j = (int) substr($node, 1);
                 foreach ($typeKeys as $m) {
-                    if (($flow[$m][$j] ?? 0) > 0 && ! isset($prev['t'.$m])) {
+                    if (($flow[$m][$j] ?? 0) > 0 && ! array_key_exists('t'.$m, $prev)) {
                         $prev['t'.$m] = $node;
                         $queue[] = 't'.$m;
                     }
@@ -452,6 +554,42 @@ class LabelPlanner
         }
 
         return $bad;
+    }
+
+    /**
+     * When some players must play a label they don't need, swap players
+     * between buckets (sizes stay the same) until as few as possible do.
+     */
+    protected function repair(array $buckets, array $counts, array $labels): array
+    {
+        $off = fn ($p, $j) => $counts[$p][$labels[$j]] > min($counts[$p]) ? 1 : 0;
+        $improved = true;
+        while ($improved) {
+            $improved = false;
+            foreach ($buckets as $j => $ps) {
+                foreach ($ps as $x => $p) {
+                    if (! $off($p, $j)) {
+                        continue;
+                    }
+                    foreach ($buckets as $k => $qs) {
+                        if ($k === $j || $off($p, $k)) {
+                            continue;
+                        }
+                        foreach ($qs as $y => $q) {
+                            if ($off($q, $j) - $off($q, $k) < 1) {
+                                $buckets[$j][$x] = $q;
+                                $buckets[$k][$y] = $p;
+                                $improved = true;
+
+                                break 4;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        return array_map('array_values', $buckets);
     }
 
     protected function relaxedCount(array $buckets, array $counts, array $labels): int

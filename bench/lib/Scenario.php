@@ -46,6 +46,19 @@ class Scenario
         // the machines that slot actually used.
         $labelMode = 'none';
         $slotLabels = [];
+        if (($t['arenaAssignment'] ?? null) === 'category_banks' && ! array_filter($arenaLabels)) {
+            // Labels were removed before export (275183): each machine was
+            // only ever used in one game slot, so label it by that slot.
+            foreach ($t['rounds'] as $r) {
+                foreach ($r['groups'] as $g) {
+                    foreach ($g['arenas'] as $i => $a) {
+                        if ($a !== null) {
+                            $arenaLabels[$a] = ['SLOT'.($i + 1)];
+                        }
+                    }
+                }
+            }
+        }
         if (($t['arenaAssignment'] ?? null) === 'category_banks') {
             $votes = [];
             foreach ($t['rounds'] as $r) {
@@ -103,6 +116,30 @@ class Scenario
             'ratings' => $ratings,
             'rounds' => $rounds,
         ];
+    }
+
+    /**
+     * The same event as single-game rounds: each Label banks round of n
+     * games becomes n rounds of 1 game with the same players and machines,
+     * so every player plays the same number of games. Labels stay on the
+     * machines; which label a group plays is up to the configuration.
+     */
+    public static function asSingleGame(array $sc): array
+    {
+        $rounds = [];
+        foreach ($sc['rounds'] as $r) {
+            $arenas = array_values(array_filter($r['arenas'], fn ($a) => ! empty($sc['arenaLabels'][$a])));
+            for ($k = 0; $k < $r['amount']; $k++) {
+                $rounds[] = ['players' => $r['players'], 'arenas' => $arenas, 'amount' => 1];
+            }
+        }
+        $sc['name'] .= '-1g';
+        $sc['note'] = 'same games as single-game rounds';
+        $sc['labelMode'] = 'free';
+        $sc['slotLabels'] = [];
+        $sc['rounds'] = $rounds;
+
+        return $sc;
     }
 
     /**
