@@ -5,6 +5,7 @@ require_once __DIR__.'/../../src/RandomOptimizer.php';
 require_once __DIR__.'/../../src/BalancedPairing.php';
 require_once __DIR__.'/../../src/BalancedGreedyPairing.php';
 require_once __DIR__.'/../../src/BalancedGreedyPairingFair.php';
+require_once __DIR__.'/../../src/BalancedGreedyPairingMix.php';
 require_once __DIR__.'/../../src/BalancedArena.php';
 require_once __DIR__.'/../../src/BalancedGreedyArena.php';
 require_once __DIR__.'/BalancedGreedyArenaFast.php';
@@ -16,6 +17,7 @@ use haugstrup\TournamentUtils\BalancedGreedyArenaFast;
 use haugstrup\TournamentUtils\BalancedGreedyArenaSpread;
 use haugstrup\TournamentUtils\BalancedGreedyPairing;
 use haugstrup\TournamentUtils\BalancedGreedyPairingFair;
+use haugstrup\TournamentUtils\BalancedGreedyPairingMix;
 use haugstrup\TournamentUtils\BalancedPairing;
 
 /**
@@ -39,15 +41,24 @@ class Configs
         'fair3_rate' => ['BalancedGreedyPairingFairRate', 'BalancedArena'],
         // Relaxed: a player may fall 2 behind (never 3) when the cost prefers it.
         'fair3_gap2' => ['BalancedGreedyPairingFairGap2', 'BalancedArena'],
+        // Fair 3-player groups plus skill mix from standings so far (src/BalancedGreedyPairingMix.php).
+        'mix' => ['BalancedGreedyPairingMix', 'BalancedArena'],
         // The older random-restart pairing, for reference.
         'legacy' => ['BalancedPairing', 'BalancedArena'],
         // Floor: random groups and random machines.
         'random' => ['RandomPairing', 'RandomArena'],
     ];
 
-    public static function pairing(string $name, array $list, array $opp, int $groupSize, array $three, array $roundsPlayed = []): array
+    /**
+     * $roundsPlayed and $standings (simulated points per round played) are
+     * in-event information only. The hidden skill used for scoring is never
+     * passed to a pairing class.
+     */
+    public static function pairing(string $name, array $list, array $opp, int $groupSize, array $three, array $roundsPlayed = [], array $standings = []): array
     {
         switch ($name) {
+            case 'BalancedGreedyPairingMix':
+                return (new BalancedGreedyPairingMix($list, $opp, $groupSize, $three, $roundsPlayed, $standings))->build()['groups'];
             case 'BalancedGreedyPairingFairRate':
                 return (new BalancedGreedyPairingFair($list, $opp, $groupSize, $three, $roundsPlayed))->build()['groups'];
             case 'BalancedGreedyPairingFairGap2':
@@ -130,6 +141,39 @@ class RandomAdapters
     }
 }
 
+class Results
+{
+    /** Noise in skill-percentile units. With 0.35 a player 0.5 above another wins a head-to-head game about 84% of the time. */
+    public const NOISE = 0.35;
+
+    /** Points by finishing place, by group size (group play 7/5/3/1, 7/4/1). */
+    public const POINTS = [1 => [1], 2 => [1, 0], 3 => [7, 4, 1], 4 => [7, 5, 3, 1]];
+
+    public static function game(array $group, array $ratings): array
+    {
+        $perf = [];
+        foreach ($group as $p) {
+            $perf[$p] = ($ratings[$p] ?? 0.5) + self::NOISE * self::gauss();
+        }
+        arsort($perf);
+        $out = [];
+        $i = 0;
+        foreach ($perf as $p => $_) {
+            $out[$p] = self::POINTS[count($group)][$i++] ?? 0;
+        }
+
+        return $out;
+    }
+
+    private static function gauss(): float
+    {
+        $u = max(1e-12, mt_rand() / mt_getrandmax());
+        $v = mt_rand() / mt_getrandmax();
+
+        return sqrt(-2 * log($u)) * cos(2 * M_PI * $v);
+    }
+}
+
 class Sizes
 {
     /** Group sizes for n players with the fewest short groups. */
@@ -176,6 +220,7 @@ class Simulator
         $plays = [];
         $rounds = [];
         $roundsPlayed = [];
+        $points = [];
 
         foreach ($scenario['rounds'] as $ri => $r) {
             $list = [];
@@ -189,7 +234,11 @@ class Simulator
             // only in the arena step.
             mt_srand($seed * 1000003 + $ri * 2);
             $t0 = hrtime(true);
-            $groups = Configs::pairing($pairingCls, $list, $opp, $gs, $three, $roundsPlayed);
+            $standings = [];
+            foreach ($points as $p => $pts) {
+                $standings[$p] = $pts / max(1, $roundsPlayed[$p] ?? 1);
+            }
+            $groups = Configs::pairing($pairingCls, $list, $opp, $gs, $three, $roundsPlayed, $standings);
             $t1 = hrtime(true);
             $groups = array_values($groups);
             mt_srand($seed * 1000003 + $ri * 2 + 1);
@@ -227,6 +276,21 @@ class Simulator
             foreach ($r['players'] as $p) {
                 $roundsPlayed[$p] = ($roundsPlayed[$p] ?? 0) + 1;
             }
+            // Simulated results, from a third random stream: each game ranks
+            // the group by hidden skill plus noise and awards points.
+            mt_srand($seed * 1000003 + $ri * 2 + 500000);
+            foreach ($groups as $gi => $g) {
+                $games = max(1, count($assigned[$gi] ?? []));
+                foreach ($g as $p) {
+                    $points[$p] = $points[$p] ?? 0;
+                }
+                for ($k = 0; $k < $games; $k++) {
+                    foreach (Results::game($g, $scenario['ratings']) as $p => $pts) {
+                        $points[$p] += $pts / $games;
+                    }
+                }
+            }
+
             foreach ($groups as $gi => $g) {
                 $games = max(1, count($assigned[$gi] ?? []));
                 foreach ($g as $p) {
