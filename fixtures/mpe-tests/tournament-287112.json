@@ -1,0 +1,1385 @@
+{
+    "export":  {
+                   "tournamentId":  287112,
+                   "exportedAt":  "2026-12-02T23:18:21.7484680Z",
+                   "gamesSource":  "/api/tournaments/{id}/games",
+                   "gamesPages":  [
+                                      {
+                                          "meta":  null,
+                                          "page":  1,
+                                          "count":  7
+                                      }
+                                  ],
+                   "playerCount":  9,
+                   "rawKeys":  {
+                                   "tournament":  [
+                                                      "tournamentId",
+                                                      "name",
+                                                      "status",
+                                                      "type",
+                                                      "startUtc",
+                                                      "startLocal",
+                                                      "endUtc",
+                                                      "endLocal",
+                                                      "completedAt",
+                                                      "organizerId",
+                                                      "locationId",
+                                                      "seriesId",
+                                                      "description",
+                                                      "pointsMap",
+                                                      "tiebreakerPointsMap",
+                                                      "test",
+                                                      "timezone",
+                                                      "scorekeeping",
+                                                      "link",
+                                                      "linkedTournamentId",
+                                                      "estimatedTgp",
+                                                      "prizePool",
+                                                      "pointsMapCustom",
+                                                      "createdAt",
+                                                      "updatedAt",
+                                                      "motdText",
+                                                      "motdColor",
+                                                      "motdExpiration",
+                                                      "managers",
+                                                      "primaryConfigSettings",
+                                                      "organizer",
+                                                      "arenas",
+                                                      "banks",
+                                                      "players",
+                                                      "seeding",
+                                                      "firstRoundPairing",
+                                                      "pairing",
+                                                      "playerOrder",
+                                                      "playerOrderOpen",
+                                                      "arenaAssignment",
+                                                      "suggestions",
+                                                      "duration",
+                                                      "gamesPerRound",
+                                                      "playoffsCutoffs",
+                                                      "tiebreaker",
+                                                      "scoring"
+                                                  ],
+                                   "player":  [
+                                                  "playerId",
+                                                  "name",
+                                                  "ifpaId",
+                                                  "status",
+                                                  "organizerId",
+                                                  "claimedBy",
+                                                  "labels",
+                                                  "labelColor",
+                                                  "tournamentPlayer"
+                                              ],
+                                   "playerPivot":  [
+                                                       "status",
+                                                       "seed",
+                                                       "pointsAdjustment",
+                                                       "subscription",
+                                                       "labels",
+                                                       "labelColor"
+                                                   ],
+                                   "arena":  [
+                                                 "arenaId",
+                                                 "name",
+                                                 "status",
+                                                 "opdbId",
+                                                 "categoryId",
+                                                 "organizerId",
+                                                 "labels",
+                                                 "labelColor",
+                                                 "tournamentArena"
+                                             ],
+                                   "arenaPivot":  [
+                                                      "status",
+                                                      "preferred",
+                                                      "scorbitVenuemachineId",
+                                                      "scorbitVenuemachineUuid",
+                                                      "scorbitronInstalled",
+                                                      "amazingRaceSeed",
+                                                      "bestGameBlocked",
+                                                      "bestGameQueueClosed",
+                                                      "labels",
+                                                      "labelColor"
+                                                  ],
+                                   "round":  [
+                                                 "roundId",
+                                                 "tournamentId",
+                                                 "arenaId",
+                                                 "score",
+                                                 "size",
+                                                 "description",
+                                                 "index",
+                                                 "name",
+                                                 "status",
+                                                 "duration",
+                                                 "createdAt",
+                                                 "completedAt"
+                                             ],
+                                   "game":  [
+                                                "gameId",
+                                                "roundId",
+                                                "tournamentId",
+                                                "challengeId",
+                                                "arenaId",
+                                                "bankId",
+                                                "index",
+                                                "set",
+                                                "playerIdAdvantage",
+                                                "scorekeeperId",
+                                                "status",
+                                                "startedAt",
+                                                "duration",
+                                                "bye",
+                                                "scorbitId",
+                                                "scorbitLog",
+                                                "playerIds",
+                                                "userIds",
+                                                "resultPositions",
+                                                "resultPoints",
+                                                "resultScores",
+                                                "scorbitVerified",
+                                                "resultCountMismatch",
+                                                "suggestions",
+                                                "results"
+                                            ],
+                                   "standing":  [
+                                                    "playerId",
+                                                    "position",
+                                                    "points",
+                                                    "pointsWithTiebreaker",
+                                                    "gamesPlayed",
+                                                    "entriesPlayed",
+                                                    "entriesAvailable",
+                                                    "strikeCount",
+                                                    "cardsCounted",
+                                                    "adjustment",
+                                                    "frenzyWins",
+                                                    "frenzyLosses",
+                                                    "pointsList",
+                                                    "tiebreakers",
+                                                    "activeGames",
+                                                    "activeGameColor",
+                                                    "onPaceBubble",
+                                                    "onCutoffBubble",
+                                                    "cutoffBubbleColor",
+                                                    "onCutoffBubble2",
+                                                    "manualTiebreakerGroup"
+                                                ]
+                               },
+                   "warnings":  [
+
+                                ]
+               },
+    "tournament":  {
+                       "tournamentId":  287112,
+                       "name":  "Test Experimental",
+                       "status":  "completed",
+                       "type":  "group_matchplay",
+                       "startUtc":  "2026-12-02T23:12:00.000000Z",
+                       "startLocal":  "2026-12-02 18:12:00",
+                       "endUtc":  "2026-12-02T23:12:00.000000Z",
+                       "endLocal":  "2026-12-02 18:12:00",
+                       "completedAt":  "2026-12-02T23:17:29.000000Z",
+                       "seriesId":  null,
+                       "pointsMap":  [
+                                         [
+                                             7
+                                         ],
+                                         [
+                                             7,
+                                             1
+                                         ],
+                                         [
+                                             7,
+                                             4,
+                                             1
+                                         ],
+                                         [
+                                             7,
+                                             5,
+                                             3,
+                                             1
+                                         ]
+                                     ],
+                       "tiebreakerPointsMap":  [
+                                                   [
+                                                       "0.50"
+                                                   ],
+                                                   [
+                                                       "0.50",
+                                                       "0.00"
+                                                   ],
+                                                   [
+                                                       "0.50",
+                                                       "0.25",
+                                                       "0.00"
+                                                   ],
+                                                   [
+                                                       "0.50",
+                                                       "0.25",
+                                                       "0.12",
+                                                       "0.00"
+                                                   ]
+                                               ],
+                       "test":  true,
+                       "timezone":  "America/New_York",
+                       "scorekeeping":  "disabled",
+                       "linkedTournamentId":  null,
+                       "estimatedTgp":  null,
+                       "prizePool":  null,
+                       "pointsMapCustom":  null,
+                       "createdAt":  "2026-12-02 23:12:20",
+                       "updatedAt":  "2026-12-02 23:17:40",
+                       "motdColor":  null,
+                       "motdExpiration":  null,
+                       "primaryConfigSettings":  [
+
+                                                 ],
+                       "arenas":  [
+                                      {
+                                          "arenaId":  80019,
+                                          "name":  "Batman 66 (Premium)",
+                                          "status":  "active",
+                                          "opdbId":  "GRoz4-MjBV6",
+                                          "categoryId":  3,
+                                          "labels":  [
+
+                                                     ],
+                                          "labelColor":  null,
+                                          "tournamentArena":  {
+                                                                  "status":  "active",
+                                                                  "preferred":  null,
+                                                                  "scorbitronInstalled":  null,
+                                                                  "amazingRaceSeed":  null,
+                                                                  "bestGameBlocked":  false,
+                                                                  "bestGameQueueClosed":  false,
+                                                                  "labels":  [
+
+                                                                             ],
+                                                                  "labelColor":  null
+                                                              }
+                                      },
+                                      {
+                                          "arenaId":  87679,
+                                          "name":  "Deadpool (Pro)",
+                                          "status":  "active",
+                                          "opdbId":  "G6lnq-Mq1kv",
+                                          "categoryId":  3,
+                                          "labels":  [
+
+                                                     ],
+                                          "labelColor":  null,
+                                          "tournamentArena":  {
+                                                                  "status":  "active",
+                                                                  "preferred":  null,
+                                                                  "scorbitronInstalled":  null,
+                                                                  "amazingRaceSeed":  null,
+                                                                  "bestGameBlocked":  false,
+                                                                  "bestGameQueueClosed":  false,
+                                                                  "labels":  [
+
+                                                                             ],
+                                                                  "labelColor":  null
+                                                              }
+                                      },
+                                      {
+                                          "arenaId":  88579,
+                                          "name":  "Abra Ca Dabra",
+                                          "status":  "active",
+                                          "opdbId":  "GRpZ2-MkPyb",
+                                          "categoryId":  1,
+                                          "labels":  [
+
+                                                     ],
+                                          "labelColor":  null,
+                                          "tournamentArena":  {
+                                                                  "status":  "active",
+                                                                  "preferred":  null,
+                                                                  "scorbitronInstalled":  null,
+                                                                  "amazingRaceSeed":  null,
+                                                                  "bestGameBlocked":  false,
+                                                                  "bestGameQueueClosed":  false,
+                                                                  "labels":  [
+
+                                                                             ],
+                                                                  "labelColor":  null
+                                                              }
+                                      },
+                                      {
+                                          "arenaId":  120032,
+                                          "name":  "Class of 1812",
+                                          "status":  "active",
+                                          "opdbId":  "G5DYX-M0oVW",
+                                          "categoryId":  2,
+                                          "labels":  [
+
+                                                     ],
+                                          "labelColor":  null,
+                                          "tournamentArena":  {
+                                                                  "status":  "active",
+                                                                  "preferred":  null,
+                                                                  "scorbitronInstalled":  null,
+                                                                  "amazingRaceSeed":  null,
+                                                                  "bestGameBlocked":  false,
+                                                                  "bestGameQueueClosed":  false,
+                                                                  "labels":  [
+
+                                                                             ],
+                                                                  "labelColor":  null
+                                                              }
+                                      },
+                                      {
+                                          "arenaId":  131542,
+                                          "name":  "Black Knight 2000",
+                                          "status":  "active",
+                                          "opdbId":  "GrxPP-Ml91r",
+                                          "categoryId":  null,
+                                          "labels":  [
+
+                                                     ],
+                                          "labelColor":  null,
+                                          "tournamentArena":  {
+                                                                  "status":  "active",
+                                                                  "preferred":  null,
+                                                                  "scorbitronInstalled":  null,
+                                                                  "amazingRaceSeed":  null,
+                                                                  "bestGameBlocked":  false,
+                                                                  "bestGameQueueClosed":  false,
+                                                                  "labels":  [
+
+                                                                             ],
+                                                                  "labelColor":  null
+                                                              }
+                                      },
+                                      {
+                                          "arenaId":  131543,
+                                          "name":  "Bronco",
+                                          "status":  "active",
+                                          "opdbId":  "GR6bk-Mz2N6",
+                                          "categoryId":  null,
+                                          "labels":  [
+
+                                                     ],
+                                          "labelColor":  null,
+                                          "tournamentArena":  {
+                                                                  "status":  "active",
+                                                                  "preferred":  null,
+                                                                  "scorbitronInstalled":  null,
+                                                                  "amazingRaceSeed":  null,
+                                                                  "bestGameBlocked":  false,
+                                                                  "bestGameQueueClosed":  false,
+                                                                  "labels":  [
+
+                                                                             ],
+                                                                  "labelColor":  null
+                                                              }
+                                      }
+                                  ],
+                       "banks":  [
+
+                                 ],
+                       "players":  [
+                                       {
+                                           "playerId":  "P001",
+                                           "status":  "active",
+                                           "labels":  [
+
+                                                      ],
+                                           "labelColor":  null,
+                                           "tournamentPlayer":  {
+                                                                    "status":  "inactive",
+                                                                    "seed":  0,
+                                                                    "pointsAdjustment":  0,
+                                                                    "subscription":  null,
+                                                                    "labels":  [
+
+                                                                               ],
+                                                                    "labelColor":  null
+                                                                }
+                                       },
+                                       {
+                                           "playerId":  "P002",
+                                           "status":  "active",
+                                           "labels":  [
+
+                                                      ],
+                                           "labelColor":  null,
+                                           "tournamentPlayer":  {
+                                                                    "status":  "inactive",
+                                                                    "seed":  1,
+                                                                    "pointsAdjustment":  0,
+                                                                    "subscription":  null,
+                                                                    "labels":  [
+
+                                                                               ],
+                                                                    "labelColor":  null
+                                                                }
+                                       },
+                                       {
+                                           "playerId":  "P003",
+                                           "status":  "active",
+                                           "labels":  [
+
+                                                      ],
+                                           "labelColor":  null,
+                                           "tournamentPlayer":  {
+                                                                    "status":  "active",
+                                                                    "seed":  2,
+                                                                    "pointsAdjustment":  0,
+                                                                    "subscription":  null,
+                                                                    "labels":  [
+
+                                                                               ],
+                                                                    "labelColor":  null
+                                                                }
+                                       },
+                                       {
+                                           "playerId":  "P004",
+                                           "status":  "active",
+                                           "labels":  [
+
+                                                      ],
+                                           "labelColor":  null,
+                                           "tournamentPlayer":  {
+                                                                    "status":  "inactive",
+                                                                    "seed":  3,
+                                                                    "pointsAdjustment":  0,
+                                                                    "subscription":  null,
+                                                                    "labels":  [
+
+                                                                               ],
+                                                                    "labelColor":  null
+                                                                }
+                                       },
+                                       {
+                                           "playerId":  "P005",
+                                           "status":  "active",
+                                           "labels":  [
+
+                                                      ],
+                                           "labelColor":  null,
+                                           "tournamentPlayer":  {
+                                                                    "status":  "active",
+                                                                    "seed":  4,
+                                                                    "pointsAdjustment":  0,
+                                                                    "subscription":  null,
+                                                                    "labels":  [
+
+                                                                               ],
+                                                                    "labelColor":  null
+                                                                }
+                                       },
+                                       {
+                                           "playerId":  "P006",
+                                           "status":  "active",
+                                           "labels":  [
+
+                                                      ],
+                                           "labelColor":  null,
+                                           "tournamentPlayer":  {
+                                                                    "status":  "active",
+                                                                    "seed":  5,
+                                                                    "pointsAdjustment":  0,
+                                                                    "subscription":  null,
+                                                                    "labels":  [
+
+                                                                               ],
+                                                                    "labelColor":  null
+                                                                }
+                                       },
+                                       {
+                                           "playerId":  "P007",
+                                           "status":  "active",
+                                           "labels":  [
+
+                                                      ],
+                                           "labelColor":  null,
+                                           "tournamentPlayer":  {
+                                                                    "status":  "active",
+                                                                    "seed":  6,
+                                                                    "pointsAdjustment":  0,
+                                                                    "subscription":  null,
+                                                                    "labels":  [
+
+                                                                               ],
+                                                                    "labelColor":  null
+                                                                }
+                                       },
+                                       {
+                                           "playerId":  "P008",
+                                           "status":  "active",
+                                           "labels":  [
+
+                                                      ],
+                                           "labelColor":  null,
+                                           "tournamentPlayer":  {
+                                                                    "status":  "inactive",
+                                                                    "seed":  7,
+                                                                    "pointsAdjustment":  0,
+                                                                    "subscription":  null,
+                                                                    "labels":  [
+
+                                                                               ],
+                                                                    "labelColor":  null
+                                                                }
+                                       },
+                                       {
+                                           "playerId":  "P009",
+                                           "status":  "active",
+                                           "labels":  [
+
+                                                      ],
+                                           "labelColor":  null,
+                                           "tournamentPlayer":  {
+                                                                    "status":  "active",
+                                                                    "seed":  8,
+                                                                    "pointsAdjustment":  0,
+                                                                    "subscription":  null,
+                                                                    "labels":  [
+
+                                                                               ],
+                                                                    "labelColor":  null
+                                                                }
+                                       }
+                                   ],
+                       "seeding":  "random",
+                       "firstRoundPairing":  "random",
+                       "pairing":  "balanced",
+                       "playerOrder":  "balanced",
+                       "playerOrderOpen":  "scorekeepers",
+                       "arenaAssignment":  "balanced",
+                       "suggestions":  "disabled",
+                       "duration":  0,
+                       "gamesPerRound":  1,
+                       "playoffsCutoffs":  [
+
+                                           ],
+                       "tiebreaker":  "disabled",
+                       "scoring":  "ifpa"
+                   },
+    "rounds":  [
+                   {
+                       "roundId":  1273537,
+                       "tournamentId":  287112,
+                       "arenaId":  null,
+                       "score":  null,
+                       "size":  null,
+                       "index":  2,
+                       "name":  "Round 3",
+                       "status":  "completed",
+                       "duration":  121,
+                       "createdAt":  "2026-12-02 23:15:28Z",
+                       "completedAt":  "2026-12-02 23:17:29Z"
+                   },
+                   {
+                       "roundId":  1273532,
+                       "tournamentId":  287112,
+                       "arenaId":  null,
+                       "score":  null,
+                       "size":  null,
+                       "index":  1,
+                       "name":  "Round 2",
+                       "status":  "completed",
+                       "duration":  65,
+                       "createdAt":  "2026-12-02 23:13:30Z",
+                       "completedAt":  "2026-12-02 23:14:35Z"
+                   },
+                   {
+                       "roundId":  1273531,
+                       "tournamentId":  287112,
+                       "arenaId":  null,
+                       "score":  null,
+                       "size":  null,
+                       "index":  0,
+                       "name":  "Round 1",
+                       "status":  "completed",
+                       "duration":  12,
+                       "createdAt":  "2026-12-02 23:13:07Z",
+                       "completedAt":  "2026-12-02 23:13:19Z"
+                   }
+               ],
+    "games":  [
+                  {
+                      "gameId":  8496775,
+                      "roundId":  1273531,
+                      "tournamentId":  287112,
+                      "challengeId":  null,
+                      "arenaId":  88579,
+                      "bankId":  null,
+                      "index":  0,
+                      "set":  0,
+                      "playerIdAdvantage":  null,
+                      "status":  "completed",
+                      "startedAt":  "2026-12-02T23:13:07.000000Z",
+                      "duration":  6,
+                      "bye":  false,
+                      "scorbitId":  null,
+                      "playerIds":  [
+                                        "P001",
+                                        "P006",
+                                        "P004"
+                                    ],
+                      "resultPositions":  [
+                                              "P001",
+                                              "P006",
+                                              "P004"
+                                          ],
+                      "resultPoints":  [
+                                           "7.00",
+                                           "4.00",
+                                           "1.00"
+                                       ],
+                      "resultScores":  [
+                                           null,
+                                           null,
+                                           null
+                                       ],
+                      "scorbitVerified":  false,
+                      "resultCountMismatch":  false,
+                      "results":  [
+                                      {
+                                          "resultId":  21861866,
+                                          "playerId":  "P001",
+                                          "tournamentId":  287112,
+                                          "challengeId":  null,
+                                          "roundId":  1273531,
+                                          "gameId":  8496775,
+                                          "position":  0,
+                                          "points":  "7.00",
+                                          "score":  null,
+                                          "scorbitScore":  null,
+                                          "bye":  0
+                                      },
+                                      {
+                                          "resultId":  21861867,
+                                          "playerId":  "P004",
+                                          "tournamentId":  287112,
+                                          "challengeId":  null,
+                                          "roundId":  1273531,
+                                          "gameId":  8496775,
+                                          "position":  2,
+                                          "points":  "1.00",
+                                          "score":  null,
+                                          "scorbitScore":  null,
+                                          "bye":  0
+                                      },
+                                      {
+                                          "resultId":  21861868,
+                                          "playerId":  "P006",
+                                          "tournamentId":  287112,
+                                          "challengeId":  null,
+                                          "roundId":  1273531,
+                                          "gameId":  8496775,
+                                          "position":  1,
+                                          "points":  "4.00",
+                                          "score":  null,
+                                          "scorbitScore":  null,
+                                          "bye":  0
+                                      }
+                                  ]
+                  },
+                  {
+                      "gameId":  8496776,
+                      "roundId":  1273531,
+                      "tournamentId":  287112,
+                      "challengeId":  null,
+                      "arenaId":  131543,
+                      "bankId":  null,
+                      "index":  0,
+                      "set":  1,
+                      "playerIdAdvantage":  null,
+                      "status":  "completed",
+                      "startedAt":  "2026-12-02T23:13:07.000000Z",
+                      "duration":  9,
+                      "bye":  false,
+                      "scorbitId":  null,
+                      "playerIds":  [
+                                        "P005",
+                                        "P009",
+                                        "P002"
+                                    ],
+                      "resultPositions":  [
+                                              "P005",
+                                              "P009",
+                                              "P002"
+                                          ],
+                      "resultPoints":  [
+                                           "7.00",
+                                           "4.00",
+                                           "1.00"
+                                       ],
+                      "resultScores":  [
+                                           null,
+                                           null,
+                                           null
+                                       ],
+                      "scorbitVerified":  false,
+                      "resultCountMismatch":  false,
+                      "results":  [
+                                      {
+                                          "resultId":  21861869,
+                                          "playerId":  "P002",
+                                          "tournamentId":  287112,
+                                          "challengeId":  null,
+                                          "roundId":  1273531,
+                                          "gameId":  8496776,
+                                          "position":  2,
+                                          "points":  "1.00",
+                                          "score":  null,
+                                          "scorbitScore":  null,
+                                          "bye":  0
+                                      },
+                                      {
+                                          "resultId":  21861870,
+                                          "playerId":  "P005",
+                                          "tournamentId":  287112,
+                                          "challengeId":  null,
+                                          "roundId":  1273531,
+                                          "gameId":  8496776,
+                                          "position":  0,
+                                          "points":  "7.00",
+                                          "score":  null,
+                                          "scorbitScore":  null,
+                                          "bye":  0
+                                      },
+                                      {
+                                          "resultId":  21861871,
+                                          "playerId":  "P009",
+                                          "tournamentId":  287112,
+                                          "challengeId":  null,
+                                          "roundId":  1273531,
+                                          "gameId":  8496776,
+                                          "position":  1,
+                                          "points":  "4.00",
+                                          "score":  null,
+                                          "scorbitScore":  null,
+                                          "bye":  0
+                                      }
+                                  ]
+                  },
+                  {
+                      "gameId":  8496777,
+                      "roundId":  1273531,
+                      "tournamentId":  287112,
+                      "challengeId":  null,
+                      "arenaId":  80019,
+                      "bankId":  null,
+                      "index":  0,
+                      "set":  2,
+                      "playerIdAdvantage":  null,
+                      "status":  "completed",
+                      "startedAt":  "2026-12-02T23:13:07.000000Z",
+                      "duration":  12,
+                      "bye":  false,
+                      "scorbitId":  null,
+                      "playerIds":  [
+                                        "P008",
+                                        "P003",
+                                        "P007"
+                                    ],
+                      "resultPositions":  [
+                                              "P008",
+                                              "P003",
+                                              "P007"
+                                          ],
+                      "resultPoints":  [
+                                           "7.00",
+                                           "4.00",
+                                           "1.00"
+                                       ],
+                      "resultScores":  [
+                                           null,
+                                           null,
+                                           null
+                                       ],
+                      "scorbitVerified":  false,
+                      "resultCountMismatch":  false,
+                      "results":  [
+                                      {
+                                          "resultId":  21861872,
+                                          "playerId":  "P003",
+                                          "tournamentId":  287112,
+                                          "challengeId":  null,
+                                          "roundId":  1273531,
+                                          "gameId":  8496777,
+                                          "position":  1,
+                                          "points":  "4.00",
+                                          "score":  null,
+                                          "scorbitScore":  null,
+                                          "bye":  0
+                                      },
+                                      {
+                                          "resultId":  21861873,
+                                          "playerId":  "P007",
+                                          "tournamentId":  287112,
+                                          "challengeId":  null,
+                                          "roundId":  1273531,
+                                          "gameId":  8496777,
+                                          "position":  2,
+                                          "points":  "1.00",
+                                          "score":  null,
+                                          "scorbitScore":  null,
+                                          "bye":  0
+                                      },
+                                      {
+                                          "resultId":  21861874,
+                                          "playerId":  "P008",
+                                          "tournamentId":  287112,
+                                          "challengeId":  null,
+                                          "roundId":  1273531,
+                                          "gameId":  8496777,
+                                          "position":  0,
+                                          "points":  "7.00",
+                                          "score":  null,
+                                          "scorbitScore":  null,
+                                          "bye":  0
+                                      }
+                                  ]
+                  },
+                  {
+                      "gameId":  8496778,
+                      "roundId":  1273532,
+                      "tournamentId":  287112,
+                      "challengeId":  null,
+                      "arenaId":  87679,
+                      "bankId":  null,
+                      "index":  0,
+                      "set":  0,
+                      "playerIdAdvantage":  null,
+                      "status":  "completed",
+                      "startedAt":  "2026-12-02T23:13:30.000000Z",
+                      "duration":  62,
+                      "bye":  false,
+                      "scorbitId":  null,
+                      "playerIds":  [
+                                        "P004",
+                                        "P008",
+                                        "P009"
+                                    ],
+                      "resultPositions":  [
+                                              "P004",
+                                              "P008",
+                                              "P009"
+                                          ],
+                      "resultPoints":  [
+                                           "7.00",
+                                           "4.00",
+                                           "1.00"
+                                       ],
+                      "resultScores":  [
+                                           null,
+                                           null,
+                                           null
+                                       ],
+                      "scorbitVerified":  false,
+                      "resultCountMismatch":  false,
+                      "results":  [
+                                      {
+                                          "resultId":  21861875,
+                                          "playerId":  "P004",
+                                          "tournamentId":  287112,
+                                          "challengeId":  null,
+                                          "roundId":  1273532,
+                                          "gameId":  8496778,
+                                          "position":  0,
+                                          "points":  "7.00",
+                                          "score":  null,
+                                          "scorbitScore":  null,
+                                          "bye":  0
+                                      },
+                                      {
+                                          "resultId":  21861876,
+                                          "playerId":  "P008",
+                                          "tournamentId":  287112,
+                                          "challengeId":  null,
+                                          "roundId":  1273532,
+                                          "gameId":  8496778,
+                                          "position":  1,
+                                          "points":  "4.00",
+                                          "score":  null,
+                                          "scorbitScore":  null,
+                                          "bye":  0
+                                      },
+                                      {
+                                          "resultId":  21861877,
+                                          "playerId":  "P009",
+                                          "tournamentId":  287112,
+                                          "challengeId":  null,
+                                          "roundId":  1273532,
+                                          "gameId":  8496778,
+                                          "position":  2,
+                                          "points":  "1.00",
+                                          "score":  null,
+                                          "scorbitScore":  null,
+                                          "bye":  0
+                                      }
+                                  ]
+                  },
+                  {
+                      "gameId":  8496779,
+                      "roundId":  1273532,
+                      "tournamentId":  287112,
+                      "challengeId":  null,
+                      "arenaId":  120032,
+                      "bankId":  null,
+                      "index":  0,
+                      "set":  1,
+                      "playerIdAdvantage":  null,
+                      "status":  "completed",
+                      "startedAt":  "2026-12-02T23:13:30.000000Z",
+                      "duration":  65,
+                      "bye":  false,
+                      "scorbitId":  null,
+                      "playerIds":  [
+                                        "P006",
+                                        "P005",
+                                        "P003"
+                                    ],
+                      "resultPositions":  [
+                                              "P006",
+                                              "P005",
+                                              "P003"
+                                          ],
+                      "resultPoints":  [
+                                           "7.00",
+                                           "4.00",
+                                           "1.00"
+                                       ],
+                      "resultScores":  [
+                                           null,
+                                           null,
+                                           null
+                                       ],
+                      "scorbitVerified":  false,
+                      "resultCountMismatch":  false,
+                      "results":  [
+                                      {
+                                          "resultId":  21861878,
+                                          "playerId":  "P003",
+                                          "tournamentId":  287112,
+                                          "challengeId":  null,
+                                          "roundId":  1273532,
+                                          "gameId":  8496779,
+                                          "position":  2,
+                                          "points":  "1.00",
+                                          "score":  null,
+                                          "scorbitScore":  null,
+                                          "bye":  0
+                                      },
+                                      {
+                                          "resultId":  21861879,
+                                          "playerId":  "P005",
+                                          "tournamentId":  287112,
+                                          "challengeId":  null,
+                                          "roundId":  1273532,
+                                          "gameId":  8496779,
+                                          "position":  1,
+                                          "points":  "4.00",
+                                          "score":  null,
+                                          "scorbitScore":  null,
+                                          "bye":  0
+                                      },
+                                      {
+                                          "resultId":  21861880,
+                                          "playerId":  "P006",
+                                          "tournamentId":  287112,
+                                          "challengeId":  null,
+                                          "roundId":  1273532,
+                                          "gameId":  8496779,
+                                          "position":  0,
+                                          "points":  "7.00",
+                                          "score":  null,
+                                          "scorbitScore":  null,
+                                          "bye":  0
+                                      }
+                                  ]
+                  },
+                  {
+                      "gameId":  8496780,
+                      "roundId":  1273537,
+                      "tournamentId":  287112,
+                      "challengeId":  null,
+                      "arenaId":  131542,
+                      "bankId":  null,
+                      "index":  0,
+                      "set":  0,
+                      "playerIdAdvantage":  null,
+                      "status":  "completed",
+                      "startedAt":  "2026-12-02T23:15:28.000000Z",
+                      "duration":  111,
+                      "bye":  false,
+                      "scorbitId":  null,
+                      "playerIds":  [
+                                        "P009",
+                                        "P007",
+                                        "P006"
+                                    ],
+                      "resultPositions":  [
+                                              "P009",
+                                              "P007",
+                                              "P006"
+                                          ],
+                      "resultPoints":  [
+                                           "7.00",
+                                           "4.00",
+                                           "1.00"
+                                       ],
+                      "resultScores":  [
+                                           null,
+                                           null,
+                                           null
+                                       ],
+                      "scorbitVerified":  false,
+                      "resultCountMismatch":  false,
+                      "results":  [
+                                      {
+                                          "resultId":  21861890,
+                                          "playerId":  "P006",
+                                          "tournamentId":  287112,
+                                          "challengeId":  null,
+                                          "roundId":  1273537,
+                                          "gameId":  8496780,
+                                          "position":  2,
+                                          "points":  "1.00",
+                                          "score":  null,
+                                          "scorbitScore":  null,
+                                          "bye":  0
+                                      },
+                                      {
+                                          "resultId":  21861891,
+                                          "playerId":  "P007",
+                                          "tournamentId":  287112,
+                                          "challengeId":  null,
+                                          "roundId":  1273537,
+                                          "gameId":  8496780,
+                                          "position":  1,
+                                          "points":  "4.00",
+                                          "score":  null,
+                                          "scorbitScore":  null,
+                                          "bye":  0
+                                      },
+                                      {
+                                          "resultId":  21861892,
+                                          "playerId":  "P009",
+                                          "tournamentId":  287112,
+                                          "challengeId":  null,
+                                          "roundId":  1273537,
+                                          "gameId":  8496780,
+                                          "position":  0,
+                                          "points":  "7.00",
+                                          "score":  null,
+                                          "scorbitScore":  null,
+                                          "bye":  0
+                                      }
+                                  ]
+                  },
+                  {
+                      "gameId":  8496782,
+                      "roundId":  1273537,
+                      "tournamentId":  287112,
+                      "challengeId":  null,
+                      "arenaId":  131542,
+                      "bankId":  null,
+                      "index":  0,
+                      "set":  1,
+                      "playerIdAdvantage":  null,
+                      "status":  "completed",
+                      "startedAt":  "2026-12-02T23:17:25.000000Z",
+                      "duration":  4,
+                      "bye":  false,
+                      "scorbitId":  null,
+                      "playerIds":  [
+                                        "P003",
+                                        "P005"
+                                    ],
+                      "resultPositions":  [
+                                              "P003",
+                                              "P005"
+                                          ],
+                      "resultPoints":  [
+                                           "7.00",
+                                           "1.00"
+                                       ],
+                      "resultScores":  [
+                                           null,
+                                           null
+                                       ],
+                      "scorbitVerified":  false,
+                      "resultCountMismatch":  false,
+                      "results":  [
+                                      {
+                                          "resultId":  21861893,
+                                          "playerId":  "P003",
+                                          "tournamentId":  287112,
+                                          "challengeId":  null,
+                                          "roundId":  1273537,
+                                          "gameId":  8496782,
+                                          "position":  0,
+                                          "points":  "7.00",
+                                          "score":  null,
+                                          "scorbitScore":  null,
+                                          "bye":  0
+                                      },
+                                      {
+                                          "resultId":  21861894,
+                                          "playerId":  "P005",
+                                          "tournamentId":  287112,
+                                          "challengeId":  null,
+                                          "roundId":  1273537,
+                                          "gameId":  8496782,
+                                          "position":  1,
+                                          "points":  "1.00",
+                                          "score":  null,
+                                          "scorbitScore":  null,
+                                          "bye":  0
+                                      }
+                                  ]
+                  }
+              ],
+    "standings":  [
+                      {
+                          "playerId":  "P006",
+                          "position":  1,
+                          "points":  "12.00",
+                          "pointsWithTiebreaker":  null,
+                          "gamesPlayed":  3,
+                          "entriesPlayed":  0,
+                          "entriesAvailable":  0,
+                          "strikeCount":  0,
+                          "cardsCounted":  null,
+                          "adjustment":  0,
+                          "frenzyWins":  null,
+                          "frenzyLosses":  null,
+                          "pointsList":  null,
+                          "tiebreakers":  [
+                                              "12.00"
+                                          ],
+                          "activeGames":  [
+
+                                          ],
+                          "activeGameColor":  null,
+                          "onPaceBubble":  null,
+                          "onCutoffBubble":  null,
+                          "cutoffBubbleColor":  null,
+                          "onCutoffBubble2":  null,
+                          "manualTiebreakerGroup":  null
+                      },
+                      {
+                          "playerId":  "P005",
+                          "position":  1,
+                          "points":  "12.00",
+                          "pointsWithTiebreaker":  null,
+                          "gamesPlayed":  3,
+                          "entriesPlayed":  0,
+                          "entriesAvailable":  0,
+                          "strikeCount":  0,
+                          "cardsCounted":  null,
+                          "adjustment":  0,
+                          "frenzyWins":  null,
+                          "frenzyLosses":  null,
+                          "pointsList":  null,
+                          "tiebreakers":  [
+                                              "12.00"
+                                          ],
+                          "activeGames":  [
+
+                                          ],
+                          "activeGameColor":  null,
+                          "onPaceBubble":  null,
+                          "onCutoffBubble":  null,
+                          "cutoffBubbleColor":  null,
+                          "onCutoffBubble2":  null,
+                          "manualTiebreakerGroup":  null
+                      },
+                      {
+                          "playerId":  "P009",
+                          "position":  1,
+                          "points":  "12.00",
+                          "pointsWithTiebreaker":  null,
+                          "gamesPlayed":  3,
+                          "entriesPlayed":  0,
+                          "entriesAvailable":  0,
+                          "strikeCount":  0,
+                          "cardsCounted":  null,
+                          "adjustment":  0,
+                          "frenzyWins":  null,
+                          "frenzyLosses":  null,
+                          "pointsList":  null,
+                          "tiebreakers":  [
+                                              "12.00"
+                                          ],
+                          "activeGames":  [
+
+                                          ],
+                          "activeGameColor":  null,
+                          "onPaceBubble":  null,
+                          "onCutoffBubble":  null,
+                          "cutoffBubbleColor":  null,
+                          "onCutoffBubble2":  null,
+                          "manualTiebreakerGroup":  null
+                      },
+                      {
+                          "playerId":  "P003",
+                          "position":  1,
+                          "points":  "12.00",
+                          "pointsWithTiebreaker":  null,
+                          "gamesPlayed":  3,
+                          "entriesPlayed":  0,
+                          "entriesAvailable":  0,
+                          "strikeCount":  0,
+                          "cardsCounted":  null,
+                          "adjustment":  0,
+                          "frenzyWins":  null,
+                          "frenzyLosses":  null,
+                          "pointsList":  null,
+                          "tiebreakers":  [
+                                              "12.00"
+                                          ],
+                          "activeGames":  [
+
+                                          ],
+                          "activeGameColor":  null,
+                          "onPaceBubble":  null,
+                          "onCutoffBubble":  null,
+                          "cutoffBubbleColor":  null,
+                          "onCutoffBubble2":  null,
+                          "manualTiebreakerGroup":  null
+                      },
+                      {
+                          "playerId":  "P008",
+                          "position":  5,
+                          "points":  "11.00",
+                          "pointsWithTiebreaker":  null,
+                          "gamesPlayed":  2,
+                          "entriesPlayed":  0,
+                          "entriesAvailable":  0,
+                          "strikeCount":  0,
+                          "cardsCounted":  null,
+                          "adjustment":  0,
+                          "frenzyWins":  null,
+                          "frenzyLosses":  null,
+                          "pointsList":  null,
+                          "tiebreakers":  [
+                                              "11.00"
+                                          ],
+                          "activeGames":  [
+
+                                          ],
+                          "activeGameColor":  null,
+                          "onPaceBubble":  null,
+                          "onCutoffBubble":  null,
+                          "cutoffBubbleColor":  null,
+                          "onCutoffBubble2":  null,
+                          "manualTiebreakerGroup":  null
+                      },
+                      {
+                          "playerId":  "P004",
+                          "position":  6,
+                          "points":  "8.00",
+                          "pointsWithTiebreaker":  null,
+                          "gamesPlayed":  2,
+                          "entriesPlayed":  0,
+                          "entriesAvailable":  0,
+                          "strikeCount":  0,
+                          "cardsCounted":  null,
+                          "adjustment":  0,
+                          "frenzyWins":  null,
+                          "frenzyLosses":  null,
+                          "pointsList":  null,
+                          "tiebreakers":  [
+                                              "8.00"
+                                          ],
+                          "activeGames":  [
+
+                                          ],
+                          "activeGameColor":  null,
+                          "onPaceBubble":  null,
+                          "onCutoffBubble":  null,
+                          "cutoffBubbleColor":  null,
+                          "onCutoffBubble2":  null,
+                          "manualTiebreakerGroup":  null
+                      },
+                      {
+                          "playerId":  "P001",
+                          "position":  7,
+                          "points":  "7.00",
+                          "pointsWithTiebreaker":  null,
+                          "gamesPlayed":  1,
+                          "entriesPlayed":  0,
+                          "entriesAvailable":  0,
+                          "strikeCount":  0,
+                          "cardsCounted":  null,
+                          "adjustment":  0,
+                          "frenzyWins":  null,
+                          "frenzyLosses":  null,
+                          "pointsList":  null,
+                          "tiebreakers":  [
+                                              "7.00"
+                                          ],
+                          "activeGames":  [
+
+                                          ],
+                          "activeGameColor":  null,
+                          "onPaceBubble":  null,
+                          "onCutoffBubble":  null,
+                          "cutoffBubbleColor":  null,
+                          "onCutoffBubble2":  null,
+                          "manualTiebreakerGroup":  null
+                      },
+                      {
+                          "playerId":  "P007",
+                          "position":  8,
+                          "points":  "5.00",
+                          "pointsWithTiebreaker":  null,
+                          "gamesPlayed":  2,
+                          "entriesPlayed":  0,
+                          "entriesAvailable":  0,
+                          "strikeCount":  0,
+                          "cardsCounted":  null,
+                          "adjustment":  0,
+                          "frenzyWins":  null,
+                          "frenzyLosses":  null,
+                          "pointsList":  null,
+                          "tiebreakers":  [
+                                              "5.00"
+                                          ],
+                          "activeGames":  [
+
+                                          ],
+                          "activeGameColor":  null,
+                          "onPaceBubble":  null,
+                          "onCutoffBubble":  null,
+                          "cutoffBubbleColor":  null,
+                          "onCutoffBubble2":  null,
+                          "manualTiebreakerGroup":  null
+                      },
+                      {
+                          "playerId":  "P002",
+                          "position":  9,
+                          "points":  "1.00",
+                          "pointsWithTiebreaker":  null,
+                          "gamesPlayed":  1,
+                          "entriesPlayed":  0,
+                          "entriesAvailable":  0,
+                          "strikeCount":  0,
+                          "cardsCounted":  null,
+                          "adjustment":  0,
+                          "frenzyWins":  null,
+                          "frenzyLosses":  null,
+                          "pointsList":  null,
+                          "tiebreakers":  [
+                                              "1.00"
+                                          ],
+                          "activeGames":  [
+
+                                          ],
+                          "activeGameColor":  null,
+                          "onPaceBubble":  null,
+                          "onCutoffBubble":  null,
+                          "cutoffBubbleColor":  null,
+                          "onCutoffBubble2":  null,
+                          "manualTiebreakerGroup":  null
+                      }
+                  ]
+}

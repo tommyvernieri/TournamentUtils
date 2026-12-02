@@ -39,7 +39,7 @@ reviewed on its merits.
 | A group never gets the same machine twice in one round | Both arena classes already guarantee this | Confirmed | Test events 287023 and 287025: 0 of 40 group-rounds had a repeat. Picking each game's machine on its own would show none only 0.04% and 0.5% of the time. |
 | All games of a round start together | One call for the whole round | Confirmed | 202988: all 35 games of a round have the same start time. |
 | Director starts a round while some machines are still busy | Arenas given only from free machines; the rest of the groups get no machine and wait | Confirmed | Test event 287025, round 6: 2 of 5 machines free, two groups got both of them, the other two groups got none. |
-| A waiting group gets a machine later, when one frees up | `ArenaSelector` (one game, least-played free machine) | Inferred | Fits the behavior above and is the only one-game arena class here. Not tested: nobody watched a waiting game get its machine. |
+| A waiting game gets a machine later | Not automatic: the director clicks the game's **Arena** button and picks "Automatically pick arena", "Any <label> arena" or a specific machine. The automatic picks fit `ArenaSelector` (one game, a random machine nobody in the group has played, else the least-played), with free machines filtered by label for "Any <label>" | Owner + Test event | Owner's screenshot of the Select arena dialog. Test event 287112: an automatic pick with all 6 machines free chose one of the 3 machines neither player had played. One pick, so which class runs is still inferred. |
 | Opponent history passed to pairing | Every game created in this tournament, finished or not | Confirmed | Test event 287025, round 7: "completed games only" is ruled out (actual cost 371 against a simulated range of 282 to 301). Can't separate "games with a machine" from "all games". |
 | Arena history passed to arena assignment | Same as opponent history (every game created) | Inferred | Only pairing was tested. |
 | `amount` passed to arena classes | The "Matches each round" setting (`gamesPerRound`) | Inferred | Matches the games per group seen in every export. |
@@ -48,7 +48,7 @@ reviewed on its merits.
 | Arena assignment: **Arena banks (balanced)** | Probably a balanced arena class choosing among bank ids | Inferred | No export uses it. |
 | **Balanced pairing / arenas across series** | The same balanced classes, with history from every event in the series | Inferred | Setting text only. No export uses it. |
 | Start next round: **Limit arenas to a category** | Filters `available_arenas` to one label, then the normal arena class | Inferred | Setting text only. |
-| Start next round: **Combined algorithm (experimental)** | `BalancedPlayerArenaPairing` | Owner | The checkbox text, and upstream history: the author merged it (PR #12, 2025-08-30) and renamed and reordered its arguments over the next two days, which suggests it was being wired into MPE. No export uses it, so how MPE calls it is unseen. |
+| Start next round: **Combined algorithm (experimental)** | `BalancedPlayerArenaPairing`, unpatched, output used as returned | Confirmed | Test event 287112: with the checkbox on, 9 players came back as 3 + 3 (3 players with no game) and 5 players as a single group of 3, exactly what the upstream class returns. No error, no fallback. Test event 287116 (3 matches per round): every group got the same machine in all 3 games, as the upstream class does. Also the checkbox text, and upstream history (the author merged it in PR #12 and then renamed its arguments). |
 | Head-to-head play with an odd number of players | A pairing class that gives one player a bye (a 1-player group), as the pairing classes here do. Not the combined class, whose groups-of-2 option would make a 3-player group | Owner | The owner has seen MPE give the odd player a bye and can export an example. |
 | Pace match play | Pairing like `BalancedGreedyPairing`, arenas like `BalancedArena` | Confirmed (one event) | 272804: pairing inside the greedy range 10 of 10 rounds, arenas inside `BalancedArena`'s range 8 of 10. |
 | Player pairing: **Swiss** | `AdjacentPairing` on current standings | Owner | |
@@ -71,10 +71,12 @@ These are the questions for the MPE author.
    machine sharing within a slot says it isn't using either arena class as
    written. If it does call `BalancedArena` somewhere (for example per
    group), the swap would change Label banks too.
-4. **Late assignment for a waiting group uses `ArenaSelector`, not
-   `BalancedArena`.** Greedy arena preview. If it uses `BalancedArena` with
-   one group, the swap changes that path too; `BalancedGreedyArena` accepts
-   the same input, so it would still work.
+4. **"Automatically pick arena" for one game uses `ArenaSelector`, not
+   `BalancedArena`.** Greedy arena preview. Partly checked: the owner
+   confirmed that a waiting game only gets a machine when the director
+   clicks its Arena button, so this is a separate, one-game path. If it uses
+   `BalancedArena` with one group, the swap changes that path too;
+   `BalancedGreedyArena` accepts the same input, so it would still work.
 5. **MPE leaves `BalancedArena`'s iteration count at the default (1000)
    and sets `skip_list` the same way for both classes.** Greedy arena
    preview. The speed comparison assumes the defaults.
@@ -84,10 +86,10 @@ These are the questions for the MPE author.
 7. **The "Combined algorithm (experimental)" checkbox calls
    `BalancedPlayerArenaPairing` with `group_size` 4 and `amount` =
    `gamesPerRound`, and uses its groups and arenas as returned.**
-   Combined-fix preview. If MPE already guards against the 5, 9 and 13
-   player cases (for example, falls back to the separate classes, or checks
-   that every player was placed), users wouldn't have seen players go
-   missing, and the fix only matters for anyone else using the library.
+   Combined-fix preview. **Confirmed** by test events 287112 (MPE left 3 of
+   9 players and 2 of 5 players without a game, with no error or fallback)
+   and 287116 (with 3 matches per round, 8 of 8 groups got the same machine
+   for all 3 games, and the machines chosen follow arena history).
 8. **When the checkbox is on, the round's pairing and arena settings are
    not used.** Combined-fix preview. Doesn't change the fix, only how much
    it matters.
@@ -116,13 +118,10 @@ These are the questions for the MPE author.
 
 Exact setups are in [mpe-test-events.md](mpe-test-events.md).
 
-- Assumption 7: run a 9-player test event with "Combined algorithm
-  (experimental)" checked. If two groups of 3 come back and 3 players have
-  no game, the bug is live.
+- Assumption 7: done (287112, 287116). Both bugs are live.
 - Assumption 11: in a test event with 3 games per round, export it and
   count opponent entries per game (the export has one record per game).
   Checking what MPE passes in `$three_player_group_counts` needs the author.
-- Assumption 4: start a round early so some groups wait, then make at least
-  two machines free at once. If a waiting group gets a free machine nobody
-  in it has played over one they have, that fits `ArenaSelector`. With only
-  one free machine every method picks it, so that case can't tell.
+- Assumption 4: mostly answered without a special event (see the table).
+  Only the class behind "Automatically pick arena" is left, and the
+  previews don't depend on it.

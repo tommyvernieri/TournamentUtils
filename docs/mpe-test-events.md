@@ -9,6 +9,11 @@ can't show which options were ticked in the Start next round dialog.
 
 ## Assumption 7: does "Combined algorithm (experimental)" drop players?
 
+**Done: yes, both bugs are live.** Event A (287112): 9 players became
+3 + 3 and 5 players one group of 3. Event B (287116): every combined group
+played one machine for all 3 games. See
+[mpe-replay-findings.md](mpe-replay-findings.md).
+
 If live MPE runs `BalancedPlayerArenaPairing` as it is upstream, a 9-player
 round comes back as two groups of 3, and 3 players get no game.
 
@@ -57,6 +62,12 @@ round fairly often; the separate classes never do (0 of 40 group-rounds in
 287023 and 287025). One repeat is enough to confirm the bug is live.
 
 ## Assumption 4: how does a waiting group get its machine?
+
+**Mostly answered, no need to run Event C.** The owner confirmed a waiting
+game shows an Arena button and gets a machine only when the director clicks
+it and picks "Automatically pick arena", "Any <label> arena" or a specific
+machine. One automatic pick in 287112 fits `ArenaSelector`. The rest of this
+section is kept for reference.
 
 In 287025 we saw that when a round starts while machines are busy, some
 groups wait with no machine. We think MPE later gives each waiting game a

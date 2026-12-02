@@ -50,7 +50,7 @@ change depends on:
 | "Balanced" arena assignment runs `BalancedArena`, not `BalancedGreedyArena` | Confirmed by replay | 6 events, inside `BalancedArena`'s range in 58 of 69 rounds and the greedy class's in 18 of 69. Test event 287023 matches too. |
 | A group never gets the same machine twice in a round | Confirmed by test events | 287023 and 287025, 0 of 40 group-rounds. Both classes already guarantee it, so the switch keeps it. |
 | Starting a round early gives machines only to some groups; the rest wait | Confirmed by test event | 287025, round 6. The greedy class does the same when there are more groups than free machines (it leaves `null`). |
-| A waiting group gets its machine later from `ArenaSelector` | Assumed | Not observed. If that path calls `BalancedArena` instead, it would switch too and still work. |
+| A waiting game gets its machine later, when the director clicks its Arena button and picks "Automatically pick arena", from `ArenaSelector` | Owner (the button), Assumed (the class) | One automatic pick in test event 287112 fits `ArenaSelector`. If that path calls `BalancedArena` instead, it would switch too and still work. |
 | `BalancedArena` is constructed in one place, so the switch is one line | Assumed | Can't see MPE's code. |
 | Label banks, arena banks and "across series" don't go through the same `BalancedArena` call | Assumed | Label banks shares machines within a game slot, which neither class here does, so it's private code. No export used the other two. |
 | MPE runs these files as they are upstream, with default iteration counts | Assumed | Replays are consistent with that. |
@@ -89,8 +89,9 @@ than one call site, or may also change Label banks or series behavior.
 >    switching it to `BalancedGreedyArena` is a class-name change.
 > 2. Label banks, arena banks and the "across series" options don't share
 >    that call, so they'd be unaffected unless you choose to switch them too.
-> 3. A game that waits for a machine (round started early) gets it later
->    from `ArenaSelector`, not from `BalancedArena`.
+> 3. When a game waits for a machine (round started early) and the director
+>    uses "Automatically pick arena", that pick comes from `ArenaSelector`,
+>    not from `BalancedArena`.
 > 4. MPE uses these classes as they are in this repo, with default iteration
 >    counts.
 >

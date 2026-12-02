@@ -73,17 +73,16 @@ this change depends on:
 | What | Status | Evidence |
 | --- | --- | --- |
 | The "Combined algorithm (experimental)" checkbox in the Start next round dialog runs `BalancedPlayerArenaPairing` | Owner | The checkbox text, and the author merging the class (PR #12) then renaming and reordering its arguments over the next two days. |
-| MPE calls it with groups of 4 and `amount` = matches per round, and uses the groups and machines it returns as they are | Assumed | No exported event used the checkbox, so we've never seen its output. |
+| MPE uses the groups it returns as they are | Confirmed by test event | 287112: 9 players came back as 3 + 3 and 5 players as one group of 3, matching upstream exactly; MPE showed no error and didn't fall back. |
+| MPE passes `amount` = matches per round, and arena history | Confirmed by test event | 287116 (3 matches per round): all 8 combined groups got one machine for all 3 games, as upstream does in simulation (800 of 800 groups repeat; 0 with the fix). Each pick was the group's least-played machine. |
 | When the checkbox is on, the round's pairing and arena settings are not used | Assumed | Setting text only. |
 | The class is only used for group match play with groups of 4, never with groups of 2 | Assumed | In head-to-head play MPE gives an odd player a bye (owner), while this class would make a 3-player group. |
 | MPE runs the class as it is upstream, not a private copy | Assumed | Can't be checked from outside. |
 
-If MPE already guards against the 5, 9 and 13 player cases (for example by
-falling back to the separate classes), players never went missing on MPE and
-the fix matters only to other users of the library. The owner can check
-before sending: run a 9-player test event with the checkbox on and see
-whether 3 players get no game. Exact setups are in
-[mpe-test-events.md](mpe-test-events.md).
+Both bugs are live on MPE (see [mpe-replay-findings.md](mpe-replay-findings.md)).
+In test event 287112 the checkbox left 3 of 9 players, then 2 of 5, without a
+game. In test event 287116, with 3 matches per round, every group in both
+combined rounds played the same machine for all 3 games.
 
 ## Draft pull request description
 
@@ -112,11 +111,13 @@ whether 3 players get no game. Exact setups are in
 > Please correct any of these:
 >
 > 1. The "Combined algorithm (experimental)" checkbox runs this class, with
->    groups of 4 and `amount` set to matches per round, and uses its output
->    as is.
-> 2. MPE doesn't already work around the small-field case. If it does, this
->    only matters for other users of the library.
-> 3. MPE never runs this class with groups of 2 (head-to-head gives the odd
+>    groups of 4 and `amount` set to matches per round. I reproduced the
+>    first bug on Match Play Events in a test event (287112): with the
+>    checkbox on, a 9-player round came back as two groups of 3 and a
+>    5-player round as one group of 3, with no error. I reproduced the
+>    second in another (287116): with 3 matches per round, every group
+>    played one machine for all 3 games.
+> 2. MPE never runs this class with groups of 2 (head-to-head gives the odd
 >    player a bye instead).
 >
 > More detail is in my fork:
