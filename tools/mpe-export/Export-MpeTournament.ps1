@@ -21,15 +21,19 @@
 .EXAMPLE
   powershell -ExecutionPolicy Bypass -File Export-MpeTournament.ps1 210709 202988
 #>
-param(
-  [Parameter(Mandatory = $true, ValueFromRemainingArguments = $true)]
-  [int[]]$TournamentId,
-  [string]$OutDir = (Join-Path $PSScriptRoot 'out'),
-  [string]$BaseUrl = 'https://api.matchplay.events'
-)
+# No param block on purpose: every argument is a tournament id.
+$OutDir = Join-Path $PSScriptRoot 'out'
+$BaseUrl = 'https://api.matchplay.events'
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version 2
+
+# Windows PowerShell 5.1 defaults to old TLS versions the API refuses.
+[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+
+# Tournament ids: every non-option argument (spaces or commas).
+$TournamentId = @($args | ForEach-Object { "$_" -split '[,\s]+' } | Where-Object { $_ -match '^\d+$' } | ForEach-Object { [int]$_ })
+if ($TournamentId.Count -eq 0) { throw 'Usage: Export-MpeTournament.ps1 <tournamentId> [<tournamentId> ...]' }
 
 $token = $env:MATCHPLAY_API_TOKEN
 if (-not $token) {
