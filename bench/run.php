@@ -50,10 +50,10 @@ if ($suite === 'labelspeed' || $suite === 'all') {
     labelSpeedSuite(max(3, intdiv($seeds, 4)), $md);
 }
 if ($suite === 'scaling' || $suite === 'all') {
-    scalingSuite(array_values(array_intersect($configs, ['baseline', 'greedy_arena', 'greedy_arena_fast', 'greedy_arena_spread', 'fair3'])), max(3, intdiv($seeds, 4)), $md, $csv);
+    scalingSuite(array_values(array_intersect($configs, ['baseline', 'greedy_arena', 'greedy_arena_fast', 'greedy_arena_spread', 'fair3', 'fair3_rate', 'mix'])), max(3, intdiv($seeds, 4)), $md, $csv);
 }
 if ($suite === 'leagues' || $suite === 'all') {
-    leaguesSuite(array_values(array_intersect($configs, ['baseline', 'greedy_arena', 'greedy_arena_fast', 'greedy_arena_spread', 'fair3', 'legacy'])), $md);
+    leaguesSuite(array_values(array_intersect($configs, ['baseline', 'greedy_arena', 'greedy_arena_fast', 'greedy_arena_spread', 'fair3', 'fair3_rate', 'mix', 'legacy'])), $md);
 }
 
 $out = implode("\n", $md)."\n";

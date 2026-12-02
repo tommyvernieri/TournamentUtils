@@ -18,6 +18,9 @@ this repository, which is the open-source utility library behind
 | [label-arena-results.md](label-arena-results.md) | Label-aware arena assignment for the IFPA grouping rule: staggered Label banks, the label planner for single-game rounds, and their benchmark results. |
 | [upstream-preview-combined-fix.md](upstream-preview-combined-fix.md) | Preview (not sent) of sending the `BalancedPlayerArenaPairing` bug fix upstream. |
 | [upstream-preview-label-banks.md](upstream-preview-label-banks.md) | Preview (not sent) of adding staggered Label banks (`src/LabelBanksArena.php`) upstream. |
+| [upstream-preview-fair-pairing.md](upstream-preview-fair-pairing.md) | Preview (not sent) of proposing `BalancedGreedyPairingFair` as what "Balanced pairing" calls. |
 | [upstream-mpe-assumptions.md](upstream-mpe-assumptions.md) | What we know and what we assume about which library files live MPE runs for each setting, with evidence. Both previews depend on it. |
+| [mpe-test-events.md](mpe-test-events.md) | Test events the owner can run on MPE to check assumptions 4 and 7 (combined checkbox dropping players; how a waiting group gets its machine). |
 | [three-player-groups.md](three-player-groups.md) | `BalancedGreedyPairingFair`: 3-player groups rotate fairly (spread at most 1), with benchmark results. |
+| [skill-mix.md](skill-mix.md) | `BalancedGreedyPairingMix`: a fair mix of opponent strengths from this event's standings, with benchmark results. |
 | [algorithm-improvement-plan.md](algorithm-improvement-plan.md) | How to design, evaluate, and ship improved algorithms. |
