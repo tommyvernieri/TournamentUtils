@@ -52,7 +52,11 @@ class BalancedGreedyPairingFairTest extends TestCase
             }
         }
         for ($k = 0; $k < 20; $k++) {
-            $groups = (new BalancedGreedyPairingFair($list, $matched, 4, $three))->build()['groups'];
+            // The history above is made up and doesn't add up to whole
+            // rounds, so don't infer rounds played from it.
+            $c = new BalancedGreedyPairingFair($list, $matched, 4, $three);
+            $c->infer_rounds = false;
+            $groups = $c->build()['groups'];
             foreach ($groups as $g) {
                 foreach ($g as $p) {
                     $this->assertSame(count($g) === 4, isset($three[$p]), "$p in a group of ".count($g));
@@ -123,7 +127,8 @@ class BalancedGreedyPairingFairTest extends TestCase
                 if ($r === 3) {
                     $list += ['L1' => 'L1', 'L2' => 'L2', 'L3' => 'L3', 'L4' => 'L4'];
                 }
-                $groups = (new BalancedGreedyPairingFair($list, $opp, 4, $three, $played))->build()['groups'];
+                // Odd seeds pass rounds played, even seeds let the class infer it.
+                $groups = (new BalancedGreedyPairingFair($list, $opp, 4, $three, $seed % 2 ? $played : []))->build()['groups'];
                 foreach ($groups as $g) {
                     foreach ($g as $p) {
                         foreach ($g as $q) {
@@ -174,6 +179,44 @@ class BalancedGreedyPairingFairTest extends TestCase
                 }
                 $counts = array_map(fn ($p) => $three[$p] ?? 0, array_keys($list));
                 $this->assertLessThanOrEqual(2, max($counts) - min($counts), "$n players, round $r");
+            }
+        }
+    }
+
+    public function test_infers_rounds_played_from_history()
+    {
+        // 13 players, then 3 join after round 2; 1 and 3 games per round.
+        foreach ([1, 3] as $games) {
+            $list = $this->players(13);
+            $opp = [];
+            $three = [];
+            $played = [];
+            for ($r = 0; $r < 6; $r++) {
+                if ($r === 2) {
+                    $list += ['L1' => 'L1', 'L2' => 'L2', 'L3' => 'L3'];
+                }
+                $c = new BalancedGreedyPairingFair($list, $opp, 4, $three);
+                if ($r > 0) {
+                    $inferred = $c->infer_rounds_played();
+                    foreach ($list as $p) {
+                        $this->assertSame($played[$p] ?? 0, $inferred[$p], "$games games, round $r, $p");
+                    }
+                }
+                foreach ($c->build()['groups'] as $g) {
+                    foreach ($g as $p) {
+                        foreach ($g as $q) {
+                            if ($p !== $q) {
+                                for ($k = 0; $k < $games; $k++) {
+                                    $opp[$p][] = $q;
+                                }
+                            }
+                        }
+                        if (count($g) < 4) {
+                            $three[$p] = ($three[$p] ?? 0) + 1;
+                        }
+                        $played[$p] = ($played[$p] ?? 0) + 1;
+                    }
+                }
             }
         }
     }

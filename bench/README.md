@@ -16,7 +16,7 @@ Plain PHP 8.3, no dependencies. Run from the repository root.
 configurations (defined in `lib/Simulator.php`). `baseline` is MPE's current
 "Balanced" setup: `BalancedGreedyPairing` + `BalancedArena`. `fair3` is
 `BalancedGreedyPairingFair` + `BalancedArena` ([docs/three-player-groups.md](../docs/three-player-groups.md));
-`fair3_rate` also passes rounds played (late arrivals), `fair3_gap2` uses the relaxed rule.
+`fair3_rate` passes rounds played explicitly (same results as `fair3`, which infers them), `fair3_gap2` uses the relaxed rule.
 
 Files:
 

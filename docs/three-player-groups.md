@@ -37,11 +37,12 @@ already passes. Three changes:
    `array_count_values` in every cost call. `cost_for_players()` returns
    exactly what the parent's does.
 
-Two options, both off by default so the class keeps the parent's inputs:
+The class needs no inputs beyond the parent's. Two optional extras:
 
 - **`$rounds_played`** (optional 5th constructor argument,
-  `[player_id => rounds played so far in this event]`; MPE knows this). See
-  [Late arrivals](#late-arrivals).
+  `[player_id => rounds played so far in this event]`). Not needed: when it
+  is missing, the class works it out from `$previously_matched` and the
+  3-player counts. See [Late arrivals](#late-arrivals).
 - **`$max_spread = 2`** relaxes the rule: a player may fall 2 behind when the
   usual cost prefers it, never 3. See [Strict or a gap of 2](#strict-or-a-gap-of-2).
 
@@ -56,7 +57,7 @@ Two options, both off by default so the class keeps the parent's inputs:
   for 4 to 40 players (and pairs for 2 to 21), the short seats go to the
   players with fewest short groups even when they have all met, the spread
   stays at most 1 for 13 awkward player counts over 8 rounds, and the cost
-  matches the parent. It also checks that late arrivals with `$rounds_played` never sit short in back-to-back rounds, and that the relaxed rule never lets the spread reach 3. The full suite passes (96 tests).
+  matches the parent. It also checks that late arrivals never sit short in back-to-back rounds (with rounds played passed or inferred), that inferred rounds played match the real ones, and that the relaxed rule never lets the spread reach 3. The full suite passes (97 tests).
 
 ## Results
 
@@ -136,22 +137,36 @@ loops) dominate when all 100 restarts run.
 
 ## Late arrivals
 
-Without `$rounds_played`, a late arrival starts at 0 short groups and the
+Counting only totals, a late arrival starts at 0 short groups and the
 strict rule sends them to short groups round after round until they reach
 the field's count. In league-21-late (17 players for 3 rounds, then 4 join,
 9 short seats in every round) a late arrival sat short 3 rounds in a row in
 nearly every seed.
 
-With `$rounds_played`, players who missed rounds are ranked by rate: their
+The class now ranks players who missed rounds by rate: their
 count is scaled up to the rounds the longest-present players have played
 (`round(count * most / played)`), and a player in their first round gets
 the field's average count. A late arrival who just sat short now looks
 ahead of the field and waits. Players who played every round keep their
 plain count, so the strict rule and its ties among them don't change.
 
+**Rounds played come from the existing inputs**, so MPE doesn't have to
+pass anything new. In a group of 4 a player gets 3 opponent entries per
+game and in a group of 3 they get 2, so their entries in
+`$previously_matched` are `games per round x (3 x rounds - short groups)`.
+Games per round is the greatest common divisor of all opponent counts
+(every meeting adds one entry per game). So
+`rounds = (entries / games per round + short groups) / 3`, exact for groups
+of 3 and 4 (the 2-player group at 5 players is off by a third and rounds
+away). `tests/BalancedGreedyPairingFairTest.php` checks the inferred value
+against the real one round by round, with late arrivals, for 1 and 3 games
+per round. In the simulations it gives exactly the same groups as passing
+rounds played explicitly. A caller can still pass `$rounds_played`, or set
+`$infer_rounds = false` to rank by plain totals.
+
 10 seeds (40 for the two late scenarios gave the same picture):
 
-| Scenario | Longest run of back-to-back short groups for a late arrival or early leaver: counts / with rounds played | Highest short groups per round played for those players | Repeat meetings |
+| Scenario | Longest run of back-to-back short groups for a late arrival or early leaver: totals only / by rate | Highest short groups per round played for those players | Repeat meetings |
 | --- | --- | --- | --- |
 | league-21-late | 3.0 / 1.0 | 0.75 / 0.50 | 23.5 / 22.3 |
 | league-14-late (11 players, 3 join at round 3) | 2.1 / 1.0 | 0.60 / 0.50 | 21.6 / 25.4 |
@@ -166,8 +181,9 @@ the event, because the late arrivals' scaled counts break up the ties the
 greedy search chooses among. In mpe-272804 the run of 2 belongs to players
 who left and came back; the export can't tell that apart from a late start.
 
-`bench/run.php` runs this as `fair3_rate`. Two scenarios were added for it:
-league-21-late and league-14-late.
+`fair3` in `bench/run.php` now uses the inferred rounds; `fair3_rate`
+passes the simulator's real rounds played and gives the same results. Two
+scenarios were added for this: league-21-late and league-14-late.
 
 ## Strict or a gap of 2
 

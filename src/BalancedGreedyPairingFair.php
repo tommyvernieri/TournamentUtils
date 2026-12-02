@@ -44,12 +44,17 @@ class BalancedGreedyPairingFair extends BalancedGreedyPairing
     public $swap_passes = 2;
 
     /**
-     * Optional [player_id => rounds played so far in this event]. With it,
-     * short seats go by short groups per round played instead of by total,
-     * so a late arrival isn't pushed into short groups round after round to
-     * catch up with players who have played more rounds.
+     * Optional [player_id => rounds played so far in this event]. Short
+     * seats go by short groups per round played instead of by total, so a
+     * late arrival isn't pushed into short groups round after round to catch
+     * up with players who have played more rounds. When it isn't given, it
+     * is worked out from $previously_matched and the 3-player counts (see
+     * infer_rounds_played()), so MPE doesn't need to pass anything new.
      */
     public $rounds_played = [];
+
+    /** Work out rounds played from the history when $rounds_played isn't given. */
+    public $infer_rounds = true;
 
     /**
      * 1: strict, nobody gets a second short group until everyone has had
@@ -117,13 +122,66 @@ class BalancedGreedyPairingFair extends BalancedGreedyPairing
      * rule and the ties among them are unchanged. A player in their first
      * round gets the field's average count.
      */
+    /**
+     * Rounds played per player, from inputs MPE already passes. In a group of
+     * 4 a player gets 3 opponent entries per game, in a group of 3 they get
+     * 2, so entries = games per round x (3 x rounds - short groups). Games
+     * per round is the greatest common divisor of all opponent counts (every
+     * meeting adds one entry per game the group plays). So
+     * rounds = (entries / games per round + short groups) / 3. This is exact
+     * for groups of 3 and 4; the 2-player group at 5 players is off by a
+     * third and gets rounded.
+     */
+    public function infer_rounds_played()
+    {
+        if ($this->group_size !== 4) {
+            return [];
+        }
+        $games = 0;
+        foreach ($this->opponent_counts as $counts) {
+            foreach ($counts as $c) {
+                $games = $this->gcd($games, $c);
+                if ($games === 1) {
+                    break 2;
+                }
+            }
+        }
+        if ($games === 0) {
+            return [];
+        }
+
+        $rounds = [];
+        foreach ($this->list as $id => $_) {
+            $entries = $this->opponent_totals[$id] ?? 0;
+            $short = $this->three_player_group_counts[$id] ?? 0;
+            $rounds[$id] = (int) round(($entries / $games + $short) / 3);
+        }
+
+        return $rounds;
+    }
+
+    private function gcd($a, $b)
+    {
+        while ($b) {
+            [$a, $b] = [$b, $a % $b];
+        }
+
+        return $a;
+    }
+
     protected function short_keys($ids)
     {
         $keys = [];
         foreach ($ids as $id) {
             $keys[$id] = $this->three_player_group_counts[$id] ?? 0;
         }
-        if (! $this->rounds_played || $this->max_spread >= 2) {
+        if ($this->max_spread >= 2) {
+            return $keys;
+        }
+        if (! $this->rounds_played && $this->infer_rounds) {
+            $this->rounds_played = $this->infer_rounds_played();
+        }
+        if (! $this->rounds_played) {
             return $keys;
         }
 

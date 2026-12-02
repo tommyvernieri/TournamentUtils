@@ -35,7 +35,7 @@ class Configs
         'greedy_arena_spread' => ['BalancedGreedyPairing', 'BalancedGreedyArenaSpread'],
         // Fair 3-player groups (src/BalancedGreedyPairingFair.php), baseline arenas.
         'fair3' => ['BalancedGreedyPairingFair', 'BalancedArena'],
-        // Same, but short seats go by short groups per round played (needs rounds played as input).
+        // Same, but short seats go by short groups per round played (passed explicitly; fair3 infers them).
         'fair3_rate' => ['BalancedGreedyPairingFairRate', 'BalancedArena'],
         // Relaxed: a player may fall 2 behind (never 3) when the cost prefers it.
         'fair3_gap2' => ['BalancedGreedyPairingFairGap2', 'BalancedArena'],
