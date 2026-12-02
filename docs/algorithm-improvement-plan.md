@@ -145,6 +145,16 @@ Some of this is tournament *configuration* rather than an algorithm inside
 `TournamentUtils`. The output may be a recommendation table or a small helper
 class, not only a new pairing class.
 
+### D3. Series-aware history (weekly leagues)
+MPE's "Balanced pairing across series" uses opponent history from every
+tournament in a series. The MPE author does not recommend it, because a
+player who missed a week gets very poor pairings the next week: raw repeat
+counts treat their thin history as if everyone else were a fresh opponent
+for them. Ideas worth benchmarking for leagues: normalize repeat costs by how
+many games each pair *could* have played together, decay older weeks, or
+cap how much series history counts against a returning player. Benchmark it
+with simulated attendance gaps.
+
 ### E. Skill mixing
 Two approaches to compare:
 - **Cost-based:** the skill-mixing term in the shared objective, which steers
