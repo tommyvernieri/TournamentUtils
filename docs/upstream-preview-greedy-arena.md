@@ -1,8 +1,9 @@
-# Preview: proposed change for the MPE author (not sent)
+# Preview: switching "Balanced" arena assignment to the greedy class (not sent)
 
 This is a **preview for the project owner only**. Per
 [mpe-access-rules.md](mpe-access-rules.md), nothing goes upstream until the owner
-has reviewed it.
+has reviewed it. A second preview, for the combined-algorithm bug fix, is in
+[upstream-preview-combined-fix.md](upstream-preview-combined-fix.md).
 
 ## The change
 
@@ -37,6 +38,62 @@ From [benchmark-results.md](benchmark-results.md):
   busiest machine gets closer to the average (2.08 to 1.22 times the mean in
   a 50-machine event).
 
+## What this assumes about MPE
+
+The full list, with evidence, is in
+[upstream-mpe-assumptions.md](upstream-mpe-assumptions.md). The rows this
+change depends on:
+
+| What | Status | Evidence |
+| --- | --- | --- |
+| "Balanced" player pairing runs `BalancedGreedyPairing` | Confirmed by replay | 4 events, inside the greedy class's range in 40 of 40 rounds. |
+| "Balanced" arena assignment runs `BalancedArena`, not `BalancedGreedyArena` | Confirmed by replay | 6 events, inside `BalancedArena`'s range in 58 of 69 rounds and the greedy class's in 18 of 69. Test event 287023 matches too. |
+| A group never gets the same machine twice in a round | Confirmed by test events | 287023 and 287025, 0 of 40 group-rounds. Both classes already guarantee it, so the switch keeps it. |
+| Starting a round early gives machines only to some groups; the rest wait | Confirmed by test event | 287025, round 6. The greedy class does the same when there are more groups than free machines (it leaves `null`). |
+| A waiting group gets its machine later from `ArenaSelector` | Assumed | Not observed. If that path calls `BalancedArena` instead, it would switch too and still work. |
+| `BalancedArena` is constructed in one place, so the switch is one line | Assumed | Can't see MPE's code. |
+| Label banks, arena banks and "across series" don't go through the same `BalancedArena` call | Assumed | Label banks shares machines within a game slot, which neither class here does, so it's private code. No export used the other two. |
+| MPE runs these files as they are upstream, with default iteration counts | Assumed | Replays are consistent with that. |
+
+If any of the "Assumed" rows is wrong, the change may need to touch more
+than one call site, or may also change Label banks or series behavior.
+
+## Draft pull request description
+
+> **Make BalancedGreedyArena faster and spread plays across every machine**
+>
+> This PR changes only `src/BalancedGreedyArena.php`:
+>
+> - **Speed:** each (group, machine) cost and each player's total plays are
+>   computed once per `build()` and reused by all 100 iterations, and the
+>   skip lists become hash lookups. This part alone picks exactly the same
+>   machines as today (checked on random inputs).
+> - **Every machine gets used:** when several machines cost the same for a
+>   group, pick the one played least so far in the event (ties stay random).
+>   Usage is summed from `$arena_plays`, so there's no new argument.
+>
+> Same constructor, same `skip_list`, same output shape. Existing tests pass.
+>
+> **Why:** replays of real events (exported through the API) suggest the
+> "Balanced" arena setting runs `BalancedArena`. Running `BalancedGreedyArena`
+> on the same rounds would have avoided almost every repeat machine play
+> (144 players over 20 rounds: about 300 repeats to 0). Without this patch
+> the greedy class is slower than `BalancedArena` once there are several
+> games per round and 32 or more players; with it, it's faster in every
+> case measured, including 200 back-to-back league nights (6.7 s to 0.5 s).
+>
+> **What I assumed about Match Play Events,** since I can't see that code.
+> Please correct any of these:
+>
+> 1. "Balanced" arena assignment calls `BalancedArena` in one place, and
+>    switching it to `BalancedGreedyArena` is a class-name change.
+> 2. Label banks, arena banks and the "across series" options don't share
+>    that call, so they'd be unaffected unless you choose to switch them too.
+> 3. A game that waits for a machine (round started early) gets it later
+>    from `ArenaSelector`, not from `BalancedArena`.
+> 4. MPE uses these classes as they are in this repo, with default iteration
+>    counts.
+
 ## Draft message to the author
 
 > Hi Andreas, I've been benchmarking the balanced classes against replays of
@@ -57,6 +114,7 @@ From [benchmark-results.md](benchmark-results.md):
   The full patch was checked the same way against
   `bench/lib/BalancedGreedyArenaSpread.php` (1,000 cases, 0 differences).
 - The existing `tests/BalancedGreedyArenaTest.php` passes against the patched
-  file.
+  file. Upstream `cfa66a9` plus the diff: `git apply --check` is clean and the
+  full suite passes (85 tests).
 - `php bench/run.php --suite=scaling` and `--suite=leagues` reproduce the
   timing tables.
