@@ -58,40 +58,10 @@ class BalancedPlayerArenaPairing extends RandomOptimizer
 
         $player_count = count($ids);
 
-        // Find number of three player groups needed
-        $num_of_three_player_groups = 0;
-        if ($this->group_size === 4) {
-            $num_of_three_player_groups = 4 - ($player_count % 4);
-            if ($num_of_three_player_groups === 4) {
-                $num_of_three_player_groups = 0;
-            }
-        }
-
-        // Generate array of empty groups with arena slots
+        // Generate array of empty groups with arena slots. Group sizes always
+        // add up to the player count, so every player is placed.
         $solution = [];
-        $num_groups = intval(ceil($player_count / $this->group_size));
-
-        // Handle special case for smaller player counts with group_size = 4
-        if ($this->group_size === 4) {
-            if ($player_count <= 5) {
-                $num_groups = 1;
-            } elseif ($player_count <= 9) {
-                $num_groups = 2;
-            } elseif ($player_count <= 13) {
-                $num_groups = 3;
-            }
-        }
-
-        for ($i = 0; $i < $num_groups; $i++) {
-            $group_size = $this->group_size;
-
-            // Adjust for three-player groups at the end
-            if ($this->group_size === 4 && $i >= ($num_groups - $num_of_three_player_groups)) {
-                $group_size = 3;
-            } elseif ($this->group_size === 2 && $player_count % 2 === 1 && $i === $num_groups - 1) {
-                $group_size = 3;
-            }
-
+        foreach ($this->group_sizes($player_count) as $group_size) {
             $solution[] = [
                 'players' => [],
                 'arenas' => array_fill(0, $this->amount, null),
@@ -120,7 +90,8 @@ class BalancedPlayerArenaPairing extends RandomOptimizer
 
                 // Calculate player pairing cost for this group
                 $test_players = array_merge($group['players'], [$player_id]);
-                $pairing_cost = $this->cost_for_players($test_players, $group['size'] === 3);
+                $is_short_group = $this->group_size === 4 && $group['size'] < 4;
+                $pairing_cost = $this->cost_for_players($test_players, $is_short_group);
 
                 // If this is the last player for the group, also consider arena assignment
                 $arena_cost = 0;
@@ -148,6 +119,11 @@ class BalancedPlayerArenaPairing extends RandomOptimizer
                             $round_best_arena = null;
 
                             foreach ($available_in_round as $arena) {
+                                // Never give a group the same arena twice
+                                if (in_array($arena, $test_assignment, true)) {
+                                    continue;
+                                }
+
                                 $round_cost = $this->cost_for_arena_selection($test_players, $arena);
                                 if (is_null($round_best_cost) || $round_cost < $round_best_cost) {
                                     $round_best_cost = $round_cost;
@@ -218,6 +194,52 @@ class BalancedPlayerArenaPairing extends RandomOptimizer
         }
 
         return $formatted_solution;
+    }
+
+    /**
+     * Sizes of the groups to create for a player count. Sizes always add up
+     * to the player count.
+     *
+     * Four-player groups use the fewest three-player groups possible, matching
+     * BalancedGreedyPairing (5 players become a three and a two). Two-player
+     * groups with an odd player count end with one three-player group.
+     *
+     * @param  int  $player_count
+     * @return int[]
+     */
+    public function group_sizes($player_count)
+    {
+        if ($player_count < 1) {
+            return [];
+        }
+
+        if ($this->group_size === 2) {
+            if ($player_count < 4) {
+                return [$player_count];
+            }
+            $sizes = array_fill(0, intdiv($player_count, 2), 2);
+            if ($player_count % 2 === 1) {
+                $sizes[count($sizes) - 1] = 3;
+            }
+
+            return $sizes;
+        }
+
+        if ($player_count <= 4) {
+            return [$player_count];
+        }
+        if ($player_count === 5) {
+            return [3, 2];
+        }
+
+        $num_groups = intval(ceil($player_count / 4));
+        $num_of_three_player_groups = (4 - ($player_count % 4)) % 4;
+        $sizes = [];
+        for ($i = 0; $i < $num_groups; $i++) {
+            $sizes[] = $i >= ($num_groups - $num_of_three_player_groups) ? 3 : 4;
+        }
+
+        return $sizes;
     }
 
     public function cost_for_players($players, $three_player_group = false)

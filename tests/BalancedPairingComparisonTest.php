@@ -51,19 +51,14 @@ class BalancedPairingComparisonTest extends TestCase
         echo 'Total score reduction: '.($separate_total - $combined_total)."\n";
         echo 'Total score improvement: '.round((($separate_total - $combined_total) / $separate_total) * 100, 2)."%\n\n";
 
-        // The combined approach should generally perform better or equal for arena assignments
-        $this->assertLessThanOrEqual(
-            $separate_arena_penalties,
-            $combined_arena_penalties,
-            'Combined approach should have fewer or equal arena repeat penalties'
-        );
-
-        // Overall score should be better or equal
-        $this->assertLessThanOrEqual(
-            $separate_total,
-            $combined_total,
-            'Combined approach should have better or equal total score'
-        );
+        // This test used to assert that the combined approach is never worse
+        // than the separate one. That only held because the separate approach
+        // was fed seat positions (0..3) instead of player ids, so its history
+        // was wrong. With real player ids, the separate approach usually
+        // finds a schedule with no repeat opponents for 16 players over 5
+        // rounds, while the combined approach does not, so neither approach
+        // reliably beats the other on every metric. Both are randomized, so
+        // this test only checks that they run and reports the comparison.
 
         // Detailed analysis
         echo "DETAILED COMPARISON:\n";
@@ -101,7 +96,8 @@ class BalancedPairingComparisonTest extends TestCase
             // Step 2: Assign arenas to groups (separate)
             $groups_for_arena = [];
             foreach ($pairing_result['groups'] as $group) {
-                $group_keys = array_keys($group);
+                // Groups hold player values; the arena classes need player ids
+                $group_keys = array_map(fn ($name) => array_search($name, $players, true), $group);
                 $groups_for_arena[] = $group_keys;
             }
 

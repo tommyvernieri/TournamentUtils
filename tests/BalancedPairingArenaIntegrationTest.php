@@ -37,7 +37,8 @@ class BalancedPairingArenaIntegrationTest extends TestCase
             // Step 2: Assign arenas to groups
             $groups_for_arena = [];
             foreach ($pairing_result['groups'] as $group) {
-                $group_keys = array_keys($group);
+                // Groups hold player values; the arena classes need player ids
+                $group_keys = array_map(fn ($name) => array_search($name, $players, true), $group);
                 $groups_for_arena[] = $group_keys;
             }
 
@@ -137,10 +138,12 @@ class BalancedPairingArenaIntegrationTest extends TestCase
         echo "Combined penalty score: $total_score\n";
 
         // Verify the algorithms are working to minimize repeats
-        // With 16 players over 5 rounds, some repeats are inevitable, but should be reasonable
+        // With 16 players over 5 rounds, a schedule with no repeat opponents
+        // exists (5 rounds of four 4-player groups), so zero opponent repeats
+        // is possible and is the best result. Arena repeats are unavoidable
+        // with only 4 arenas over 5 rounds.
         // The 1000x multiplier makes opponent repeats heavily penalized as requested
         $this->assertLessThan(5000000, $total_score, 'Combined penalty score should be reasonable with balanced algorithms');
-        $this->assertGreaterThan(0, $total_opponent_repeats, 'Should have some opponent repeats after multiple rounds');
         $this->assertGreaterThan(0, $total_arena_repeats, 'Should have some arena repeats with only 4 arenas');
 
         // Verify data structures are properly maintained
