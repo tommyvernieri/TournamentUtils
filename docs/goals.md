@@ -68,6 +68,11 @@ The IFPA rule, as provided by the project owner:
 > qualifying, all players must play from the same grouping of games each
 > round if groupings exist."
 
+**What it means in practice** (clarified by the project owner): over the whole
+tournament, every player must play the same number of games from each
+grouping as every other player. It does **not** matter whether players play
+those games in the same round, or in the same order.
+
 **How MPE models it:** groupings are **arena labels**. An event that uses
 groupings typically has 2 to 4 labels (for example "old", "mid", "new"), and
 each label covers several machines. Every player should end up with the same
@@ -86,25 +91,24 @@ different opponents. It is also messy to run.
 - **Input:** `arena_labels` (`[arena_id => label]`) and the number of machines per
   label.
 - **Targets:**
-  - *Compliance (hard):* in each round, every player plays the same label mix.
-    By the end of qualifying, every player has the same count per label.
+  - *Compliance (hard):* by the end of qualifying, every player has the same
+    count per label as every other player. Rounds can mix labels freely.
+  - *Robustness:* if an event ends early or players leave, label counts
+    should already be as even as possible, so plans keep every player
+    within 1 of the others per label throughout.
   - *Opponent variety under compliance:* get as many distinct pairings as
     possible out of the event's games, rather than the n-times-fewer
     pairings of the workaround.
   - *Throughput:* keep machines in every label busy, with little waiting.
   - *Machine variety within each label:* the goal 1 rules, applied per label.
-- **Metrics:** `category_violations` (rounds or players breaking the rule),
+- **Metrics:** `category_violations` (players whose final label counts differ from the field),
   `category_max_deviation`, `pairings_per_game` (distinct pairings ÷ games each
   player plays; 1.0 means a fresh grouping every game), `machine_idle_share`
   (simulated share of machine-time idle), and `round_duration` (simulated time
   to finish a round, given machine counts and game lengths).
-- **Open questions:**
-  - Does "the same grouping of games each round" allow a round in which
-    every group plays one game from each label in a different order (the
-    current workaround), and would it allow a round split into
-    label-specific waves?
-  - Is there a target for how even the label counts must be when the number
-    of games is not a multiple of the number of labels?
+- **Event sizing:** the total games per player should be a multiple of the
+  number of labels, or exact equality is impossible. The planner should warn
+  the director when it isn't.
 
 ## Constraints that apply to every algorithm
 

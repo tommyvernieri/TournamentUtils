@@ -29,7 +29,7 @@ differ only in how they search:
 
 - **Hard constraints:** validity (everyone placed once, legal sizes, no arena
   double-booking or in-group repeats) and, when configured, the IFPA
-  machine-grouping rule (the same label mix for every player).
+  machine-grouping rule (the same label counts for every player over the event).
 - **Soft terms, each with a weight:**
   - 3-player fairness: a penalty that rises steeply with a player's 3-player
     count relative to the field's minimum, so the rotation is strictly fair;
@@ -99,21 +99,44 @@ Some goals are about the whole event, not one round:
 ### D2. Label-aware round structure (the IFPA throughput problem)
 [goals.md](goals.md#5-comply-with-the-ifpa-machine-grouping-rule) describes the
 problem: running one label per round leaves other machines idle, while the
-usual workaround (one game per label each round) cuts the number of
-pairings by a factor of the number of labels. Ideas to evaluate, in the
-simulator with real machine counts per label and realistic game lengths:
-- **Label rotation with one game per round:** round *r* uses label *r* mod
-  *n*. It complies and gives a fresh pairing every game. Throughput is
-  limited by the label with the fewest machines, which the simulator
-  measures. It works when labels have similar machine counts.
-- **Several games per round, re-paired between games:** keep the workaround's
-  "one game per label per round" shape but treat each game slot as its own
-  pairing problem. This only helps if the rule and MPE's round model allow
-  it; it is an open question in goals.md.
-- **Group count matched to machines:** choose `gamesPerRound` and the label
-  order per group so that groups needing a label never outnumber that
-  label's machines, which minimizes waiting under the workaround.
-- **Report the trade-off:** for each event shape (players, machines per
+usual workaround (one game per label each round, MPE's "Label banks") cuts
+the number of pairings by a factor of the number of labels. The rule only
+requires equal label counts per player **over the event**, not per round or
+in order. So all four options below comply. Re-pairing within a round is not
+possible in MPE's round model, so it is not considered.
+
+Evaluate each in the simulator, with real machine counts per label and
+realistic game lengths. The example is 3 labels and 24 games per player.
+
+1. **Label rotation, single-game rounds.** Every group in round *r* plays
+   label *r* mod *n* (MPE's "Limit arenas to category" does this by hand
+   today). That gives 24 pairings. Throughput is limited by whichever label has
+   the fewest machines, while the others sit idle. Look-ahead picks a label
+   order that never runs the scarce label twice in a row.
+2. **Hybrid rounds.** Labels with a machine for every group run as
+   single-game rounds. Only the scarce labels are pooled into multi-game
+   rounds where groups share machines. Example: if "new" covers every group
+   and "old" and "mid" are scarce, 8 "new" rounds plus 8 two-game "old+mid"
+   rounds give 16 pairings instead of 8.
+3. **Staggered labels with planning, single-game rounds** (most promising).
+   In each round, different groups play different labels, in proportion to
+   each label's machine count, so every machine stays busy. That gives 24
+   pairings and full machine use.
+   - *Look back:* track each player's remaining label needs, and make each
+     group's label one that all its members still need.
+   - *Plan ahead:* keep the remaining needs feasible. Near the end of a
+     cycle, players can only share a group with others who need the same
+     label, so balance needs across the field early, keep every player
+     within 1 of the field per label, and never strand a player with a
+     label no compatible group can take.
+   - This becomes a joint problem: grouping, label per group, and arena per
+     group within its label's capacity. It is a natural fit for the shared
+     objective plus local search (A), with label feasibility as a hard
+     constraint.
+4. **The current workaround, done better.** Keep *n*-game rounds but pick each
+   group's starting label and order to minimize waiting. Push harder on
+   opponent variety, since there are *n* times fewer pairings.
+- **Report the trade-off** (all four options plus MPE's "Label banks" as the baseline): for each event shape (players, machines per
   label, games), report `pairings_per_game`, `machine_idle_share`, and
   `round_duration` for each structure, so a tournament director can pick the
   structure that suits their room.
@@ -178,8 +201,11 @@ The project owner keeps full control over what leaves this fork.
 
 ## Answered questions (2026-12-02)
 
-- **IFPA rule text:** recorded in [goals.md](goals.md#5-comply-with-the-ifpa-machine-grouping-rule).
+- **IFPA rule:** players need equal counts per label over the event; round
+  and order do not matter. See [goals.md](goals.md#5-comply-with-the-ifpa-machine-grouping-rule).
   MPE models groupings as arena labels, typically 2 to 4 per event.
+- **MPE settings:** mapped to classes in
+  [existing-code.md](existing-code.md#how-mpe-settings-map-to-these-classes).
 - **Data on MPE's side:** player ratings, player labels, and arena labels all
   exist. See [mpe-api-data.md](mpe-api-data.md).
 - **Time budget:** as fast as or faster than the current default, for large
@@ -188,11 +214,10 @@ The project owner keeps full control over what leaves this fork.
 
 ## Open questions for the project owner
 
-1. Which `TournamentUtils` classes MPE runs for which formats. The API shows
-   only the `arenaAssignment` setting (`balanced` or `manual`). Until this is
-   known, the benchmark treats `BalancedGreedyPairing` plus
-   `BalancedGreedyArena` as the default.
-2. The two IFPA interpretation questions in
-   [goals.md](goals.md#5-comply-with-the-ifpa-machine-grouping-rule).
-3. The largest field sizes that matter, so the scaling sweeps stop at the
+1. The entries marked "likely" or "unsure" in the
+   [settings mapping](existing-code.md#how-mpe-settings-map-to-these-classes),
+   especially whether "Balanced pairing" and "Balanced" arenas run the greedy
+   classes or the random-restart ones, and what "Swiss pairing" uses for
+   group play.
+2. The largest field sizes that matter, so the scaling sweeps stop at the
    right size.

@@ -38,6 +38,50 @@ The focus of this project is the bold classes: the "balanced" grouping and
 arena classes. Which classes MPE calls for which tournament formats is not
 visible from this repo or from the API (see [mpe-api-data.md](mpe-api-data.md)).
 
+## How MPE settings map to these classes
+
+This mapping is for **group match play**, based on the tournament settings MPE
+shows a tournament director (screenshots shared by the project owner on
+2026-12-02). A **confident** entry means the setting's description matches
+the class one-to-one. A **likely** entry is an inference that needs
+confirming.
+
+| MPE setting | Option | Class | Confidence |
+| --- | --- | --- | --- |
+| Seeding | Random, Manual, IFPA, IFPA (Women's), Match Play Rating (lower bound or rating), Series position | None: this produces the seed order that the seeded classes use. MPR ratings come from MPE's Glicko system (`GlickoCalculator` here). | confident |
+| First round pairing | Random | None (shuffle) | confident |
+| | Adjacent | `AdjacentPairing` | confident |
+| | Slaughter | `SlaughterPairing` | confident |
+| Player pairing | Balanced pairing | `BalancedGreedyPairing`, or `BalancedPairing` in older code | likely |
+| | Balanced pairing across series | The same balanced class, with opponent history from every tournament in the series | likely |
+| | Swiss pairing | Not clear. For group play it may group players by points in standings order (similar to `AdjacentPairing`). `HeadToHeadSwissPairing` and `HeadToHeadStrictSwissPairing` fit head-to-head formats | unsure |
+| | Random pairing | None (shuffle) | confident |
+| | Tiered swiss | `GroupTieredSwissPairing` (the description, "no attempts are made to match players who have not faced each other", matches the code) | confident |
+| Player order | Balanced | `BalancedPlayerOrder` | confident |
+| Arena assignment | Balanced | `BalancedGreedyArena` (added in 2024 and tuned since), or `BalancedArena` in older code | likely |
+| | Balanced across series | The same balanced class, with arena history from every tournament in the series | likely |
+| | Random, Manual, Arenas not assigned | None | confident |
+| | Arena banks (balanced) | Probably a balanced arena class run on bank ids instead of arena ids, with one bank per group | unsure |
+| | Arena banks (manual) | None | confident |
+| | Label banks | **Not in this repo.** Each group gets one label per game, and an arena may go to more than one group in a round (the "one game per label" workaround in [goals.md](goals.md)). The existing arena classes never reuse an arena within a game slot, so this logic must live in MPE itself | confident it is not here |
+| Matches each round | 1 to 9 | The `amount` argument of the arena classes (games per group per round) | confident |
+| Number of rounds | No set duration, or 1 or more | Needed for the `GroupTieredSwissPairing` maps. Balanced pairing works one round at a time | likely |
+| Start next round dialog | Limit arenas to a category | Filters `available_arenas` to one label for that round (option 1 in the IFPA plan) | likely |
+| | Combined algorithm (experimental) | `BalancedPlayerArenaPairing`, which users have rejected in practice | confident |
+
+Not offered in group match play: `CrossPairing`, `WCSGroups`,
+`RoundRobinPairing`, `SingleEliminationBracket`, and the head-to-head Swiss
+classes. These likely back other MPE formats (head-to-head, round robin,
+brackets and group brackets).
+
+Two consequences for this project:
+
+- The baseline to beat is "Balanced pairing" followed by "Balanced" arena
+  assignment, assumed to be `BalancedGreedyPairing` plus `BalancedGreedyArena`.
+- "Label banks" and "Limit arenas to category" are MPE's current tools for the
+  IFPA rule. A label-aware algorithm here would give MPE a better option
+  for that same job.
+
 ## How the balanced classes work
 
 ### Shared inputs
