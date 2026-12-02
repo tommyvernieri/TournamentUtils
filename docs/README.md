@@ -15,4 +15,6 @@ this repository, which is the open-source utility library behind
 | [benchmark-plan.md](benchmark-plan.md) | How to measure the behavior (quality) and performance (speed) of the current algorithms. |
 | [benchmark-results.md](benchmark-results.md) | First benchmark results: the baseline's gaps, and the `BalancedGreedyArena` quick win. |
 | [upstream-preview-greedy-arena.md](upstream-preview-greedy-arena.md) | Preview (not sent) of the proposed arena change for the MPE author. |
+| [upstream-preview-combined-fix.md](upstream-preview-combined-fix.md) | Preview (not sent) of sending the `BalancedPlayerArenaPairing` bug fix upstream. |
+| [upstream-mpe-assumptions.md](upstream-mpe-assumptions.md) | What we know and what we assume about which library files live MPE runs for each setting, with evidence. Both previews depend on it. |
 | [algorithm-improvement-plan.md](algorithm-improvement-plan.md) | How to design, evaluate, and ship improved algorithms. |
