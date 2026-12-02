@@ -1,0 +1,33 @@
+# Benchmarks
+
+Plain PHP 8.3, no dependencies. Run from the repository root.
+
+| Command | What it does |
+| --- | --- |
+| `php bench/run.php --suite=quality [--seeds=10] [--only=mpe-] [--md=out.md] [--csv=out.csv]` | Simulates every scenario (9 MPE fixtures + 12 synthetic) with each configuration and reports quality metrics and time. About 15 minutes with 10 seeds. |
+| `php bench/run.php --suite=scaling` | Time per round by field size (8 to 256), games per round (1, 3) and machine supply. |
+| `php bench/run.php --suite=leagues` | 200 small league nights back to back; CPU time and rounds per CPU second. |
+| `php bench/run.php --suite=all` | All three. |
+| `php bench/check-fast-arena.php` | Checks that the speed-patched greedy arena class makes exactly the same choices as `src/BalancedGreedyArena.php`. |
+| `php bench/replay.php fixtures/mpe/tournament-<id>.json` | Replays a real event and compares MPE's actual choices with each class ([docs/mpe-replay-findings.md](../docs/mpe-replay-findings.md)). |
+
+`--configs=baseline,greedy_arena,greedy_arena_fast,legacy,random` picks the
+configurations (defined in `lib/Simulator.php`). `baseline` is MPE's current
+"Balanced" setup: `BalancedGreedyPairing` + `BalancedArena`.
+
+Files:
+
+- `lib/Scenario.php`: scenarios from fixtures (real attendance, machines,
+  games per round, Label banks slot order, standings as skill) and synthetic
+  ones (field size, rounds, machines with labels, churn).
+- `lib/Simulator.php`: plays an event round by round, feeding history back
+  the way MPE does. Pairing and arena steps get separate random streams, so
+  configurations with the same pairing class get identical groups.
+- `lib/Metrics.php`: the metrics from [docs/goals.md](../docs/goals.md),
+  plus validity checks (any nonzero "Invalid" is a bug).
+- `lib/BalancedGreedyArenaFast.php`: the speed-only variant of
+  `BalancedGreedyArena` used to measure the proposed patch.
+- `baselines/`: checked-in results. Results from different machines are not
+  comparable; rerun the baseline on the same machine before comparing.
+
+Write ad-hoc output to `bench/results/` (git-ignored).

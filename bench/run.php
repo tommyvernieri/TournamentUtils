@@ -1,0 +1,270 @@
+<?php
+
+/**
+ * Benchmark harness: simulate whole events with each algorithm configuration
+ * and report quality and speed against the baseline (MPE's current
+ * "Balanced" settings: BalancedGreedyPairing + BalancedArena).
+ *
+ *   php bench/run.php [--suite=quality|scaling|leagues|all] [--seeds=20]
+ *                     [--configs=baseline,greedy_arena,legacy,random]
+ *                     [--only=<scenario name substring>]
+ *                     [--csv=out.csv] [--md=out.md]
+ *
+ * Suites:
+ *   quality  the 9 anonymized MPE fixtures plus the synthetic scenarios
+ *   scaling  time per round by field size and games per round
+ *   leagues  many small league nights back to back (CPU throughput)
+ */
+
+require_once __DIR__.'/lib/Scenario.php';
+require_once __DIR__.'/lib/Simulator.php';
+require_once __DIR__.'/lib/Metrics.php';
+
+$args = [];
+foreach (array_slice($argv, 1) as $a) {
+    if (preg_match('/^--([a-z]+)=(.*)$/', $a, $m)) {
+        $args[$m[1]] = $m[2];
+    }
+}
+$suite = $args['suite'] ?? 'quality';
+$seeds = (int) ($args['seeds'] ?? 20);
+$configs = explode(',', $args['configs'] ?? 'baseline,greedy_arena,greedy_arena_fast,legacy,random');
+$only = $args['only'] ?? null;
+
+$md = [];
+$csv = [];
+$md[] = '# Benchmark results';
+$md[] = '';
+$md[] = sprintf('PHP %s, %s, %d seeds per scenario, run %s.', PHP_VERSION, cpuModel(), $seeds, gmdate('Y-m-d H:i').' UTC');
+$md[] = '';
+
+if ($suite === 'quality' || $suite === 'all') {
+    qualitySuite($configs, $seeds, $only, $md, $csv);
+}
+if ($suite === 'scaling' || $suite === 'all') {
+    scalingSuite(array_values(array_intersect($configs, ['baseline', 'greedy_arena', 'greedy_arena_fast'])), max(3, intdiv($seeds, 4)), $md, $csv);
+}
+if ($suite === 'leagues' || $suite === 'all') {
+    leaguesSuite(array_values(array_intersect($configs, ['baseline', 'greedy_arena', 'greedy_arena_fast', 'legacy'])), $md);
+}
+
+$out = implode("\n", $md)."\n";
+if (isset($args['md'])) {
+    file_put_contents($args['md'], $out);
+    fwrite(STDERR, "wrote {$args['md']}\n");
+} else {
+    echo $out;
+}
+if (isset($args['csv']) && $csv) {
+    $fh = fopen($args['csv'], 'w');
+    fputcsv($fh, array_keys($csv[0]));
+    foreach ($csv as $row) {
+        fputcsv($fh, $row);
+    }
+    fclose($fh);
+    fwrite(STDERR, "wrote {$args['csv']}\n");
+}
+
+// ---------------------------------------------------------------------------
+
+function syntheticScenarios(): array
+{
+    $s = [];
+    // League nights (4 to 6 rounds), including the awkward counts.
+    $s[] = Scenario::synthetic('league-5', ['players' => 5, 'rounds' => 4, 'arenas' => 4, 'note' => 'league night, 5 players']);
+    $s[] = Scenario::synthetic('league-9', ['players' => 9, 'rounds' => 5, 'arenas' => 6, 'note' => 'league night, 9 players']);
+    $s[] = Scenario::synthetic('league-13', ['players' => 13, 'rounds' => 5, 'arenas' => 8, 'note' => 'league night, 13 players']);
+    $s[] = Scenario::synthetic('league-18', ['players' => 18, 'rounds' => 6, 'arenas' => 7, 'note' => 'league night, scarce machines']);
+    $s[] = Scenario::synthetic('league-24-x3', ['players' => 24, 'rounds' => 4, 'arenas' => 12, 'amount' => 3, 'note' => 'league night, 3 games per round']);
+    $s[] = Scenario::synthetic('league-30-churn', ['players' => 30, 'rounds' => 6, 'arenas' => 12,
+        'late' => [1 => 3], 'drop' => [4 => 2], 'note' => '3 late arrivals, 2 leave']);
+    // Big events.
+    $s[] = Scenario::synthetic('big-64', ['players' => 64, 'rounds' => 10, 'arenas' => 24, 'note' => 'large, 1 game per round']);
+    $s[] = Scenario::synthetic('big-130', ['players' => 130, 'rounds' => 15, 'arenas' => 40, 'note' => 'large, 4k+2 players']);
+    $s[] = Scenario::synthetic('big-256', ['players' => 256, 'rounds' => 12, 'arenas' => 72, 'note' => 'very large']);
+    // Labelled machines.
+    $s[] = Scenario::synthetic('labels-even-banks', ['players' => 48, 'rounds' => 6, 'labelMode' => 'slots',
+        'arenas' => ['NEW' => 12, 'MID' => 12, 'OLD' => 12], 'note' => 'Label banks, 12 machines per label for 12 groups']);
+    $s[] = Scenario::synthetic('labels-scarce-banks', ['players' => 40, 'rounds' => 6, 'labelMode' => 'slots',
+        'arenas' => ['NEW' => 10, 'MID' => 6, 'OLD' => 4], 'note' => 'Label banks, 10/6/4 machines for 10 groups']);
+    $s[] = Scenario::synthetic('labels-ignored', ['players' => 40, 'rounds' => 6, 'amount' => 1,
+        'arenas' => ['NEW' => 10, 'MID' => 6, 'OLD' => 4], 'note' => 'labels exist but arena step is Balanced']);
+
+    return $s;
+}
+
+function fixtureScenarios(): array
+{
+    $s = [];
+    foreach (glob(__DIR__.'/../fixtures/mpe/*.json') as $f) {
+        $s[] = Scenario::fromFixture($f);
+    }
+
+    return $s;
+}
+
+function qualitySuite(array $configs, int $seeds, ?string $only, array &$md, array &$csv): void
+{
+    $scenarios = array_merge(fixtureScenarios(), syntheticScenarios());
+    if ($only) {
+        $scenarios = array_values(array_filter($scenarios, fn ($s) => str_contains($s['name'], $only)));
+    }
+
+    $md[] = '## Quality';
+    $md[] = '';
+    $md[] = 'Means over seeds. Opponent repeats count meetings beyond the first for each pair. Machine repeats count player-plays of a machine the player already played; "excess" removes repeats the machine pool makes unavoidable. Machine CV is the spread of games per machine (lower is more even). Label off is the number of players whose games-per-label mix differs from the most common mix (0 is IFPA compliant). Times are total ms per event.';
+    $md[] = '';
+
+    $summary = [];
+    foreach ($scenarios as $sc) {
+        $nPlayers = count(array_unique(array_merge(...array_map(fn ($r) => $r['players'], $sc['rounds']))));
+        $amount = max(array_map(fn ($r) => $r['amount'], $sc['rounds']));
+        $md[] = sprintf('### %s (%s)', $sc['name'], $sc['note']);
+        $md[] = '';
+        $md[] = sprintf('%d players, %d rounds, %d machines, %d game(s) per round%s.', $nPlayers, count($sc['rounds']),
+            count($sc['arenaLabels']), $amount, $sc['labelMode'] === 'slots' ? ', Label banks '.implode('/', $sc['slotLabels']) : '');
+        $md[] = '';
+        $hasLabels = count(array_filter($sc['arenaLabels'])) > 0;
+        $md[] = '| Config | Opp repeats | Max meetings | 3p groups (excess) | 3p spread | SoS spread | Machine repeats (excess) | Max plays 1 machine | Unassigned | Machine CV | Unused machines |'.($hasLabels ? ' Label off |' : '').' Pairing ms | Arena ms | Invalid |';
+        $md[] = '|'.str_repeat(' --- |', $hasLabels ? 15 : 14);
+
+        foreach ($configs as $cfg) {
+            $rows = [];
+            for ($seed = 1; $seed <= $seeds; $seed++) {
+                $rounds = Simulator::run($sc, $cfg, $seed);
+                $m = Metrics::event($sc, $rounds);
+                $rows[] = $m;
+                $csv[] = array_merge(['suite' => 'quality', 'scenario' => $sc['name'], 'config' => $cfg, 'seed' => $seed], $m);
+            }
+            $a = fn ($k) => Stats::mean(array_map(fn ($r) => $r[$k] ?? 0, $rows));
+            $mx = fn ($k) => max(array_map(fn ($r) => $r[$k] ?? 0, $rows));
+            $summary[$sc['name']][$cfg] = ['arena_ms' => $a('arena_ms_total'), 'pair_ms' => $a('pairing_ms_total'),
+                'repeat' => $a('arena_repeat_plays'), 'cv' => $a('machine_cv'), 'maxover' => $a('machine_max_over_mean'),
+                'unused' => $a('machines_unused'), 'opp' => $a('opp_repeat_meetings'), 'labelOff' => $a('label_off_players')];
+            $md[] = sprintf('| %s | %.1f | %.1f | %.1f (%.1f) | %.1f | %.3f | %.1f (%.1f) | %.1f | %.1f | %.2f | %.1f |%s %.0f | %.0f | %d |',
+                $cfg, $a('opp_repeat_meetings'), $a('opp_max_meetings'), $a('three_groups'), $a('three_excess'),
+                $a('three_spread'), $a('sos_spread'), $a('arena_repeat_plays'), $a('arena_repeat_excess'),
+                $a('arena_max_plays'), $a('unassigned_games'), $a('machine_cv'), $a('machines_unused'),
+                $hasLabels ? sprintf(' %.1f |', $a('label_off_players')) : '',
+                $a('pairing_ms_total'), $a('arena_ms_total'), $mx('invalid'));
+            fwrite(STDERR, sprintf("%-22s %-13s done\n", $sc['name'], $cfg));
+        }
+        $md[] = '';
+    }
+
+    // Quick-win summary: greedy arena vs baseline arena.
+    if (in_array('baseline', $configs) && in_array('greedy_arena', $configs)) {
+        $md[] = '## Quick win: BalancedGreedyArena vs BalancedArena';
+        $md[] = '';
+        $md[] = 'Same pairing class (BalancedGreedyPairing) in both. Arena time is the total for the event, mean over seeds.';
+        $md[] = '';
+        $md[] = '| Scenario | Arena ms baseline | Arena ms greedy | Speed ratio | Arena ms greedy + speed patch | Machine repeats baseline | Machine repeats greedy | Machine CV baseline | Machine CV greedy | Busiest machine / mean, baseline | Busiest / mean, greedy |';
+        $md[] = '|'.str_repeat(' --- |', 11);
+        foreach ($summary as $name => $c) {
+            if (! isset($c['baseline'], $c['greedy_arena'])) {
+                continue;
+            }
+            $b = $c['baseline'];
+            $g = $c['greedy_arena'];
+            $md[] = sprintf('| %s | %.0f | %.0f | %.2fx | %s | %.1f | %.1f | %.2f | %.2f | %.2f | %.2f |', $name,
+                $b['arena_ms'], $g['arena_ms'], $g['arena_ms'] > 0 ? $b['arena_ms'] / $g['arena_ms'] : 0,
+                isset($c['greedy_arena_fast']) ? sprintf('%.0f', $c['greedy_arena_fast']['arena_ms']) : '-',
+                $b['repeat'], $g['repeat'], $b['cv'], $g['cv'], $b['maxover'], $g['maxover']);
+        }
+        $md[] = '';
+        $md[] = 'Speed ratio above 1 means the greedy class is faster than the baseline. The speed patch makes the same choices as the greedy class, only faster.';
+        $md[] = '';
+    }
+}
+
+function scalingSuite(array $configs, int $seeds, array &$md, array &$csv): void
+{
+    $md[] = '## Scaling';
+    $md[] = '';
+    $md[] = sprintf('Time per round in ms (median and worst round over all rounds and %d seeds). 12 rounds; machines = 1.25 x groups per game slot ("tight") or 2.5 x ("plentiful").', $seeds);
+    $md[] = '';
+    $md[] = '| Players | Games/round | Machines | '.implode(' | ', array_map(fn ($c) => "$c pairing med/max | $c arena med/max", $configs)).' |';
+    $md[] = '|'.str_repeat(' --- |', 3 + 2 * count($configs));
+    foreach ([8, 16, 32, 64, 128, 256] as $n) {
+        foreach ([1, 3] as $amount) {
+            foreach (['tight' => 1.25, 'plentiful' => 2.5] as $kind => $mult) {
+                $groups = (int) ceil($n / 4);
+                $arenas = max($amount + 1, (int) ceil($groups * $mult * ($amount > 1 ? 1.0 : 1.0)));
+                if ($amount > 1) {
+                    // Groups need distinct machines per slot; MPE events with
+                    // several games per round usually have more machines.
+                    $arenas = max($arenas, $groups + $amount);
+                }
+                $sc = Scenario::synthetic("scale-$n-$amount-$kind", ['players' => $n, 'rounds' => 12, 'arenas' => $arenas, 'amount' => $amount]);
+                $cells = [];
+                foreach ($configs as $cfg) {
+                    $p = [];
+                    $a = [];
+                    for ($seed = 1; $seed <= $seeds; $seed++) {
+                        foreach (Simulator::run($sc, $cfg, $seed) as $r) {
+                            $p[] = $r['pairingNs'] / 1e6;
+                            $a[] = $r['arenaNs'] / 1e6;
+                        }
+                    }
+                    $cells[] = sprintf('%.1f / %.1f', Stats::pct($p, 0.5), max($p));
+                    $cells[] = sprintf('%.1f / %.1f', Stats::pct($a, 0.5), max($a));
+                    $csv[] = ['suite' => 'scaling', 'scenario' => $sc['name'], 'config' => $cfg, 'seed' => 0,
+                        'pairing_ms_med' => Stats::pct($p, 0.5), 'pairing_ms_max' => max($p),
+                        'arena_ms_med' => Stats::pct($a, 0.5), 'arena_ms_max' => max($a)];
+                }
+                $md[] = sprintf('| %d | %d | %d (%s) | %s |', $n, $amount, $arenas, $kind, implode(' | ', $cells));
+                fwrite(STDERR, "scaling $n/$amount/$kind done\n");
+            }
+        }
+    }
+    $md[] = '';
+}
+
+function leaguesSuite(array $configs, array &$md): void
+{
+    // 200 league nights of 12 to 30 players, 4 to 6 rounds, back to back.
+    mt_srand(7);
+    $leagues = [];
+    for ($i = 0; $i < 200; $i++) {
+        $n = mt_rand(12, 30);
+        $amount = mt_rand(1, 4) === 1 ? 3 : 1;
+        $arenas = max((int) ceil($n / 4) + $amount, mt_rand(6, 16));
+        $leagues[] = Scenario::synthetic("league-batch-$i", ['players' => $n, 'rounds' => mt_rand(4, 6), 'arenas' => $arenas, 'amount' => $amount, 'seed' => $i]);
+    }
+
+    $md[] = '## Many small events';
+    $md[] = '';
+    $md[] = '200 league nights (12 to 30 players, 4 to 6 rounds, a quarter with 3 games per round) run back to back in one process. CPU is user+system time from getrusage.';
+    $md[] = '';
+    $md[] = '| Config | Rounds | CPU s | Rounds per CPU s | Pairing ms total | Arena ms total |';
+    $md[] = '| --- | --- | --- | --- | --- | --- |';
+    foreach ($configs as $cfg) {
+        $ru0 = getrusage();
+        $rounds = 0;
+        $p = 0;
+        $a = 0;
+        foreach ($leagues as $i => $sc) {
+            foreach (Simulator::run($sc, $cfg, $i + 1) as $r) {
+                $rounds++;
+                $p += $r['pairingNs'] / 1e6;
+                $a += $r['arenaNs'] / 1e6;
+            }
+        }
+        $ru1 = getrusage();
+        $cpu = ($ru1['ru_utime.tv_sec'] - $ru0['ru_utime.tv_sec']) + ($ru1['ru_utime.tv_usec'] - $ru0['ru_utime.tv_usec']) / 1e6
+            + ($ru1['ru_stime.tv_sec'] - $ru0['ru_stime.tv_sec']) + ($ru1['ru_stime.tv_usec'] - $ru0['ru_stime.tv_usec']) / 1e6;
+        $md[] = sprintf('| %s | %d | %.2f | %.0f | %.0f | %.0f |', $cfg, $rounds, $cpu, $rounds / max($cpu, 1e-9), $p, $a);
+        fwrite(STDERR, "leagues $cfg done\n");
+    }
+    $md[] = '';
+}
+
+function cpuModel(): string
+{
+    $info = @file_get_contents('/proc/cpuinfo');
+    if ($info && preg_match('/model name\s*:\s*(.+)/', $info, $m)) {
+        return trim($m[1]);
+    }
+
+    return php_uname('m');
+}

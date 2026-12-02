@@ -116,10 +116,10 @@ the true optimum for a single round.
 default algorithm**. That applies to large tournaments and to the load of
 many small tournaments running at the same time on one server. Quality gains
 do not justify a slowdown. So every performance report compares against the
-current default on the same machine. Which classes MPE uses by default is
-not visible from the API. The benchmark assumes `BalancedGreedyPairing` plus
-`BalancedGreedyArena` (MPE's `arenaAssignment: balanced` setting) until the
-project owner confirms.
+current default on the same machine. Replaying real events showed the
+default is `BalancedGreedyPairing` plus `BalancedArena`
+([mpe-replay-findings.md](mpe-replay-findings.md)), so that is the `baseline`
+configuration. First results: [benchmark-results.md](benchmark-results.md).
 
 - Wall time per round (`hrtime`), median and p95 across seeds, and peak memory
   (`memory_get_peak_usage`).
