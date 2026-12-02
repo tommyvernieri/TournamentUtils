@@ -17,6 +17,9 @@ configurations (defined in `lib/Simulator.php`). `baseline` is MPE's current
 "Balanced" setup: `BalancedGreedyPairing` + `BalancedArena`. `fair3` is
 `BalancedGreedyPairingFair` + `BalancedArena` ([docs/three-player-groups.md](../docs/three-player-groups.md));
 `fair3_rate` passes rounds played explicitly (same results as `fair3`, which infers them), `fair3_gap2` uses the relaxed rule.
+`mix` is `BalancedGreedyPairingMix` ([docs/skill-mix.md](../docs/skill-mix.md)), which also gets
+the simulated standings. The simulator plays every game (hidden skill plus noise, 7/5/3/1
+points); pairing classes see only points per round played, never the hidden skill.
 
 Files:
 

@@ -18,4 +18,5 @@ this repository, which is the open-source utility library behind
 | [upstream-preview-combined-fix.md](upstream-preview-combined-fix.md) | Preview (not sent) of sending the `BalancedPlayerArenaPairing` bug fix upstream. |
 | [upstream-mpe-assumptions.md](upstream-mpe-assumptions.md) | What we know and what we assume about which library files live MPE runs for each setting, with evidence. Both previews depend on it. |
 | [three-player-groups.md](three-player-groups.md) | `BalancedGreedyPairingFair`: 3-player groups rotate fairly (spread at most 1), with benchmark results. |
+| [skill-mix.md](skill-mix.md) | `BalancedGreedyPairingMix`: a fair mix of opponent strengths from this event's standings, with benchmark results. |
 | [algorithm-improvement-plan.md](algorithm-improvement-plan.md) | How to design, evaluate, and ship improved algorithms. |
