@@ -79,14 +79,21 @@ this round. No outside ratings.
 4. **Fill.** Players are placed by type (which labels they need), spread
    over their labels so next round's needs stay mixed, with a small max-flow
    to finish. Players within a type are chosen at random.
-5. **Fallback.** If no clean plan exists (only seen with 17 players, 4
+5. **Opponent mixing (optional).** If the caller passes the opponent
+   history (`$previously_matched`, the same array the pairing class takes),
+   players with identical label counts are swapped between labels so each
+   label's players have met each other as little as possible (cost: sum of
+   times met, squared, over pairs in a label). Only identical players are
+   swapped, so every count, bucket size and look-ahead check stays exactly
+   as planned. Without the history, nothing changes.
+6. **Fallback.** If no clean plan exists (only seen with 17 players, 4
    labels and one machine for some labels), it allows a few players one
    game ahead on a label and swaps players between labels to keep that
    number as small as possible.
 
 `php bench/check-labels.php` runs 300 random events (6 to 130 players, 2 to
 4 labels, scarce to plentiful machines, some with a player leaving and one
-joining) and checks that every player is placed once in a valid bucket,
+joining; every other event with opponent mixing on) and checks that every player is placed once in a valid bucket,
 that final counts are equal, that Label banks in lanes keeps every group on
 the slot's label and shares as evenly as possible, and that stagger mode
 never double-books a machine when labels have their share of machines. Result: 0 failures; 4 of 2,798 rounds needed the
@@ -248,11 +255,10 @@ two slots).
 
 - **More opponents:** 1.5 to 2.8 times as many different opponents per
   player, which is the whole point.
-- **More repeat meetings than label-blind single-game rounds** (for example
-  309 against 218 in the 4/4/4 event). Within a round, a player can only be
-  grouped with players who need the same label, so the pairing class has a
-  smaller pool. A smarter choice of which players go to which label (today
-  it is random within each type) is the obvious next improvement.
+- **More repeat meetings than label-blind single-game rounds**, because
+  within a round a player can only be grouped with players who need the
+  same label, so the pairing class has a smaller pool. Opponent mixing
+  closes most of that gap; see the next section.
 - **Longer events in the time model:** 24 rounds of 1 game wait for the
   slowest group 24 times, while 8 rounds of 3 games wait 8 times, and a
   group's 3-game total varies less than a single game. In 236037 that is
@@ -266,31 +272,56 @@ plentiful and fewer, longer rounds matter most; planned single-game rounds
 when machines are scarce or opponent variety matters most. A hybrid
 (planned 2-game rounds) is a possible middle ground not built yet.
 
+### Opponent mixing in the planner
+
+Same scenarios and seeds (10), single-game rounds. "Labels ignored" is the
+label-blind single-game run (it breaks the rule) for reference.
+
+| Event | Labels ignored | Planned | Planned + mixing | Distinct opponents (planned / + mixing) |
+| --- | --- | --- | --- | --- |
+| 236037 (64 players, 24 games) | 334 | 467 | **382** | 55.2 / 57.8 |
+| 275183 (46 players, 10 games) | 3.0 | 18.8 | **4.2** | 27.9 / 28.5 |
+| 286840 (58 players, 8 games) | 0 | 0.6 | **0** | 23.2 / 23.2 |
+| 48 players, 12/12/12 machines | 218 | 309 | **249** | 41.1 / 43.6 |
+| 48 players, 4/4/4 machines | 218 | 309 | **249** | 41.1 / 43.6 |
+| 40 players, 10/6/4 machines | 307 | 360 | **327** | 36.0 / 37.7 |
+| 47 players, 5/4/3 machines | 204 | 261 | **204** | 40.2 / 42.6 |
+| 64 players, 5/5/5 machines | 22 | 80 | **32** | 42.5 / 44.0 |
+| 32 players, 2 labels, 4/4 | 105 | 143 | **119** | 27.0 / 28.6 |
+| 30 players, 4 labels, 3/3/2/2 | 238 | 282 | **251** | 26.0 / 28.1 |
+| 50 players, 4/4/4, churn | 169 | 264 | **203** | 40.2 / 42.7 |
+
+Opponent repeats (pairs meeting again, summed over the event). Mixing cuts
+the planner's repeats by 9 to 78% and recovers 60 to 100% of the gap to
+label-blind rounds, with label counts still exactly equal (0 players off,
+worst gap 1) and event time unchanged within noise. It also makes pairing
+faster, because the pairing class finds good groups sooner.
+
 ## Speed
 
 From `--suite=labelspeed` (same machine, PHP 8.3.6). Pairing plus arena time
 per round, median / worst round, 3 seeds, 2 to 4 labels.
 
-- **Single-game rounds:** the planned path (planner + pairing per label +
-  arena per label) is faster than the current default (`BalancedGreedyPairing`
+- **Single-game rounds:** the planned path (planner with opponent mixing +
+  pairing per label + arena per label) is faster than the current default (`BalancedGreedyPairing`
   + `BalancedArena`, labels ignored) in 29 of 30 cells at the median,
   because pairing several small buckets is cheaper than pairing the whole
-  field. Examples (latest run): 32 players, 3 labels, scarce: 41.4 / 84 ms
-  baseline against 15.4 / 24 ms planned; 256 players, 3 labels, plentiful:
-  155 / 212 ms against 3.5 / 6.8 ms. Run-to-run noise on this shared
-  machine is large; in an earlier run one cell (128 players, 4 labels,
-  plentiful) was slightly slower at the median.
+  field. With mixing it is faster in all 30 cells, at the median and the
+  worst round. Examples: 32 players, 3 labels, scarce: 41.7 / 77 ms
+  baseline against 14.0 / 32 ms; 256 players, 3 labels, plentiful:
+  150 / 199 ms against 8.3 / 37 ms. Mixing adds a few ms per round at 256
+  players (worst rounds 37 to 45 ms against 6 to 15 without it).
 - **Label banks:** lanes are faster than the simulated Label banks today
   (`BalancedArena` per slot) in all 30 cells, at the median and the worst
   round (for example 256 players, 4 labels, plentiful: 231 / 450 ms
   against 1.7 / 2.9 ms). Lanes take at most about 8 / 13 ms per round.
 - **Many small events** (150 events of 12 to 40 players, 2 to 4 labels,
-  back to back): planned single-game rounds use 7.5 ms of CPU per round
-  against 12.5 ms for the default on the same rounds. Per game played,
-  Label banks is far cheaper (0.35 ms) because it pairs once per n games.
+  back to back): planned single-game rounds with mixing use 5.9 ms of CPU
+  per round against 11.6 ms for the default on the same rounds. Per game played,
+  Label banks is far cheaper (0.31 ms) because it pairs once per n games.
   Single-game rounds pair n times as often by design, which is the price of
   n times as many pairings. Label banks in lanes costs less than the
-  simulated Label banks today (0.35 against 1.66 ms per game).
+  simulated Label banks today (0.31 against 1.72 ms per game).
 
 ## What this would need from MPE
 
@@ -314,8 +345,9 @@ All three use inputs MPE already has. The differences are where they plug in:
 
 ## Open questions and next steps
 
-- Better mixing inside the planner (choose which players of a type go to
-  which label by opponent history) to cut the extra repeat meetings.
+- Mixing could also swap players of different types when both may play
+  both labels; that changes next round's needs, so it would need the
+  look-ahead re-checked. Not tried.
 - A hybrid structure (planned 2-game rounds) for events that want fewer,
   longer rounds.
 - Move the chosen prototype into `src/` with PHPUnit tests once the owner

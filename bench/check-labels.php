@@ -19,6 +19,9 @@
  *   - every game gets a machine, and no machine is shared in a slot when
  *     every label has at least ceil(groups / labels) machines.
  *
+ *  Even-numbered cases pass the opponent history, so the planner's
+ *  opponent mixing runs under the same checks.
+ *
  *   php bench/check-labels.php [cases=300]
  */
 
@@ -62,6 +65,7 @@ for ($case = 1; $case <= $cases; $case++) {
     // ---- LabelPlanner over a whole event ----
     $plays = [];
     $games = [];
+    $opp = [];
     $eventRelaxed = false;
     for ($r = 0; $r < $nRounds; $r++) {
         if ($churn && $r === 2) {
@@ -70,6 +74,10 @@ for ($case = 1; $case <= $cases; $case++) {
             $present[] = 'late'.$case;
         }
         $planner = new LabelPlanner($present, $plays, $arenaLabels, array_keys($arenaLabels));
+        if ($case % 2 === 0) {
+            // Half the cases also mix opponents (same rule checks apply).
+            $planner->previously_matched = $opp;
+        }
         $buckets = $planner->plan();
         $rounds++;
         if ($planner->relaxed > 0) {
@@ -91,6 +99,11 @@ for ($case = 1; $case <= $cases; $case++) {
             foreach (array_values($grp) as $gi => $g) {
                 $a = $machines[$gi % count($machines)];
                 foreach ($g as $p) {
+                    foreach ($g as $q) {
+                        if ($q !== $p) {
+                            $opp[$p][] = $q;
+                        }
+                    }
                     $plays[$p][$a] = ($plays[$p][$a] ?? 0) + 1;
                     $games[$p] = ($games[$p] ?? 0) + 1;
                 }

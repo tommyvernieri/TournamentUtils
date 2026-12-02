@@ -16,7 +16,7 @@ Plain PHP 8.3, no dependencies. Run from the repository root.
 | `php bench/check-fair-pairing.php` | Checks `src/BalancedGreedyPairingFair.php`: same cost as the parent, same groups when the new rule can't apply, and a 3-player spread of at most 1 over random events. |
 | `php bench/replay.php fixtures/mpe/tournament-<id>.json` | Replays a real event and compares MPE's actual choices with each class ([docs/mpe-replay-findings.md](../docs/mpe-replay-findings.md)). |
 
-`--configs=baseline,greedy_arena,greedy_arena_fast,greedy_arena_spread,fair3,legacy,random` (label configurations: `label_banks_lanes`, `label_banks_staggered`, `label_rounds_arena`, `label_rounds_planned`) picks the
+`--configs=baseline,greedy_arena,greedy_arena_fast,greedy_arena_spread,fair3,legacy,random` (label configurations: `label_banks_lanes`, `label_banks_staggered`, `label_rounds_arena`, `label_rounds_planned`, `label_rounds_mixed`) picks the
 configurations (defined in `lib/Simulator.php`). `baseline` is MPE's current
 "Balanced" setup: `BalancedGreedyPairing` + `BalancedArena`. `fair3` is
 `BalancedGreedyPairingFair` + `BalancedArena` ([docs/three-player-groups.md](../docs/three-player-groups.md));

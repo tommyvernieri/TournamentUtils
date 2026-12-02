@@ -140,7 +140,7 @@ function labelsSuite(int $seeds, ?string $only, array &$md, array &$csv): void
     $md[] = 'Each Label banks event is run as it was (n games per round, one per label) and again as single-game rounds with the same games per player ("-1g"). Means over seeds. Label off: players whose games-per-label mix differs from the most common mix among players with the same games (0 = compliant). Worst gap: the largest per-label gap between two players with the same number of games after any round (robustness if the event stops early). Distinct opp: different opponents per player. Games w/o machine: games that had to wait for a machine. Time: simulated event length in average games (see Metrics::gameLength). Idle: share of machine time unused.';
     $md[] = '';
     $plan = ['slots' => ['baseline', 'greedy_arena_spread', 'label_banks_lanes', 'label_banks_staggered'],
-        'free' => ['greedy_arena_spread', 'label_rounds_arena', 'label_rounds_planned']];
+        'free' => ['greedy_arena_spread', 'label_rounds_arena', 'label_rounds_planned', 'label_rounds_mixed']];
     foreach (labelScenarios() as $banks) {
         if ($only && ! str_contains($banks['name'], $only)) {
             continue;
@@ -192,7 +192,7 @@ function labelSpeedSuite(int $seeds, array &$md): void
     $md[] = '';
     $md[] = sprintf('Pairing + arena time per round in ms (median / worst round, %d seeds). Single-game: 12 rounds; baseline ignores labels. Label banks: 4 rounds of one game per label; baseline is BalancedGreedyPairing + BalancedArena per game slot. Machines per label: ceil(groups / labels) + 1 (scarce) or groups (plentiful).', $seeds);
     $md[] = '';
-    $md[] = '| Players | Labels | Machines/label | Single-game baseline | Single-game planned | Label banks baseline | Label banks lanes |';
+    $md[] = '| Players | Labels | Machines/label | Single-game baseline | Single-game planned + mixing | Label banks baseline | Label banks lanes |';
     $md[] = '| --- | --- | --- | --- | --- | --- | --- |';
     foreach ([16, 32, 64, 128, 256] as $n) {
         foreach ([2, 3, 4] as $L) {
@@ -202,7 +202,7 @@ function labelSpeedSuite(int $seeds, array &$md): void
                 $one = Scenario::synthetic("ls-$n-$L-$kind", ['players' => $n, 'rounds' => 12, 'arenas' => $arenas, 'amount' => 1]);
                 $banks = Scenario::synthetic("lb-$n-$L-$kind", ['players' => $n, 'rounds' => 4, 'arenas' => $arenas, 'labelMode' => 'slots']);
                 $cells = [];
-                foreach ([[$one, 'baseline'], [$one, 'label_rounds_planned'], [$banks, 'baseline'], [$banks, 'label_banks_lanes']] as [$sc, $cfg]) {
+                foreach ([[$one, 'baseline'], [$one, 'label_rounds_mixed'], [$banks, 'baseline'], [$banks, 'label_banks_lanes']] as [$sc, $cfg]) {
                     $t = [];
                     for ($seed = 1; $seed <= $seeds; $seed++) {
                         foreach (Simulator::run($sc, $cfg, $seed) as $r) {
@@ -234,7 +234,7 @@ function labelSpeedSuite(int $seeds, array &$md): void
     $md[] = '';
     $md[] = '| Structure | Config | Rounds | CPU s | ms per round | ms per game played |';
     $md[] = '| --- | --- | --- | --- | --- | --- |';
-    foreach ([[0, 'baseline', 'single-game'], [0, 'label_rounds_planned', 'single-game'], [1, 'baseline', 'Label banks'], [1, 'label_banks_lanes', 'Label banks']] as [$k, $cfg, $label]) {
+    foreach ([[0, 'baseline', 'single-game'], [0, 'label_rounds_mixed', 'single-game'], [1, 'baseline', 'Label banks'], [1, 'label_banks_lanes', 'Label banks']] as [$k, $cfg, $label]) {
         $ru0 = getrusage();
         $rounds = 0;
         $games = 0;
