@@ -93,10 +93,16 @@ than one call site, or may also change Label banks or series behavior.
 >    from `ArenaSelector`, not from `BalancedArena`.
 > 4. MPE uses these classes as they are in this repo, with default iteration
 >    counts.
+>
+> More detail is in my fork:
+> [this change and why](https://github.com/tommyvernieri/TournamentUtils/blob/master/docs/upstream-preview-greedy-arena.md),
+> [what I know and assume about how Match Play Events uses this library](https://github.com/tommyvernieri/TournamentUtils/blob/master/docs/upstream-mpe-assumptions.md),
+> [the replays of real events](https://github.com/tommyvernieri/TournamentUtils/blob/master/docs/mpe-replay-findings.md)
+> and [the benchmark results](https://github.com/tommyvernieri/TournamentUtils/blob/master/docs/benchmark-results.md).
 
 ## Draft message to the author
 
-> Hi Andreas, I've been benchmarking the balanced classes against replays of
+> Hi, I've been benchmarking the balanced classes against replays of
 > real events. Replays suggest the "Balanced" arena setting runs
 > `BalancedArena`. Switching it to `BalancedGreedyArena` would cut repeat
 > machine plays by about 95% in large events (for a 144-player, 20-round

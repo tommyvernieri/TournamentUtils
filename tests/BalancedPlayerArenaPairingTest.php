@@ -77,6 +77,19 @@ class BalancedPlayerArenaPairingTest extends TestCase
         }
     }
 
+    public function test_three_player_group_penalty_applies_with_two_player_groups()
+    {
+        // 3 players with groups of 2 make one 3-player group. Each player
+        // already has one 3-player group, so each adds (1 * 2)^2 = 4.
+        $players = $this->players(3);
+        $three_player_group_counts = [0 => 1, 1 => 1, 2 => 1];
+        $builder = new haugstrup\TournamentUtils\BalancedPlayerArenaPairing($players, range(1, 10), [], [], $three_player_group_counts, 2, 1, 5);
+        $result = $builder->build();
+
+        $this->assertEquals([3], array_map(fn ($group) => count($group['players']), $result['groups']));
+        $this->assertEquals(12, $result['cost']);
+    }
+
     public function test_every_complete_group_gets_arenas()
     {
         foreach ([5, 9, 13] as $count) {
