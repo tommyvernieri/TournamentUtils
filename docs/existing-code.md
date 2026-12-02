@@ -58,7 +58,7 @@ confirming.
 | | Random pairing | None (shuffle) | confident |
 | | Tiered swiss | `GroupTieredSwissPairing` (the description, "no attempts are made to match players who have not faced each other", matches the code) | confident |
 | Player order | Balanced | `BalancedPlayerOrder` | confident |
-| Arena assignment | Balanced | `BalancedGreedyArena` (added in 2024 and tuned since), or `BalancedArena` in older code | likely |
+| Arena assignment | Balanced | `BalancedArena` (random restarts). Real events match it and not `BalancedGreedyArena`; see [mpe-replay-findings.md](mpe-replay-findings.md) | confirmed by replay |
 | | Balanced across series | The same balanced class, with arena history from every tournament in the series | likely |
 | | Random, Manual, Arenas not assigned | None | confident |
 | | Arena banks (balanced) | Predates label banks. Before the first round the director creates banks by hand; each bank is an ordered list of machines, with as many machines as games per round. Each group then plays one bank per round. Most likely a balanced arena class (amount 1) choosing among bank ids instead of machine ids, with history kept per bank or per machine. Unconfirmed which | likely |
@@ -77,7 +77,9 @@ brackets and group brackets).
 Two consequences for this project:
 
 - The baseline to beat is "Balanced pairing" followed by "Balanced" arena
-  assignment, assumed to be `BalancedGreedyPairing` plus `BalancedGreedyArena`.
+  assignment. Replays of real events show the arena step behaves like
+  `BalancedArena`; the pairing class is still assumed to be
+  `BalancedGreedyPairing` until Balanced-pairing events are replayed.
 - "Label banks" and "Limit arenas to category" are MPE's current tools for the
   IFPA rule. A label-aware algorithm here would give MPE a better option
   for that same job.

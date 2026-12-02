@@ -81,10 +81,12 @@ class Fixture
                     $available[$id] = $id;
                 }
             }
+            $used = [];
             foreach ($groups as $g) {
                 foreach ($g['arenas'] as $a) {
                     if ($a !== null) {
                         $available[$a] = $a;
+                        $used[$a] = $a;
                     }
                 }
             }
@@ -94,6 +96,7 @@ class Fixture
                 'roundId' => $rid,
                 'groups' => array_map(fn ($g) => ['players' => $g['players'], 'arenas' => $g['arenas']], $groups),
                 'availableArenas' => array_values($available),
+                'usedArenas' => array_values($used),
             ];
         }
         usort($rounds, fn ($x, $y) => $x['index'] <=> $y['index']);

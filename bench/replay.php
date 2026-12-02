@@ -40,7 +40,7 @@ foreach (array_slice($argv, 1) as $a) {
     }
 }
 if (! $file) {
-    fwrite(STDERR, "usage: php bench/replay.php <export.json> [--runs=30] [--seed=1] [--history=game|round]\n");
+    fwrite(STDERR, "usage: php bench/replay.php <export.json> [--runs=30] [--seed=1] [--history=game|round] [--available=all|used]\n");
     exit(1);
 }
 $runs = (int) ($args['runs'] ?? 30);
@@ -107,7 +107,9 @@ foreach ($t['rounds'] as $r) {
     $hasArenas = count(array_filter($groups, fn ($g) => count(array_filter($g['arenas'])) > 0)) > 0;
     if ($hasArenas) {
         $row['actualArena'] = Metrics::arenas($actualGroups, array_map(fn ($g) => $g['arenas'], $groups), $arenaPlays);
-        $available = $r['availableArenas'];
+        // --available=used: only the arenas the round actually used (the
+        // tightest assumption about which machines were free).
+        $available = ($args['available'] ?? 'all') === 'used' ? $r['usedArenas'] : $r['availableArenas'];
         if (count($arenaPlays) > 0 && count($available) > 0) {
             foreach (['BalancedArena' => BalancedArena::class, 'BalancedGreedyArena' => BalancedGreedyArena::class] as $name => $cls) {
                 $samples = [];

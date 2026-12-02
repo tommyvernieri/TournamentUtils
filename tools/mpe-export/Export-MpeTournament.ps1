@@ -31,9 +31,15 @@ Set-StrictMode -Version 2
 # Windows PowerShell 5.1 defaults to old TLS versions the API refuses.
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
-# Tournament ids: every non-option argument (spaces or commas).
-$TournamentId = @($args | ForEach-Object { "$_" -split '[,\s]+' } | Where-Object { $_ -match '^\d+$' } | ForEach-Object { [int]$_ })
-if ($TournamentId.Count -eq 0) { throw 'Usage: Export-MpeTournament.ps1 <tournamentId> [<tournamentId> ...]' }
+# Tournament ids: every argument (spaces or commas), else ask.
+$idText = ($args | ForEach-Object { [string]$_ }) -join ' '
+if (-not $idText.Trim()) { $idText = Read-Host 'Tournament ids (separated by spaces)' }
+$TournamentId = @()
+foreach ($part in ($idText -split '[,\s]+')) {
+  if ($part -match '^\d+$') { $TournamentId += [int]$part }
+}
+if ($TournamentId.Count -eq 0) { throw 'No tournament ids given.' }
+Write-Host "Tournaments: $($TournamentId -join ', ')"
 
 $token = $env:MATCHPLAY_API_TOKEN
 if (-not $token) {
@@ -98,7 +104,9 @@ $dropKeys = @(
   'location', 'locationId', 'country', 'countryCode', 'city', 'state',
   'ownerId', 'organizerId', 'createdBy', 'updatedBy', 'scorekeepers', 'user',
   'owner', 'organizer', 'twitchUsername', 'phone', 'address', 'url', 'link',
-  'description', 'notes', 'shortcut', 'event', 'series', 'linkedTournaments'
+  'description', 'notes', 'shortcut', 'event', 'series', 'linkedTournaments',
+  'userIds', 'scorekeeperId', 'managers', 'scorbitLog', 'scorbitData',
+  'scorbitVenuemachineId', 'scorbitVenuemachineUuid', 'motdText'
 )
 # Keys whose name is kept on these objects (machines and the event itself).
 $keepNameOn = @('arena', 'tournament', 'bank', 'round')
@@ -139,6 +147,10 @@ function Protect-Object($obj, [hashtable]$map, [string]$kind) {
   if (-not ($obj -is [System.Management.Automation.PSCustomObject])) { return }
   foreach ($p in @($obj.PSObject.Properties)) {
     $n = $p.Name
+    if ($n -eq 'suggestions' -and -not ($p.Value -is [string])) {
+      $obj.PSObject.Properties.Remove($n)
+      continue
+    }
     if ($dropKeys -contains $n) {
       if ($n -eq 'name' -and ($keepNameOn -contains $kind)) { continue }
       $obj.PSObject.Properties.Remove($n)
