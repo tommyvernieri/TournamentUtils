@@ -7,6 +7,32 @@
  */
 class Metrics
 {
+    /** Highest short-group rate (short groups / rounds played) among players who missed rounds. */
+    public static function partRate(array $roundsPlayed, array $short, int $n): float
+    {
+        $max = 0.0;
+        foreach ($roundsPlayed as $p => $c) {
+            if ($c < $n && $c > 0) {
+                $max = max($max, ($short[$p] ?? 0) / $c);
+            }
+        }
+
+        return $max;
+    }
+
+    /** Longest run of consecutive short groups among players who missed rounds. */
+    public static function partStreak(array $roundsPlayed, array $maxStreak, int $n): int
+    {
+        $max = 0;
+        foreach ($roundsPlayed as $p => $c) {
+            if ($c < $n) {
+                $max = max($max, $maxStreak[$p] ?? 0);
+            }
+        }
+
+        return $max;
+    }
+
     public static function event(array $scenario, array $rounds): array
     {
         $gs = $scenario['groupSize'];
@@ -27,7 +53,10 @@ class Metrics
         $pairNs = [];
         $arenaNs = [];
 
-        foreach ($rounds as $r) {
+        $streak = [];
+        $maxStreak = [];
+        $lastShort = [];
+        foreach ($rounds as $ri => $r) {
             $pairNs[] = $r['pairingNs'];
             $arenaNs[] = $r['arenaNs'];
             foreach ($r['available'] as $a) {
@@ -77,6 +106,9 @@ class Metrics
                     $shortHere++;
                     foreach ($g as $p) {
                         $short[$p] = ($short[$p] ?? 0) + 1;
+                        $streak[$p] = ($lastShort[$p] ?? -2) === $ri - 1 ? ($streak[$p] ?? 1) + 1 : 1;
+                        $maxStreak[$p] = max($maxStreak[$p] ?? 0, $streak[$p]);
+                        $lastShort[$p] = $ri;
                     }
                 }
                 foreach ($g as $p) {
@@ -152,6 +184,13 @@ class Metrics
         $nRounds = count($rounds);
         $full = array_keys(array_filter($roundsPlayed, fn ($c) => $c === $nRounds));
         $shortFull = array_map(fn ($p) => $short[$p] ?? 0, $full);
+        $shortMin = $shortFull ? min($shortFull) : 0;
+        $repeatPlayers = 0;
+        foreach ($oppOf as $list) {
+            if ($list && max($list) > 1) {
+                $repeatPlayers++;
+            }
+        }
 
         // Machines: repeats beyond what the player's games and the machine
         // pool make unavoidable. For Label banks the pool is per label.
@@ -221,6 +260,15 @@ class Metrics
             'three_groups' => $shortGroups,
             'three_excess' => $threeExcess,
             'three_spread' => $shortFull ? max($shortFull) - min($shortFull) : 0,
+            // Players (who played every round) with 2+ more short groups than someone else.
+            'three_gap2_players' => count(array_filter($shortFull, fn ($c) => $c >= $shortMin + 2)),
+            // Longest run of short groups in consecutive rounds, and players with a run of 2+.
+            'three_max_streak' => $maxStreak ? max($maxStreak) : 0,
+            'three_streak_players' => count(array_filter($maxStreak, fn ($c) => $c >= 2)),
+            // Short groups per round played: highest rate among late arrivals and early leavers vs the field.
+            'three_rate_part_max' => self::partRate($roundsPlayed, $short, count($rounds)),
+            'opp_repeat_players' => $repeatPlayers,
+            'three_part_max_streak' => self::partStreak($roundsPlayed, $maxStreak, count($rounds)),
             'sos_spread' => Stats::std(array_values($sos)),
             'sos_worst_gap' => $sosWorst,
             'arena_repeat_plays' => $repeatPlays,
