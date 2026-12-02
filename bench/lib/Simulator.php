@@ -4,6 +4,7 @@ require_once __DIR__.'/../../src/Base.php';
 require_once __DIR__.'/../../src/RandomOptimizer.php';
 require_once __DIR__.'/../../src/BalancedPairing.php';
 require_once __DIR__.'/../../src/BalancedGreedyPairing.php';
+require_once __DIR__.'/../../src/BalancedGreedyPairingFair.php';
 require_once __DIR__.'/../../src/BalancedArena.php';
 require_once __DIR__.'/../../src/BalancedGreedyArena.php';
 require_once __DIR__.'/BalancedGreedyArenaFast.php';
@@ -14,6 +15,7 @@ use haugstrup\TournamentUtils\BalancedGreedyArena;
 use haugstrup\TournamentUtils\BalancedGreedyArenaFast;
 use haugstrup\TournamentUtils\BalancedGreedyArenaSpread;
 use haugstrup\TournamentUtils\BalancedGreedyPairing;
+use haugstrup\TournamentUtils\BalancedGreedyPairingFair;
 use haugstrup\TournamentUtils\BalancedPairing;
 
 /**
@@ -31,6 +33,8 @@ class Configs
         'greedy_arena_fast' => ['BalancedGreedyPairing', 'BalancedGreedyArenaFast'],
         // Greedy + speed patch + prefer the least-used machine among equal-cost ones.
         'greedy_arena_spread' => ['BalancedGreedyPairing', 'BalancedGreedyArenaSpread'],
+        // Fair 3-player groups (src/BalancedGreedyPairingFair.php), baseline arenas.
+        'fair3' => ['BalancedGreedyPairingFair', 'BalancedArena'],
         // The older random-restart pairing, for reference.
         'legacy' => ['BalancedPairing', 'BalancedArena'],
         // Floor: random groups and random machines.
@@ -42,6 +46,8 @@ class Configs
         switch ($name) {
             case 'BalancedGreedyPairing':
                 return (new BalancedGreedyPairing($list, $opp, $groupSize, $three))->build()['groups'];
+            case 'BalancedGreedyPairingFair':
+                return (new BalancedGreedyPairingFair($list, $opp, $groupSize, $three))->build()['groups'];
             case 'BalancedPairing':
                 return (new BalancedPairing($list, $opp, $groupSize, $three))->build()['groups'];
             case 'RandomPairing':

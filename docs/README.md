@@ -15,4 +15,5 @@ this repository, which is the open-source utility library behind
 | [benchmark-plan.md](benchmark-plan.md) | How to measure the behavior (quality) and performance (speed) of the current algorithms. |
 | [benchmark-results.md](benchmark-results.md) | First benchmark results: the baseline's gaps, and the `BalancedGreedyArena` quick win. |
 | [upstream-preview-greedy-arena.md](upstream-preview-greedy-arena.md) | Preview (not sent) of the proposed arena change for the MPE author. |
+| [three-player-groups.md](three-player-groups.md) | `BalancedGreedyPairingFair`: 3-player groups rotate fairly (spread at most 1), with benchmark results. |
 | [algorithm-improvement-plan.md](algorithm-improvement-plan.md) | How to design, evaluate, and ship improved algorithms. |

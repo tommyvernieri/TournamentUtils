@@ -42,10 +42,10 @@ if ($suite === 'quality' || $suite === 'all') {
     qualitySuite($configs, $seeds, $only, $md, $csv);
 }
 if ($suite === 'scaling' || $suite === 'all') {
-    scalingSuite(array_values(array_intersect($configs, ['baseline', 'greedy_arena', 'greedy_arena_fast', 'greedy_arena_spread'])), max(3, intdiv($seeds, 4)), $md, $csv);
+    scalingSuite(array_values(array_intersect($configs, ['baseline', 'greedy_arena', 'greedy_arena_fast', 'greedy_arena_spread', 'fair3'])), max(3, intdiv($seeds, 4)), $md, $csv);
 }
 if ($suite === 'leagues' || $suite === 'all') {
-    leaguesSuite(array_values(array_intersect($configs, ['baseline', 'greedy_arena', 'greedy_arena_fast', 'greedy_arena_spread', 'legacy'])), $md);
+    leaguesSuite(array_values(array_intersect($configs, ['baseline', 'greedy_arena', 'greedy_arena_fast', 'greedy_arena_spread', 'fair3', 'legacy'])), $md);
 }
 
 $out = implode("\n", $md)."\n";
