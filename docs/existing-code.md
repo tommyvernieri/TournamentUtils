@@ -52,7 +52,7 @@ confirming.
 | First round pairing | Random | None (shuffle) | confident |
 | | Adjacent | `AdjacentPairing` | confident |
 | | Slaughter | `SlaughterPairing` | confident |
-| Player pairing | Balanced pairing | `BalancedGreedyPairing`, or `BalancedPairing` in older code | likely |
+| Player pairing | Balanced pairing | `BalancedGreedyPairing`. Real events match it and not `BalancedPairing`; see [mpe-replay-findings.md](mpe-replay-findings.md) | confirmed by replay |
 | | Balanced pairing across series | The same balanced class, with opponent history from every tournament in a **series** (linked tournaments, for example a weekly league). The MPE author does not recommend it: a player who misses a week comes back with very poor pairings, because their sparse history makes everyone else look like a fresh opponent and vice versa | likely |
 | | Swiss pairing | `AdjacentPairing` on current standings (group 1 is ranks 1 to 4, group 2 is ranks 5 to 8, and so on), per the project owner. `HeadToHeadSwissPairing` and `HeadToHeadStrictSwissPairing` fit head-to-head formats | confirmed by owner |
 | | Random pairing | None (shuffle) | confident |
@@ -63,7 +63,7 @@ confirming.
 | | Random, Manual, Arenas not assigned | None | confident |
 | | Arena banks (balanced) | Predates label banks. Before the first round the director creates banks by hand; each bank is an ordered list of machines, with as many machines as games per round. Each group then plays one bank per round. Most likely a balanced arena class (amount 1) choosing among bank ids instead of machine ids, with history kept per bank or per machine. Unconfirmed which | likely |
 | | Arena banks (manual) | None | confident |
-| | Label banks | **Not in this repo.** A new feature that lives only in MPE's private code. When starting a round, the director picks a label for each game (for example Game 1 OLD, Game 2 MID, Game 3 NEW). Each group gets arenas from that label, balanced, and an arena may go to more than one group in a round. This is the "one game per label" workaround in [goals.md](goals.md). The arena classes here never reuse an arena within a game slot | confirmed by owner |
+| | Label banks (API value `category_banks`) | **Not in this repo.** A new feature that lives only in MPE's private code. When starting a round, the director picks a label for each game (for example Game 1 OLD, Game 2 MID, Game 3 NEW). Each group gets arenas from that label, balanced, and an arena may go to more than one group in a round. This is the "one game per label" workaround in [goals.md](goals.md). The arena classes here never reuse an arena within a game slot | confirmed by owner |
 | Matches each round | 1 to 9 | The `amount` argument of the arena classes (games per group per round) | confident |
 | Number of rounds | No set duration, or 1 or more | Needed for the `GroupTieredSwissPairing` maps. Balanced pairing works one round at a time | likely |
 | Start next round dialog | Limit arenas to a category | Filters `available_arenas` to one label for that round (option 1 in the IFPA plan) | likely |
@@ -77,9 +77,8 @@ brackets and group brackets).
 Two consequences for this project:
 
 - The baseline to beat is "Balanced pairing" followed by "Balanced" arena
-  assignment. Replays of real events show the arena step behaves like
-  `BalancedArena`; the pairing class is still assumed to be
-  `BalancedGreedyPairing` until Balanced-pairing events are replayed.
+  assignment. Replays of real events show these behave like
+  `BalancedGreedyPairing` plus `BalancedArena` (not `BalancedGreedyArena`).
 - "Label banks" and "Limit arenas to category" are MPE's current tools for the
   IFPA rule. A label-aware algorithm here would give MPE a better option
   for that same job.
