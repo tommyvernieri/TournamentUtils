@@ -61,7 +61,7 @@ confirming.
 | Arena assignment | Balanced | `BalancedGreedyArena` (added in 2024 and tuned since), or `BalancedArena` in older code | likely |
 | | Balanced across series | The same balanced class, with arena history from every tournament in the series | likely |
 | | Random, Manual, Arenas not assigned | None | confident |
-| | Arena banks (balanced) | Probably a balanced arena class run on bank ids instead of arena ids, with one bank per group | unsure |
+| | Arena banks (balanced) | Predates label banks. Before the first round the director creates banks by hand; each bank is an ordered list of machines, with as many machines as games per round. Each group then plays one bank per round. Most likely a balanced arena class (amount 1) choosing among bank ids instead of machine ids, with history kept per bank or per machine. Unconfirmed which | likely |
 | | Arena banks (manual) | None | confident |
 | | Label banks | **Not in this repo.** A new feature that lives only in MPE's private code. When starting a round, the director picks a label for each game (for example Game 1 OLD, Game 2 MID, Game 3 NEW). Each group gets arenas from that label, balanced, and an arena may go to more than one group in a round. This is the "one game per label" workaround in [goals.md](goals.md). The arena classes here never reuse an arena within a game slot | confirmed by owner |
 | Matches each round | 1 to 9 | The `amount` argument of the arena classes (games per group per round) | confident |
