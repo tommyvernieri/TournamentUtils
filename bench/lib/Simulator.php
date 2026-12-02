@@ -64,6 +64,7 @@ class Configs
         // Single-game rounds: plan each player's label first, pair within
         // each label, then pick machines within the label.
         'label_rounds_planned' => ['LabelPlanner', 'BalancedGreedyArenaSpread'],
+        'label_rounds_mixed' => ['LabelPlannerMixed', 'BalancedGreedyArenaSpread'],
     ];
 
     /**
@@ -255,7 +256,7 @@ class Simulator
             foreach ($points as $p => $pts) {
                 $standings[$p] = $pts / max(1, $roundsPlayed[$p] ?? 1);
             }
-            $groups = $pairingCls === 'LabelPlanner' ? [] : Configs::pairing($pairingCls, $list, $opp, $gs, $three, $roundsPlayed, $standings);
+            $groups = str_starts_with($pairingCls, 'LabelPlanner') ? [] : Configs::pairing($pairingCls, $list, $opp, $gs, $three, $roundsPlayed, $standings);
             $t1 = hrtime(true);
             $groups = array_values($groups);
             mt_srand($seed * 1000003 + $ri * 2 + 1);
@@ -264,11 +265,15 @@ class Simulator
             $buckets = null;
             $queued = [];   // [groupIndex][slot] => label of a game that waits for a machine
             $sharing = false; // Label banks as MPE runs it: groups may share a machine in a slot
-            if ($pairingCls === 'LabelPlanner') {
+            if (str_starts_with($pairingCls, 'LabelPlanner')) {
                 // Plan labels, then pair within each label (timed as pairing).
                 mt_srand($seed * 1000003 + $ri * 2);
                 $t0 = hrtime(true);
-                $buckets = (new LabelPlanner($r['players'], $plays, $scenario['arenaLabels'], $r['arenas']))->plan();
+                $planner = new LabelPlanner($r['players'], $plays, $scenario['arenaLabels'], $r['arenas']);
+                if ($pairingCls === 'LabelPlannerMixed') {
+                    $planner->previously_matched = $opp;
+                }
+                $buckets = $planner->plan();
                 $groups = [];
                 $groupLabel = [];
                 foreach ($buckets as $label => $ps) {

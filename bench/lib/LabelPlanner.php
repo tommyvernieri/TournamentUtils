@@ -47,6 +47,16 @@ class LabelPlanner
 
     public $group_size = 4;
 
+    // Optional: opponent history as the pairing classes take it
+    // ([player => [opponent, opponent, ...]], one entry per game). When
+    // given, players with the same label needs are swapped between labels
+    // so each label's players have met each other as little as possible,
+    // which leaves the pairing class more fresh opponents to choose from.
+    public $previously_matched = [];
+
+    // Local search passes for that mixing step.
+    public $mix_passes = 8;
+
     // Filled by plan(), for reporting.
     public $relaxed = 0;
 
@@ -367,6 +377,9 @@ class LabelPlanner
             return null;
         }
         $this->relaxed = $tier > 0 ? $this->relaxedCount($best[1], $counts, $labels) : 0;
+        if ($this->previously_matched) {
+            $best[1] = $this->mix($best[1], $counts);
+        }
 
         $out = [];
         foreach ($labels as $j => $l) {
@@ -376,6 +389,97 @@ class LabelPlanner
         }
 
         return $out;
+    }
+
+    /**
+     * Swaps players between labels to cut how often a label's players have
+     * already met. Only players with the same label counts (relative to
+     * their own minimum) are swapped, so every count, size and look-ahead
+     * the plan was chosen on stays the same.
+     *
+     * Cost of a bucket: the sum over pairs in it of (times met)^2.
+     */
+    protected function mix(array $buckets, array $counts): array
+    {
+        $key = [];
+        foreach ($counts as $p => $c) {
+            $min = min($c);
+            $key[$p] = implode(',', array_map(fn ($x) => $x - $min, $c));
+        }
+        $where = [];
+        foreach ($buckets as $j => $ps) {
+            foreach ($ps as $i => $p) {
+                $where[$p] = [$j, $i];
+            }
+        }
+        $w = [];
+        foreach ($where as $p => $_) {
+            foreach ($this->previously_matched[$p] ?? [] as $q) {
+                if (isset($where[$q]) && $q !== $p) {
+                    $w[$p][$q] = ($w[$p][$q] ?? 0) + 1;
+                }
+            }
+        }
+        foreach ($w as $p => $row) {
+            foreach ($row as $q => $m) {
+                $w[$p][$q] = $m * $m;
+            }
+        }
+        // S[p][j] = cost between p and the players of bucket j.
+        $S = [];
+        foreach ($where as $p => $_) {
+            $S[$p] = array_fill_keys(array_keys($buckets), 0);
+            foreach ($w[$p] ?? [] as $q => $c) {
+                $S[$p][$where[$q][0]] += $c;
+            }
+        }
+        $byKey = [];
+        foreach ($where as $p => $_) {
+            $byKey[$key[$p]][] = $p;
+        }
+
+        for ($pass = 0; $pass < $this->mix_passes; $pass++) {
+            $improved = false;
+            foreach ($byKey as $ps) {
+                $n = count($ps);
+                for ($a = 0; $a < $n; $a++) {
+                    for ($b = $a + 1; $b < $n; $b++) {
+                        $p = $ps[$a];
+                        $q = $ps[$b];
+                        $A = $where[$p][0];
+                        $B = $where[$q][0];
+                        if ($A === $B) {
+                            continue;
+                        }
+                        $wpq = $w[$p][$q] ?? 0;
+                        $delta = ($S[$p][$B] - $wpq) + ($S[$q][$A] - $wpq) - $S[$p][$A] - $S[$q][$B];
+                        if ($delta >= 0) {
+                            continue;
+                        }
+                        // Swap p and q.
+                        [$ia, $ib] = [$where[$p][1], $where[$q][1]];
+                        $buckets[$A][$ia] = $q;
+                        $buckets[$B][$ib] = $p;
+                        $where[$p] = [$B, $ib];
+                        $where[$q] = [$A, $ia];
+                        foreach ($w[$p] ?? [] as $x => $c) {
+                            $S[$x][$A] -= $c;
+                            $S[$x][$B] += $c;
+                        }
+                        foreach ($w[$q] ?? [] as $x => $c) {
+                            $S[$x][$B] -= $c;
+                            $S[$x][$A] += $c;
+                        }
+                        $improved = true;
+                    }
+                }
+            }
+            if (! $improved) {
+                break;
+            }
+        }
+
+        return $buckets;
     }
 
     /** All size vectors (first L-1 from options, last = rest) with a valid last size. */
