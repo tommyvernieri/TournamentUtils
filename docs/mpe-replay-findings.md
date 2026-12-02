@@ -120,7 +120,7 @@ assignment sometimes gave a group the same machine for two of its games.
 | Event | Setup | Groups with the same machine twice |
 | --- | --- | --- |
 | 287023 | 16 players, 7 machines, 3 games per round, 4 rounds, Balanced / Balanced | 0 of 16 group-rounds |
-| 287025 | 16 players, 5 machines, 2 games per round, 6 rounds, Balanced / Balanced | 0 of 24 group-rounds |
+| 287025 | 16 players, 5 machines, 2 games per round, 7 rounds, Balanced / Balanced | 0 of 24 group-rounds |
 
 If each game's machine were picked on its own, the chance of seeing no
 duplicate at all would be about 0.04% (287023) and 0.5% (287025). So MPE
@@ -136,9 +136,26 @@ machines, so only 2 were free. Two groups got both free machines (each
 playing them in the opposite order), and the other two groups got no
 machine yet. Presumably MPE assigns those games one at a time as
 machines free up, which matches `ArenaSelector` (pick the least-played
-available machine for one game). The event can't show whether pairing
+available machine for one game). Round 6 alone can't show whether pairing
 counted round 5's unfinished games, because with 16 players every pair had
 already met by round 6.
+
+Round 7 answers it. The owner entered some more results and started round 7
+while 3 of round 5's games and 6 of round 6's were still unfinished. Scoring
+the actual round 7 groups with `BalancedGreedyPairing`'s cost under different
+assumptions about which games MPE counted (300 simulated runs each):
+
+| History MPE counted | Actual round 7 cost | Simulated min / median / max |
+| --- | --- | --- |
+| Completed games only | 371 | 282 / 294 / 301 |
+| Games with a machine assigned | 414 | 408 / 414 / 420 |
+| Every game, finished or not | 456 | 456 / 456 / 456 |
+
+"Completed games only" is ruled out: under it, MPE's grouping would be far
+worse than every simulated run. So **pairing counts games as soon as they
+are created, finished or not**. (The data can't separate "assigned" from
+"all", because every grouping costs the same under full history here.)
+The benchmark simulator already records history this way.
 
 ## API facts confirmed from real responses
 

@@ -1,13 +1,13 @@
 {
     "export":  {
                    "tournamentId":  287025,
-                   "exportedAt":  "2026-12-02T18:19:14.8290581Z",
+                   "exportedAt":  "2026-12-02T18:27:04.3463141Z",
                    "gamesSource":  "/api/tournaments/{id}/games",
                    "gamesPages":  [
                                       {
                                           "meta":  null,
                                           "page":  1,
-                                          "count":  48
+                                          "count":  56
                                       }
                                   ],
                    "playerCount":  16,
@@ -662,6 +662,19 @@
                        "scoring":  "ifpa"
                    },
     "rounds":  [
+                   {
+                       "roundId":  1273447,
+                       "tournamentId":  287025,
+                       "arenaId":  null,
+                       "score":  null,
+                       "size":  null,
+                       "index":  6,
+                       "name":  "Round 7",
+                       "status":  "started",
+                       "duration":  null,
+                       "createdAt":  "2026-12-02 18:26:28Z",
+                       "completedAt":  null
+                   },
                    {
                        "roundId":  1273445,
                        "tournamentId":  287025,
@@ -4439,9 +4452,9 @@
                       "index":  0,
                       "set":  0,
                       "playerIdAdvantage":  null,
-                      "status":  "started",
+                      "status":  "completed",
                       "startedAt":  "2026-12-02T18:18:28.000000Z",
-                      "duration":  null,
+                      "duration":  474,
                       "bye":  false,
                       "scorbitId":  null,
                       "playerIds":  [
@@ -4451,16 +4464,16 @@
                                         "P003"
                                     ],
                       "resultPositions":  [
-                                              null,
-                                              null,
-                                              null,
-                                              null
+                                              "P001",
+                                              "P012",
+                                              "P006",
+                                              "P003"
                                           ],
                       "resultPoints":  [
-                                           null,
-                                           null,
-                                           null,
-                                           null
+                                           "7.00",
+                                           "5.00",
+                                           "3.00",
+                                           "1.00"
                                        ],
                       "resultScores":  [
                                            null,
@@ -4471,7 +4484,58 @@
                       "scorbitVerified":  false,
                       "resultCountMismatch":  false,
                       "results":  [
-
+                                      {
+                                          "resultId":  21859407,
+                                          "playerId":  "P001",
+                                          "tournamentId":  287025,
+                                          "challengeId":  null,
+                                          "roundId":  1273445,
+                                          "gameId":  8495883,
+                                          "position":  0,
+                                          "points":  "7.00",
+                                          "score":  null,
+                                          "scorbitScore":  null,
+                                          "bye":  0
+                                      },
+                                      {
+                                          "resultId":  21859408,
+                                          "playerId":  "P003",
+                                          "tournamentId":  287025,
+                                          "challengeId":  null,
+                                          "roundId":  1273445,
+                                          "gameId":  8495883,
+                                          "position":  3,
+                                          "points":  "1.00",
+                                          "score":  null,
+                                          "scorbitScore":  null,
+                                          "bye":  0
+                                      },
+                                      {
+                                          "resultId":  21859409,
+                                          "playerId":  "P006",
+                                          "tournamentId":  287025,
+                                          "challengeId":  null,
+                                          "roundId":  1273445,
+                                          "gameId":  8495883,
+                                          "position":  2,
+                                          "points":  "3.00",
+                                          "score":  null,
+                                          "scorbitScore":  null,
+                                          "bye":  0
+                                      },
+                                      {
+                                          "resultId":  21859410,
+                                          "playerId":  "P012",
+                                          "tournamentId":  287025,
+                                          "challengeId":  null,
+                                          "roundId":  1273445,
+                                          "gameId":  8495883,
+                                          "position":  1,
+                                          "points":  "5.00",
+                                          "score":  null,
+                                          "scorbitScore":  null,
+                                          "bye":  0
+                                      }
                                   ]
                   },
                   {
@@ -4484,9 +4548,9 @@
                       "index":  1,
                       "set":  0,
                       "playerIdAdvantage":  null,
-                      "status":  "started",
+                      "status":  "completed",
                       "startedAt":  "2026-12-02T18:18:28.000000Z",
-                      "duration":  null,
+                      "duration":  478,
                       "bye":  false,
                       "scorbitId":  null,
                       "playerIds":  [
@@ -4496,16 +4560,16 @@
                                         "P003"
                                     ],
                       "resultPositions":  [
-                                              null,
-                                              null,
-                                              null,
-                                              null
+                                              "P001",
+                                              "P012",
+                                              "P006",
+                                              "P003"
                                           ],
                       "resultPoints":  [
-                                           null,
-                                           null,
-                                           null,
-                                           null
+                                           "7.00",
+                                           "5.00",
+                                           "3.00",
+                                           "1.00"
                                        ],
                       "resultScores":  [
                                            null,
@@ -4516,7 +4580,58 @@
                       "scorbitVerified":  false,
                       "resultCountMismatch":  false,
                       "results":  [
-
+                                      {
+                                          "resultId":  21859411,
+                                          "playerId":  "P001",
+                                          "tournamentId":  287025,
+                                          "challengeId":  null,
+                                          "roundId":  1273445,
+                                          "gameId":  8495884,
+                                          "position":  0,
+                                          "points":  "7.00",
+                                          "score":  null,
+                                          "scorbitScore":  null,
+                                          "bye":  0
+                                      },
+                                      {
+                                          "resultId":  21859412,
+                                          "playerId":  "P003",
+                                          "tournamentId":  287025,
+                                          "challengeId":  null,
+                                          "roundId":  1273445,
+                                          "gameId":  8495884,
+                                          "position":  3,
+                                          "points":  "1.00",
+                                          "score":  null,
+                                          "scorbitScore":  null,
+                                          "bye":  0
+                                      },
+                                      {
+                                          "resultId":  21859413,
+                                          "playerId":  "P006",
+                                          "tournamentId":  287025,
+                                          "challengeId":  null,
+                                          "roundId":  1273445,
+                                          "gameId":  8495884,
+                                          "position":  2,
+                                          "points":  "3.00",
+                                          "score":  null,
+                                          "scorbitScore":  null,
+                                          "bye":  0
+                                      },
+                                      {
+                                          "resultId":  21859414,
+                                          "playerId":  "P012",
+                                          "tournamentId":  287025,
+                                          "challengeId":  null,
+                                          "roundId":  1273445,
+                                          "gameId":  8495884,
+                                          "position":  1,
+                                          "points":  "5.00",
+                                          "score":  null,
+                                          "scorbitScore":  null,
+                                          "bye":  0
+                                      }
                                   ]
                   },
                   {
@@ -4788,12 +4903,400 @@
                       "results":  [
 
                                   ]
+                  },
+                  {
+                      "gameId":  8495914,
+                      "roundId":  1273447,
+                      "tournamentId":  287025,
+                      "challengeId":  null,
+                      "arenaId":  null,
+                      "bankId":  null,
+                      "index":  0,
+                      "set":  0,
+                      "playerIdAdvantage":  null,
+                      "status":  "started",
+                      "startedAt":  null,
+                      "duration":  null,
+                      "bye":  false,
+                      "scorbitId":  null,
+                      "playerIds":  [
+                                        "P003",
+                                        "P014",
+                                        "P002",
+                                        "P009"
+                                    ],
+                      "resultPositions":  [
+                                              null,
+                                              null,
+                                              null,
+                                              null
+                                          ],
+                      "resultPoints":  [
+                                           null,
+                                           null,
+                                           null,
+                                           null
+                                       ],
+                      "resultScores":  [
+                                           null,
+                                           null,
+                                           null,
+                                           null
+                                       ],
+                      "scorbitVerified":  false,
+                      "resultCountMismatch":  false,
+                      "results":  [
+
+                                  ]
+                  },
+                  {
+                      "gameId":  8495915,
+                      "roundId":  1273447,
+                      "tournamentId":  287025,
+                      "challengeId":  null,
+                      "arenaId":  null,
+                      "bankId":  null,
+                      "index":  1,
+                      "set":  0,
+                      "playerIdAdvantage":  null,
+                      "status":  "started",
+                      "startedAt":  null,
+                      "duration":  null,
+                      "bye":  false,
+                      "scorbitId":  null,
+                      "playerIds":  [
+                                        "P003",
+                                        "P014",
+                                        "P002",
+                                        "P009"
+                                    ],
+                      "resultPositions":  [
+                                              null,
+                                              null,
+                                              null,
+                                              null
+                                          ],
+                      "resultPoints":  [
+                                           null,
+                                           null,
+                                           null,
+                                           null
+                                       ],
+                      "resultScores":  [
+                                           null,
+                                           null,
+                                           null,
+                                           null
+                                       ],
+                      "scorbitVerified":  false,
+                      "resultCountMismatch":  false,
+                      "results":  [
+
+                                  ]
+                  },
+                  {
+                      "gameId":  8495916,
+                      "roundId":  1273447,
+                      "tournamentId":  287025,
+                      "challengeId":  null,
+                      "arenaId":  null,
+                      "bankId":  null,
+                      "index":  0,
+                      "set":  1,
+                      "playerIdAdvantage":  null,
+                      "status":  "started",
+                      "startedAt":  null,
+                      "duration":  null,
+                      "bye":  false,
+                      "scorbitId":  null,
+                      "playerIds":  [
+                                        "P013",
+                                        "P005",
+                                        "P010",
+                                        "P012"
+                                    ],
+                      "resultPositions":  [
+                                              null,
+                                              null,
+                                              null,
+                                              null
+                                          ],
+                      "resultPoints":  [
+                                           null,
+                                           null,
+                                           null,
+                                           null
+                                       ],
+                      "resultScores":  [
+                                           null,
+                                           null,
+                                           null,
+                                           null
+                                       ],
+                      "scorbitVerified":  false,
+                      "resultCountMismatch":  false,
+                      "results":  [
+
+                                  ]
+                  },
+                  {
+                      "gameId":  8495917,
+                      "roundId":  1273447,
+                      "tournamentId":  287025,
+                      "challengeId":  null,
+                      "arenaId":  null,
+                      "bankId":  null,
+                      "index":  1,
+                      "set":  1,
+                      "playerIdAdvantage":  null,
+                      "status":  "started",
+                      "startedAt":  null,
+                      "duration":  null,
+                      "bye":  false,
+                      "scorbitId":  null,
+                      "playerIds":  [
+                                        "P013",
+                                        "P005",
+                                        "P010",
+                                        "P012"
+                                    ],
+                      "resultPositions":  [
+                                              null,
+                                              null,
+                                              null,
+                                              null
+                                          ],
+                      "resultPoints":  [
+                                           null,
+                                           null,
+                                           null,
+                                           null
+                                       ],
+                      "resultScores":  [
+                                           null,
+                                           null,
+                                           null,
+                                           null
+                                       ],
+                      "scorbitVerified":  false,
+                      "resultCountMismatch":  false,
+                      "results":  [
+
+                                  ]
+                  },
+                  {
+                      "gameId":  8495918,
+                      "roundId":  1273447,
+                      "tournamentId":  287025,
+                      "challengeId":  null,
+                      "arenaId":  null,
+                      "bankId":  null,
+                      "index":  0,
+                      "set":  2,
+                      "playerIdAdvantage":  null,
+                      "status":  "started",
+                      "startedAt":  null,
+                      "duration":  null,
+                      "bye":  false,
+                      "scorbitId":  null,
+                      "playerIds":  [
+                                        "P006",
+                                        "P008",
+                                        "P015",
+                                        "P007"
+                                    ],
+                      "resultPositions":  [
+                                              null,
+                                              null,
+                                              null,
+                                              null
+                                          ],
+                      "resultPoints":  [
+                                           null,
+                                           null,
+                                           null,
+                                           null
+                                       ],
+                      "resultScores":  [
+                                           null,
+                                           null,
+                                           null,
+                                           null
+                                       ],
+                      "scorbitVerified":  false,
+                      "resultCountMismatch":  false,
+                      "results":  [
+
+                                  ]
+                  },
+                  {
+                      "gameId":  8495919,
+                      "roundId":  1273447,
+                      "tournamentId":  287025,
+                      "challengeId":  null,
+                      "arenaId":  null,
+                      "bankId":  null,
+                      "index":  1,
+                      "set":  2,
+                      "playerIdAdvantage":  null,
+                      "status":  "started",
+                      "startedAt":  null,
+                      "duration":  null,
+                      "bye":  false,
+                      "scorbitId":  null,
+                      "playerIds":  [
+                                        "P006",
+                                        "P008",
+                                        "P015",
+                                        "P007"
+                                    ],
+                      "resultPositions":  [
+                                              null,
+                                              null,
+                                              null,
+                                              null
+                                          ],
+                      "resultPoints":  [
+                                           null,
+                                           null,
+                                           null,
+                                           null
+                                       ],
+                      "resultScores":  [
+                                           null,
+                                           null,
+                                           null,
+                                           null
+                                       ],
+                      "scorbitVerified":  false,
+                      "resultCountMismatch":  false,
+                      "results":  [
+
+                                  ]
+                  },
+                  {
+                      "gameId":  8495920,
+                      "roundId":  1273447,
+                      "tournamentId":  287025,
+                      "challengeId":  null,
+                      "arenaId":  null,
+                      "bankId":  null,
+                      "index":  0,
+                      "set":  3,
+                      "playerIdAdvantage":  null,
+                      "status":  "started",
+                      "startedAt":  null,
+                      "duration":  null,
+                      "bye":  false,
+                      "scorbitId":  null,
+                      "playerIds":  [
+                                        "P004",
+                                        "P016",
+                                        "P011",
+                                        "P001"
+                                    ],
+                      "resultPositions":  [
+                                              null,
+                                              null,
+                                              null,
+                                              null
+                                          ],
+                      "resultPoints":  [
+                                           null,
+                                           null,
+                                           null,
+                                           null
+                                       ],
+                      "resultScores":  [
+                                           null,
+                                           null,
+                                           null,
+                                           null
+                                       ],
+                      "scorbitVerified":  false,
+                      "resultCountMismatch":  false,
+                      "results":  [
+
+                                  ]
+                  },
+                  {
+                      "gameId":  8495921,
+                      "roundId":  1273447,
+                      "tournamentId":  287025,
+                      "challengeId":  null,
+                      "arenaId":  null,
+                      "bankId":  null,
+                      "index":  1,
+                      "set":  3,
+                      "playerIdAdvantage":  null,
+                      "status":  "started",
+                      "startedAt":  null,
+                      "duration":  null,
+                      "bye":  false,
+                      "scorbitId":  null,
+                      "playerIds":  [
+                                        "P004",
+                                        "P016",
+                                        "P011",
+                                        "P001"
+                                    ],
+                      "resultPositions":  [
+                                              null,
+                                              null,
+                                              null,
+                                              null
+                                          ],
+                      "resultPoints":  [
+                                           null,
+                                           null,
+                                           null,
+                                           null
+                                       ],
+                      "resultScores":  [
+                                           null,
+                                           null,
+                                           null,
+                                           null
+                                       ],
+                      "scorbitVerified":  false,
+                      "resultCountMismatch":  false,
+                      "results":  [
+
+                                  ]
                   }
               ],
     "standings":  [
                       {
-                          "playerId":  "P005",
+                          "playerId":  "P012",
                           "position":  1,
+                          "points":  "56.00",
+                          "pointsWithTiebreaker":  null,
+                          "gamesPlayed":  12,
+                          "entriesPlayed":  0,
+                          "entriesAvailable":  0,
+                          "strikeCount":  0,
+                          "cardsCounted":  null,
+                          "adjustment":  0,
+                          "frenzyWins":  null,
+                          "frenzyLosses":  null,
+                          "pointsList":  null,
+                          "tiebreakers":  [
+                                              "56.00"
+                                          ],
+                          "activeGames":  [
+                                              8495916,
+                                              8495917
+                                          ],
+                          "activeGameColor":  "#590000",
+                          "onPaceBubble":  null,
+                          "onCutoffBubble":  null,
+                          "cutoffBubbleColor":  null,
+                          "onCutoffBubble2":  null,
+                          "manualTiebreakerGroup":  null
+                      },
+                      {
+                          "playerId":  "P005",
+                          "position":  2,
                           "points":  "46.00",
                           "pointsWithTiebreaker":  null,
                           "gamesPlayed":  10,
@@ -4810,9 +5313,11 @@
                                           ],
                           "activeGames":  [
                                               8495889,
-                                              8495890
+                                              8495890,
+                                              8495916,
+                                              8495917
                                           ],
-                          "activeGameColor":  "#590000",
+                          "activeGameColor":  "#e55c00",
                           "onPaceBubble":  null,
                           "onCutoffBubble":  null,
                           "cutoffBubbleColor":  null,
@@ -4821,7 +5326,7 @@
                       },
                       {
                           "playerId":  "P011",
-                          "position":  1,
+                          "position":  2,
                           "points":  "46.00",
                           "pointsWithTiebreaker":  null,
                           "gamesPlayed":  10,
@@ -4838,9 +5343,11 @@
                                           ],
                           "activeGames":  [
                                               8495887,
-                                              8495888
+                                              8495888,
+                                              8495920,
+                                              8495921
                                           ],
-                          "activeGameColor":  "#e55c00",
+                          "activeGameColor":  "#cca300",
                           "onPaceBubble":  null,
                           "onCutoffBubble":  null,
                           "cutoffBubbleColor":  null,
@@ -4848,11 +5355,11 @@
                           "manualTiebreakerGroup":  null
                       },
                       {
-                          "playerId":  "P012",
-                          "position":  1,
-                          "points":  "46.00",
+                          "playerId":  "P001",
+                          "position":  4,
+                          "points":  "45.00",
                           "pointsWithTiebreaker":  null,
-                          "gamesPlayed":  10,
+                          "gamesPlayed":  11,
                           "entriesPlayed":  0,
                           "entriesAvailable":  0,
                           "strikeCount":  0,
@@ -4862,13 +5369,14 @@
                           "frenzyLosses":  null,
                           "pointsList":  null,
                           "tiebreakers":  [
-                                              "46.00"
+                                              "45.00"
                                           ],
                           "activeGames":  [
-                                              8495883,
-                                              8495884
+                                              8495880,
+                                              8495920,
+                                              8495921
                                           ],
-                          "activeGameColor":  "#cca300",
+                          "activeGameColor":  "#22ff00",
                           "onPaceBubble":  null,
                           "onCutoffBubble":  null,
                           "cutoffBubbleColor":  null,
@@ -4877,10 +5385,10 @@
                       },
                       {
                           "playerId":  "P003",
-                          "position":  4,
-                          "points":  "42.00",
+                          "position":  5,
+                          "points":  "44.00",
                           "pointsWithTiebreaker":  null,
-                          "gamesPlayed":  10,
+                          "gamesPlayed":  12,
                           "entriesPlayed":  0,
                           "entriesAvailable":  0,
                           "strikeCount":  0,
@@ -4890,13 +5398,13 @@
                           "frenzyLosses":  null,
                           "pointsList":  null,
                           "tiebreakers":  [
-                                              "42.00"
+                                              "44.00"
                                           ],
                           "activeGames":  [
-                                              8495883,
-                                              8495884
+                                              8495914,
+                                              8495915
                                           ],
-                          "activeGameColor":  "#cca300",
+                          "activeGameColor":  "#33665c",
                           "onPaceBubble":  null,
                           "onCutoffBubble":  null,
                           "cutoffBubbleColor":  null,
@@ -4905,7 +5413,7 @@
                       },
                       {
                           "playerId":  "P009",
-                          "position":  5,
+                          "position":  6,
                           "points":  "41.00",
                           "pointsWithTiebreaker":  null,
                           "gamesPlayed":  9,
@@ -4923,7 +5431,9 @@
                           "activeGames":  [
                                               8495880,
                                               8495889,
-                                              8495890
+                                              8495890,
+                                              8495914,
+                                              8495915
                                           ],
                           "activeGameColor":  "#22ff00",
                           "onPaceBubble":  null,
@@ -4934,7 +5444,7 @@
                       },
                       {
                           "playerId":  "P004",
-                          "position":  6,
+                          "position":  7,
                           "points":  "40.00",
                           "pointsWithTiebreaker":  null,
                           "gamesPlayed":  8,
@@ -4953,9 +5463,40 @@
                                               8495881,
                                               8495882,
                                               8495885,
-                                              8495886
+                                              8495886,
+                                              8495920,
+                                              8495921
                                           ],
-                          "activeGameColor":  "#33665c",
+                          "activeGameColor":  "#203980",
+                          "onPaceBubble":  null,
+                          "onCutoffBubble":  null,
+                          "cutoffBubbleColor":  null,
+                          "onCutoffBubble2":  null,
+                          "manualTiebreakerGroup":  null
+                      },
+                      {
+                          "playerId":  "P006",
+                          "position":  8,
+                          "points":  "39.00",
+                          "pointsWithTiebreaker":  null,
+                          "gamesPlayed":  11,
+                          "entriesPlayed":  0,
+                          "entriesAvailable":  0,
+                          "strikeCount":  0,
+                          "cardsCounted":  null,
+                          "adjustment":  0,
+                          "frenzyWins":  null,
+                          "frenzyLosses":  null,
+                          "pointsList":  null,
+                          "tiebreakers":  [
+                                              "39.00"
+                                          ],
+                          "activeGames":  [
+                                              8495880,
+                                              8495918,
+                                              8495919
+                                          ],
+                          "activeGameColor":  "#22ff00",
                           "onPaceBubble":  null,
                           "onCutoffBubble":  null,
                           "cutoffBubbleColor":  null,
@@ -4964,7 +5505,7 @@
                       },
                       {
                           "playerId":  "P016",
-                          "position":  7,
+                          "position":  9,
                           "points":  "38.00",
                           "pointsWithTiebreaker":  null,
                           "gamesPlayed":  10,
@@ -4981,9 +5522,11 @@
                                           ],
                           "activeGames":  [
                                               8495889,
-                                              8495890
+                                              8495890,
+                                              8495920,
+                                              8495921
                                           ],
-                          "activeGameColor":  "#590000",
+                          "activeGameColor":  "#e55c00",
                           "onPaceBubble":  null,
                           "onCutoffBubble":  null,
                           "cutoffBubbleColor":  null,
@@ -4992,7 +5535,7 @@
                       },
                       {
                           "playerId":  "P008",
-                          "position":  8,
+                          "position":  10,
                           "points":  "35.00",
                           "pointsWithTiebreaker":  null,
                           "gamesPlayed":  9,
@@ -5010,7 +5553,9 @@
                           "activeGames":  [
                                               8495880,
                                               8495889,
-                                              8495890
+                                              8495890,
+                                              8495918,
+                                              8495919
                                           ],
                           "activeGameColor":  "#22ff00",
                           "onPaceBubble":  null,
@@ -5021,7 +5566,7 @@
                       },
                       {
                           "playerId":  "P015",
-                          "position":  9,
+                          "position":  11,
                           "points":  "34.00",
                           "pointsWithTiebreaker":  null,
                           "gamesPlayed":  10,
@@ -5038,9 +5583,11 @@
                                           ],
                           "activeGames":  [
                                               8495885,
-                                              8495886
+                                              8495886,
+                                              8495918,
+                                              8495919
                                           ],
-                          "activeGameColor":  "#203980",
+                          "activeGameColor":  "#5a4d66",
                           "onPaceBubble":  null,
                           "onCutoffBubble":  null,
                           "cutoffBubbleColor":  null,
@@ -5049,7 +5596,7 @@
                       },
                       {
                           "playerId":  "P002",
-                          "position":  9,
+                          "position":  11,
                           "points":  "34.00",
                           "pointsWithTiebreaker":  null,
                           "gamesPlayed":  10,
@@ -5066,9 +5613,11 @@
                                           ],
                           "activeGames":  [
                                               8495885,
-                                              8495886
+                                              8495886,
+                                              8495914,
+                                              8495915
                                           ],
-                          "activeGameColor":  "#203980",
+                          "activeGameColor":  "#5a4d66",
                           "onPaceBubble":  null,
                           "onCutoffBubble":  null,
                           "cutoffBubbleColor":  null,
@@ -5077,7 +5626,7 @@
                       },
                       {
                           "playerId":  "P014",
-                          "position":  9,
+                          "position":  11,
                           "points":  "34.00",
                           "pointsWithTiebreaker":  null,
                           "gamesPlayed":  10,
@@ -5094,38 +5643,11 @@
                                           ],
                           "activeGames":  [
                                               8495887,
-                                              8495888
+                                              8495888,
+                                              8495914,
+                                              8495915
                                           ],
-                          "activeGameColor":  "#e55c00",
-                          "onPaceBubble":  null,
-                          "onCutoffBubble":  null,
-                          "cutoffBubbleColor":  null,
-                          "onCutoffBubble2":  null,
-                          "manualTiebreakerGroup":  null
-                      },
-                      {
-                          "playerId":  "P006",
-                          "position":  12,
-                          "points":  "33.00",
-                          "pointsWithTiebreaker":  null,
-                          "gamesPlayed":  9,
-                          "entriesPlayed":  0,
-                          "entriesAvailable":  0,
-                          "strikeCount":  0,
-                          "cardsCounted":  null,
-                          "adjustment":  0,
-                          "frenzyWins":  null,
-                          "frenzyLosses":  null,
-                          "pointsList":  null,
-                          "tiebreakers":  [
-                                              "33.00"
-                                          ],
-                          "activeGames":  [
-                                              8495880,
-                                              8495883,
-                                              8495884
-                                          ],
-                          "activeGameColor":  "#22ff00",
+                          "activeGameColor":  "#cca300",
                           "onPaceBubble":  null,
                           "onCutoffBubble":  null,
                           "cutoffBubbleColor":  null,
@@ -5134,7 +5656,7 @@
                       },
                       {
                           "playerId":  "P007",
-                          "position":  13,
+                          "position":  14,
                           "points":  "32.00",
                           "pointsWithTiebreaker":  null,
                           "gamesPlayed":  8,
@@ -5153,9 +5675,11 @@
                                               8495881,
                                               8495882,
                                               8495887,
-                                              8495888
+                                              8495888,
+                                              8495918,
+                                              8495919
                                           ],
-                          "activeGameColor":  "#33665c",
+                          "activeGameColor":  "#203980",
                           "onPaceBubble":  null,
                           "onCutoffBubble":  null,
                           "cutoffBubbleColor":  null,
@@ -5164,7 +5688,7 @@
                       },
                       {
                           "playerId":  "P013",
-                          "position":  13,
+                          "position":  14,
                           "points":  "32.00",
                           "pointsWithTiebreaker":  null,
                           "gamesPlayed":  8,
@@ -5183,38 +5707,11 @@
                                               8495881,
                                               8495882,
                                               8495887,
-                                              8495888
+                                              8495888,
+                                              8495916,
+                                              8495917
                                           ],
-                          "activeGameColor":  "#33665c",
-                          "onPaceBubble":  null,
-                          "onCutoffBubble":  null,
-                          "cutoffBubbleColor":  null,
-                          "onCutoffBubble2":  null,
-                          "manualTiebreakerGroup":  null
-                      },
-                      {
-                          "playerId":  "P001",
-                          "position":  15,
-                          "points":  "31.00",
-                          "pointsWithTiebreaker":  null,
-                          "gamesPlayed":  9,
-                          "entriesPlayed":  0,
-                          "entriesAvailable":  0,
-                          "strikeCount":  0,
-                          "cardsCounted":  null,
-                          "adjustment":  0,
-                          "frenzyWins":  null,
-                          "frenzyLosses":  null,
-                          "pointsList":  null,
-                          "tiebreakers":  [
-                                              "31.00"
-                                          ],
-                          "activeGames":  [
-                                              8495880,
-                                              8495883,
-                                              8495884
-                                          ],
-                          "activeGameColor":  "#22ff00",
+                          "activeGameColor":  "#203980",
                           "onPaceBubble":  null,
                           "onCutoffBubble":  null,
                           "cutoffBubbleColor":  null,
@@ -5242,9 +5739,11 @@
                                               8495881,
                                               8495882,
                                               8495885,
-                                              8495886
+                                              8495886,
+                                              8495916,
+                                              8495917
                                           ],
-                          "activeGameColor":  "#33665c",
+                          "activeGameColor":  "#203980",
                           "onPaceBubble":  null,
                           "onCutoffBubble":  null,
                           "cutoffBubbleColor":  null,
