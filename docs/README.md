@@ -13,4 +13,6 @@ this repository, which is the open-source utility library behind
 | [mpe-replay-findings.md](mpe-replay-findings.md) | What replaying real MPE events through each class shows about which classes MPE uses. |
 | [goals.md](goals.md) | What players and tournament directors want from pairings, turned into measurable targets. |
 | [benchmark-plan.md](benchmark-plan.md) | How to measure the behavior (quality) and performance (speed) of the current algorithms. |
+| [benchmark-results.md](benchmark-results.md) | First benchmark results: the baseline's gaps, and the `BalancedGreedyArena` quick win. |
+| [upstream-preview-greedy-arena.md](upstream-preview-greedy-arena.md) | Preview (not sent) of the proposed arena change for the MPE author. |
 | [algorithm-improvement-plan.md](algorithm-improvement-plan.md) | How to design, evaluate, and ship improved algorithms. |

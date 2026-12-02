@@ -36,11 +36,14 @@ own code calls the API, using the owner's key.
 
 ## What this tells us about the current algorithms
 
-- **Ratings and labels exist on MPE's side.** Player ratings are available
-  through the API and the ratings CSV. Player labels and arena labels are
-  tournament-level features in MPE. So the new optional inputs proposed in
+- **Labels and in-tournament results exist on MPE's side.** Player labels and
+  arena labels are tournament-level features in MPE, and standings so far are
+  computed every round. So the new optional inputs proposed in
   [algorithm-improvement-plan.md](algorithm-improvement-plan.md)
-  (`player_ratings`, `arena_labels`) map to data MPE already holds.
+  (`player_standings`, `arena_labels`) map to data MPE already holds. Player
+  ratings are also available through the API and the ratings CSV, but they
+  come from other tournaments, so pairing must not use them (only the TD's
+  round 1 seeding may).
 - **Settings are exposed, class names are not.** The tournament object has
   `pairing`, `seeding`, `firstRoundPairing`, `playerOrder` and
   `arenaAssignment` (confirmed on real responses, see

@@ -1,0 +1,83 @@
+--- a/src/BalancedGreedyArena.php
++++ b/src/BalancedGreedyArena.php
+@@ -25,6 +25,12 @@
+     // where x is the group index and y is the game index for that group
+     public $skip_list = [];
+ 
++    private $cost_cache = [];
++
++    private $play_totals = [];
++
++    private $skip_set = [];
++
+     public function __construct(
+         $groups,
+         $available_arenas,
+@@ -74,7 +80,7 @@
+                 }
+ 
+                 // If this entry is in the skip list, skip it
+-                if (in_array($group_index.','.$i, $this->skip_list)) {
++                if (isset($this->skip_set[$group_index.','.$i])) {
+                     continue;
+                 }
+ 
+@@ -89,11 +95,12 @@
+                 $best_arena_index = null;
+                 foreach ($arenas as $arena_index => $arena) {
+ 
+-                    if (in_array($group_index.','.$arena, $group_skiplist)) {
++                    if (isset($group_skiplist[$group_index][$arena])) {
+                         continue;
+                     }
+ 
+-                    $current_cost = $this->cost_for_selection($input['groups'][$group_index], $arena);
++                    $current_cost = $this->cost_cache[$group_index][$arena]
++                        ??= $this->cost_for_selection($input['groups'][$group_index], $arena);
+                     $current_cost_delta = $current_cost - $subsolution['cost'];
+ 
+                     // If this is the first arena or the cost delta is better, select as "best"
+@@ -111,7 +118,9 @@
+                     }
+                 }
+ 
+-                $group_skiplist[] = $group_index.','.$best_arena;
++                if ($best_arena !== null) {
++                    $group_skiplist[$group_index][$best_arena] = true;
++                }
+ 
+                 $subsolution['arenas'][$group_index] = $best_arena;
+                 $subsolution['cost'] = $subsolution['cost'] + $best_cost;
+@@ -136,13 +145,11 @@
+                 // that's been played more than once. This is to avoid
+                 // a player getting multiple repeat arenas before other
+                 // players get their first repeat.
+-                if (isset($this->arena_plays[$player_id])) {
+-                    foreach ($this->arena_plays[$player_id] as $inner_arena => $inner_count) {
+-                        if ($inner_arena !== $arena && $inner_count > 0) {
+-                            $cost += $inner_count;
+-                        }
+-                    }
+-                }
++                $own = $this->arena_plays[$player_id][$arena];
++                $own_key_matches = array_key_first([$arena => 0]) === $arena;
++                $total = $this->play_totals[$player_id]
++                    ??= array_sum(array_filter($this->arena_plays[$player_id], fn ($c) => $c > 0));
++                $cost += $total - ($own > 0 && $own_key_matches ? $own : 0);
+             }
+         }
+ 
+@@ -162,6 +169,13 @@
+ 
+     public function build()
+     {
++        // The history does not change during a build, so each player's
++        // total plays and each (group, arena) cost are computed once and
++        // reused by every iteration.
++        $this->cost_cache = [];
++        $this->play_totals = [];
++        $this->skip_set = array_flip($this->skip_list);
++
+         $result = $this->solve([
+             'groups' => $this->groups,
+             'available_arenas' => $this->available_arenas,

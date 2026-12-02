@@ -1,0 +1,233 @@
+<?php
+
+require_once __DIR__.'/../../src/Base.php';
+require_once __DIR__.'/../../src/RandomOptimizer.php';
+require_once __DIR__.'/../../src/BalancedPairing.php';
+require_once __DIR__.'/../../src/BalancedGreedyPairing.php';
+require_once __DIR__.'/../../src/BalancedArena.php';
+require_once __DIR__.'/../../src/BalancedGreedyArena.php';
+require_once __DIR__.'/BalancedGreedyArenaFast.php';
+require_once __DIR__.'/BalancedGreedyArenaSpread.php';
+
+use haugstrup\TournamentUtils\BalancedArena;
+use haugstrup\TournamentUtils\BalancedGreedyArena;
+use haugstrup\TournamentUtils\BalancedGreedyArenaFast;
+use haugstrup\TournamentUtils\BalancedGreedyArenaSpread;
+use haugstrup\TournamentUtils\BalancedGreedyPairing;
+use haugstrup\TournamentUtils\BalancedPairing;
+
+/**
+ * Algorithm configurations: one pairing step and one arena step, called the
+ * way MPE calls them (pairing first, then arenas for the chosen groups).
+ */
+class Configs
+{
+    public const ALL = [
+        // What MPE's "Balanced" settings do today (confirmed by replaying real events).
+        'baseline' => ['BalancedGreedyPairing', 'BalancedArena'],
+        // The quick win: same pairing, greedy arena class.
+        'greedy_arena' => ['BalancedGreedyPairing', 'BalancedGreedyArena'],
+        // The quick win plus a speed-only patch (same choices, see bench/lib/BalancedGreedyArenaFast.php).
+        'greedy_arena_fast' => ['BalancedGreedyPairing', 'BalancedGreedyArenaFast'],
+        // Greedy + speed patch + prefer the least-used machine among equal-cost ones.
+        'greedy_arena_spread' => ['BalancedGreedyPairing', 'BalancedGreedyArenaSpread'],
+        // The older random-restart pairing, for reference.
+        'legacy' => ['BalancedPairing', 'BalancedArena'],
+        // Floor: random groups and random machines.
+        'random' => ['RandomPairing', 'RandomArena'],
+    ];
+
+    public static function pairing(string $name, array $list, array $opp, int $groupSize, array $three): array
+    {
+        switch ($name) {
+            case 'BalancedGreedyPairing':
+                return (new BalancedGreedyPairing($list, $opp, $groupSize, $three))->build()['groups'];
+            case 'BalancedPairing':
+                return (new BalancedPairing($list, $opp, $groupSize, $three))->build()['groups'];
+            case 'RandomPairing':
+                return RandomAdapters::pairing($list, $groupSize);
+        }
+        throw new InvalidArgumentException("Unknown pairing $name");
+    }
+
+    /** Returns [groupIndex => [arenaId|null, ...]] with $amount entries per group. */
+    public static function arenas(string $name, array $groups, array $available, int $amount, array $plays): array
+    {
+        switch ($name) {
+            case 'BalancedArena':
+                return (new BalancedArena($groups, $available, $amount, $plays))->build()['groups'];
+            case 'BalancedGreedyArena':
+                return (new BalancedGreedyArena($groups, $available, $amount, $plays))->build()['groups'];
+            case 'BalancedGreedyArenaFast':
+                return (new BalancedGreedyArenaFast($groups, $available, $amount, $plays))->build()['groups'];
+            case 'BalancedGreedyArenaSpread':
+                return (new BalancedGreedyArenaSpread($groups, $available, $amount, $plays))->build()['groups'];
+            case 'RandomArena':
+                return RandomAdapters::arenas($groups, $available, $amount);
+        }
+        throw new InvalidArgumentException("Unknown arena class $name");
+    }
+}
+
+class RandomAdapters
+{
+    /** Random groups with the same sizes the balanced classes use. */
+    public static function pairing(array $list, int $groupSize): array
+    {
+        $ids = array_values($list);
+        shuffle($ids);
+        $sizes = Sizes::split(count($ids), $groupSize);
+        $groups = [];
+        foreach ($sizes as $s) {
+            $groups[] = array_splice($ids, 0, $s);
+        }
+
+        return $groups;
+    }
+
+    public static function arenas(array $groups, array $available, int $amount): array
+    {
+        $out = [];
+        $perSlot = [];
+        for ($i = 0; $i < $amount; $i++) {
+            $perSlot[$i] = $available;
+            shuffle($perSlot[$i]);
+        }
+        foreach ($groups as $gi => $g) {
+            $mine = [];
+            for ($i = 0; $i < $amount; $i++) {
+                $pick = null;
+                foreach ($perSlot[$i] as $k => $a) {
+                    if (! in_array($a, $mine, true)) {
+                        $pick = $a;
+                        unset($perSlot[$i][$k]);
+                        break;
+                    }
+                }
+                $mine[] = $pick;
+            }
+            $out[$gi] = $mine;
+        }
+
+        return $out;
+    }
+}
+
+class Sizes
+{
+    /** Group sizes for n players with the fewest short groups. */
+    public static function split(int $n, int $groupSize): array
+    {
+        if ($groupSize === 2) {
+            return $n % 2 ? array_merge([1], array_fill(0, intdiv($n, 2), 2)) : array_fill(0, intdiv($n, 2), 2);
+        }
+        $special = [5 => [2, 3], 6 => [3, 3], 7 => [3, 4], 9 => [3, 3, 3], 10 => [3, 3, 4], 11 => [3, 4, 4]];
+        if (isset($special[$n])) {
+            return $special[$n];
+        }
+        if ($n < 4) {
+            return [$n];
+        }
+        $short = $n % 4 === 0 ? 0 : 4 - $n % 4;
+        $groups = (int) ceil($n / 4);
+
+        return array_merge(array_fill(0, $short, 3), array_fill(0, $groups - $short, 4));
+    }
+
+    /** Fewest groups of fewer than 4 a round of n players can have. */
+    public static function minShort(int $n): int
+    {
+        return count(array_filter(self::split($n, 4), fn ($s) => $s < 4));
+    }
+}
+
+/**
+ * Plays a scenario round by round with one configuration, feeding each
+ * round's result back into the history the way MPE does (opponents counted
+ * once per game played together, 3-player groups per round, machine plays
+ * per game).
+ */
+class Simulator
+{
+    public static function run(array $scenario, string $config, int $seed): array
+    {
+        [$pairingCls, $arenaCls] = Configs::ALL[$config];
+
+        $gs = $scenario['groupSize'];
+        $opp = [];
+        $three = [];
+        $plays = [];
+        $rounds = [];
+
+        foreach ($scenario['rounds'] as $ri => $r) {
+            $list = [];
+            foreach ($r['players'] as $p) {
+                $list[$p] = $p;
+            }
+            $amount = $r['amount'];
+
+            // Separate random streams for the two steps, so configurations
+            // that share a pairing class get identical groups and differ
+            // only in the arena step.
+            mt_srand($seed * 1000003 + $ri * 2);
+            $t0 = hrtime(true);
+            $groups = Configs::pairing($pairingCls, $list, $opp, $gs, $three);
+            $t1 = hrtime(true);
+            $groups = array_values($groups);
+            mt_srand($seed * 1000003 + $ri * 2 + 1);
+            $t1b = hrtime(true);
+
+            if ($scenario['labelMode'] === 'slots') {
+                // Label banks: run the arena step once per game slot, limited
+                // to that slot's label.
+                $assigned = array_fill(0, count($groups), []);
+                foreach ($scenario['slotLabels'] as $slot => $label) {
+                    $avail = array_values(array_filter($r['arenas'],
+                        fn ($a) => in_array($label, $scenario['arenaLabels'][$a] ?? [], true)));
+                    $res = Configs::arenas($arenaCls, $groups, $avail, 1, $plays);
+                    foreach ($groups as $gi => $_) {
+                        $assigned[$gi][$slot] = $res[$gi][0] ?? null;
+                    }
+                }
+            } else {
+                $assigned = Configs::arenas($arenaCls, $groups, $r['arenas'], $amount, $plays);
+            }
+            $t2 = hrtime(true);
+
+            $round = [
+                'groups' => $groups,
+                'arenas' => $assigned,
+                'players' => $r['players'],
+                'available' => $r['arenas'],
+                'amount' => $amount,
+                'pairingNs' => $t1 - $t0,
+                'arenaNs' => $t2 - $t1b,
+                'pairingInputs' => count($opp),
+            ];
+            $rounds[] = $round;
+
+            foreach ($groups as $gi => $g) {
+                $games = max(1, count($assigned[$gi] ?? []));
+                foreach ($g as $p) {
+                    foreach ($g as $q) {
+                        if ($p !== $q) {
+                            for ($k = 0; $k < $games; $k++) {
+                                $opp[$p][] = $q;
+                            }
+                        }
+                    }
+                    if ($gs === 4 && count($g) < 4) {
+                        $three[$p] = ($three[$p] ?? 0) + 1;
+                    }
+                    foreach ($assigned[$gi] ?? [] as $a) {
+                        if ($a !== null) {
+                            $plays[$p][$a] = ($plays[$p][$a] ?? 0) + 1;
+                        }
+                    }
+                }
+            }
+        }
+
+        return $rounds;
+    }
+}

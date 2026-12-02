@@ -43,9 +43,23 @@ Players want their overall schedule to be fair: a mix of stronger and weaker
 opponents, not an "unlucky draw" of all top players (or all beginners).
 Today's balanced algorithms ignore skill entirely.
 
-- **Skill input:** a rating per player (for example MPE/Glicko rating, IFPA
-  rank, or seed). The repo already includes `GlickoCalculator`.
-- **Target:** each player's average opponent rating (strength of schedule)
+- **Rule: pairings use only information from within this tournament**
+  (project owner, 2026-12-02). In later rounds a pairing algorithm may use
+  each player's results so far in this tournament (points, positions,
+  standings). It must **never** use outside ratings such as the Match Play
+  (Glicko) rating or IFPA rank, because those come from other tournaments.
+  The one exception sits outside the pairing algorithms: the TD can choose
+  how the first round is seeded (IFPA rank, Match Play rating, manual, and so
+  on), and that seed order is an input MPE prepares, not something a pairing
+  class looks up.
+- **Skill input for pairing:** in-tournament results only. Round 1 has none,
+  so it is pure variety; from round 2 on, a player's standing so far is the
+  skill signal.
+- **Skill for measuring:** the benchmark may score schedules against a
+  hidden "true skill" (final standings for real events, a generated value for
+  synthetic ones). That is evaluation only and is never passed to an
+  algorithm.
+- **Target:** each player's average opponent skill (strength of schedule)
   is close to the field average, and each player meets opponents from several
   skill bands.
 - **Metrics:** `sos_spread` (standard deviation across players of mean

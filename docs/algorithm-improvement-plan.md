@@ -46,8 +46,10 @@ differ only in how they search:
   "IFPA strict", and "legacy" (reproduces current behavior as closely as
   possible, for comparison).
 
-Inputs gain two optional fields, both backward compatible: `player_ratings`
-(`[player_id => rating]`) and `arena_labels` (`[arena_id => label]`).
+Inputs gain two optional fields, both backward compatible: `player_standings`
+(`[player_id => points or position so far in this tournament]`) and
+`arena_labels` (`[arena_id => label]`). Pairing never takes outside ratings
+(Match Play rating, IFPA rank); see [goals.md](goals.md#4-play-opponents-across-a-range-of-skill-levels).
 
 ## Phase 2: candidate algorithms
 
@@ -156,7 +158,8 @@ cap how much series history counts against a returning player. Benchmark it
 with simulated attendance gaps.
 
 ### E. Skill mixing
-Two approaches to compare:
+Skill here means results so far in this tournament only, never outside
+ratings. Round 1 has no signal. Two approaches to compare:
 - **Cost-based:** the skill-mixing term in the shared objective, which steers
   players whose schedule has been too hard or too easy toward the opposite.
 - **Stratified seeding:** split the field into skill bands and build groups
@@ -201,7 +204,7 @@ The project owner keeps full control over what leaves this fork.
   classes. Bug fixes to existing classes (Phase 0) and the benchmark harness
   stay in this fork unless the owner decides otherwise.
 - **Add new classes next to the old ones**, with the existing input and
-  output shapes. New inputs (ratings, labels, work budget) are optional, so
+  output shapes. New inputs (standings so far, labels, work budget) are optional, so
   MPE can adopt a class one format at a time without other changes.
 - **Each upstream preview includes its benchmark report**: quality against
   the current classes, plus speed and CPU against the current default for
@@ -216,8 +219,9 @@ The project owner keeps full control over what leaves this fork.
   MPE models groupings as arena labels, typically 2 to 4 per event.
 - **MPE settings:** mapped to classes in
   [existing-code.md](existing-code.md#how-mpe-settings-map-to-these-classes).
-- **Data on MPE's side:** player ratings, player labels, and arena labels all
-  exist. See [mpe-api-data.md](mpe-api-data.md).
+- **Data on MPE's side:** player labels, arena labels and in-tournament
+  results all exist. See [mpe-api-data.md](mpe-api-data.md). Outside ratings
+  also exist but pairing must not use them.
 - **Time budget:** as fast as or faster than the current default, for large
   events and for many concurrent small events.
 - **Upstream:** owner-reviewed previews only, kept minimal (see Phase 4).

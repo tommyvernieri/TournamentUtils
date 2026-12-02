@@ -3,3 +3,4 @@
 composer.lock
 sample-patl.xlsx
 .phpunit.result.cache
+/bench/results/
