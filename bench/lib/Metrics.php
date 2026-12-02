@@ -52,6 +52,11 @@ class Metrics
         $everAvailable = [];
         $pairNs = [];
         $arenaNs = [];
+        $labelSpreadAny = 0;
+        $eventTime = 0.0;
+        $busyTime = 0.0;
+        $machineTime = 0.0;
+        $ri = 0;
 
         $streak = [];
         $maxStreak = [];
@@ -91,7 +96,7 @@ class Metrics
                     if ($a === null) {
                         continue;
                     }
-                    if (isset($slotUse[$slot][$a])) {
+                    if (isset($slotUse[$slot][$a]) && empty($r['sharing'])) {
                         $invalid++;  // two groups on one machine in the same game slot
                     }
                     $slotUse[$slot][$a] = true;
@@ -124,9 +129,19 @@ class Metrics
                 }
 
                 // ---- Machines ----
-                foreach ($r['arenas'][$gi] ?? [] as $a) {
+                foreach ($r['arenas'][$gi] ?? [] as $slot => $a) {
                     if ($a === null) {
                         $unassigned++;
+                        // A game whose label is known but whose group waits
+                        // for a machine is still played on that label later
+                        // in the round.
+                        $ql = $r['queued'][$gi][$slot] ?? null;
+                        if ($ql !== null) {
+                            foreach ($g as $p) {
+                                $gamesPlayed[$p] = ($gamesPlayed[$p] ?? 0) + 1;
+                                $labelPlays[$p][$ql] = ($labelPlays[$p][$ql] ?? 0) + 1;
+                            }
+                        }
 
                         continue;
                     }
@@ -144,6 +159,64 @@ class Metrics
                 }
             }
             $shortGroups += $shortHere;
+
+            // Robustness of the IFPA rule: after this round, among players
+            // with the same number of games, the widest gap on any label.
+            $byG = [];
+            foreach ($r['players'] as $p) {
+                $byG[$gamesPlayed[$p] ?? 0][] = $p;
+            }
+            foreach ($byG as $ps) {
+                if (count($ps) < 2) {
+                    continue;
+                }
+                foreach (self::labelsOf($scenario) as $l) {
+                    $v = array_map(fn ($p) => $labelPlays[$p][$l] ?? 0, $ps);
+                    $labelSpreadAny = max($labelSpreadAny, max($v) - min($v));
+                }
+            }
+
+            // Time model: each game takes a random time (mean 1, about 30%
+            // spread; 3-player games 0.8 of that). Groups play their games in
+            // slot order; each machine serves one group at a time, first come
+            // first served, so a machine shared in a slot, or
+            // reused by another group in the next slot, makes groups wait. A
+            // game with no machine waits one game, then plays. The round ends
+            // with its last group; machines idle until the next round.
+            $roundTime = 0.0;
+            $free = [];
+            $ready = [];
+            $slots = 0;
+            foreach ($r['arenas'] as $list) {
+                $slots = max($slots, count($list));
+            }
+            for ($slot = 0; $slot < $slots; $slot++) {
+                // First come, first served: groups reach their next machine
+                // in the order they finished their previous game.
+                $order = array_keys($r['groups']);
+                usort($order, fn ($x, $y) => [($ready[$x] ?? 0.0), $x] <=> [($ready[$y] ?? 0.0), $y]);
+                foreach ($order as $gi) {
+                    $g = $r['groups'][$gi];
+                    if (! array_key_exists($slot, $r['arenas'][$gi] ?? [])) {
+                        continue;
+                    }
+                    $a = $r['arenas'][$gi][$slot];
+                    $d = self::gameLength($ri, $gi, $slot) * (count($g) < 4 ? 0.8 : 1.0);
+                    $start = $ready[$gi] ?? 0.0;
+                    if ($a === null) {
+                        $start += $d;
+                    } else {
+                        $start = max($start, $free[$a] ?? 0.0);
+                        $free[$a] = $start + $d;
+                        $busyTime += $d;
+                    }
+                    $ready[$gi] = $start + $d;
+                    $roundTime = max($roundTime, $ready[$gi]);
+                }
+            }
+            $eventTime += $roundTime;
+            $machineTime += $roundTime * count($r['available']);
+            $ri++;
             if ($gs === 4) {
                 $threeExcess += max(0, $shortHere - Sizes::minShort(count($r['players'])));
             }
@@ -280,12 +353,45 @@ class Metrics
             'machines_unused' => count(array_filter($mg, fn ($c) => $c === 0)),
             'label_spread' => $labelSpread,
             'label_off_players' => $labelOff,
+            'label_spread_any_round' => self::labelsOf($scenario) ? $labelSpreadAny : null,
+            'opp_distinct_mean' => Stats::mean(array_map('count', $oppOf)),
+            'games_per_player' => Stats::mean(array_values($gamesPlayed)),
+            'event_time' => $eventTime,
+            'machine_idle_share' => $machineTime > 0 ? 1 - $busyTime / $machineTime : 0,
             'pairing_ms_total' => array_sum($pairNs) / 1e6,
             'arena_ms_total' => array_sum($arenaNs) / 1e6,
             'pairing_ms_round_max' => max($pairNs) / 1e6,
             'arena_ms_round_max' => max($arenaNs) / 1e6,
             'arena_ms_round_p95' => Stats::pct($arenaNs, 0.95) / 1e6,
         ];
+    }
+
+    private static $labelCache = [];
+
+    public static function labelsOf(array $scenario): array
+    {
+        $key = $scenario['name'];
+        if (! isset(self::$labelCache[$key])) {
+            $ls = [];
+            foreach ($scenario['arenaLabels'] as $x) {
+                foreach ($x as $l) {
+                    $ls[$l] = true;
+                }
+            }
+            self::$labelCache[$key] = array_keys($ls);
+        }
+
+        return self::$labelCache[$key];
+    }
+
+    /** Deterministic pseudo-random game length, independent of the configuration's random draws. */
+    public static function gameLength(int $round, int $group, int $slot): float
+    {
+        $h1 = (crc32("$round/$group/$slot/a") % 100000 + 0.5) / 100000;
+        $h2 = (crc32("$round/$group/$slot/b") % 100000 + 0.5) / 100000;
+        $z = sqrt(-2 * log($h1)) * cos(2 * M_PI * $h2);
+
+        return exp(0.3 * $z - 0.045);
     }
 }
 

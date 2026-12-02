@@ -14,6 +14,8 @@
  *   quality  the 9 anonymized MPE fixtures plus the synthetic scenarios
  *   scaling  time per round by field size and games per round
  *   leagues  many small league nights back to back (CPU throughput)
+ *   labels   IFPA label rule: Label banks vs staggered banks vs single-game
+ *            rounds with labels (arena-only or planned)
  */
 
 require_once __DIR__.'/lib/Scenario.php';
@@ -40,6 +42,12 @@ $md[] = '';
 
 if ($suite === 'quality' || $suite === 'all') {
     qualitySuite($configs, $seeds, $only, $md, $csv);
+}
+if ($suite === 'labels' || $suite === 'all') {
+    labelsSuite($seeds, $only, $md, $csv);
+}
+if ($suite === 'labelspeed' || $suite === 'all') {
+    labelSpeedSuite(max(3, intdiv($seeds, 4)), $md);
 }
 if ($suite === 'scaling' || $suite === 'all') {
     scalingSuite(array_values(array_intersect($configs, ['baseline', 'greedy_arena', 'greedy_arena_fast', 'greedy_arena_spread', 'fair3', 'fair3_rate', 'mix'])), max(3, intdiv($seeds, 4)), $md, $csv);
@@ -95,6 +103,154 @@ function syntheticScenarios(): array
         'arenas' => ['NEW' => 10, 'MID' => 6, 'OLD' => 4], 'note' => 'labels exist but arena step is Balanced']);
 
     return $s;
+}
+
+/** Label banks scenarios: the three real Label banks events plus scarce synthetic ones. */
+function labelScenarios(): array
+{
+    $s = [];
+    foreach ([236037, 275183, 286840] as $id) {
+        $s[] = Scenario::fromFixture(__DIR__."/../fixtures/mpe/tournament-$id.json");
+    }
+    $b = ['labelMode' => 'slots'];
+    $s[] = Scenario::synthetic('labels-even-banks', $b + ['players' => 48, 'rounds' => 6,
+        'arenas' => ['NEW' => 12, 'MID' => 12, 'OLD' => 12], 'note' => '12 machines per label for 12 groups']);
+    $s[] = Scenario::synthetic('labels-scarce-banks', $b + ['players' => 40, 'rounds' => 6,
+        'arenas' => ['NEW' => 10, 'MID' => 6, 'OLD' => 4], 'note' => '10/6/4 machines for 10 groups']);
+    $s[] = Scenario::synthetic('scarce-48-4x3', $b + ['players' => 48, 'rounds' => 6,
+        'arenas' => ['NEW' => 4, 'MID' => 4, 'OLD' => 4], 'note' => '4 machines per label for 12 groups']);
+    $s[] = Scenario::synthetic('scarce-47-543', $b + ['players' => 47, 'rounds' => 6,
+        'arenas' => ['NEW' => 5, 'MID' => 4, 'OLD' => 3], 'note' => '5/4/3 machines for 12 groups, one 3-player group']);
+    $s[] = Scenario::synthetic('scarce-64-5x3', $b + ['players' => 64, 'rounds' => 5,
+        'arenas' => ['NEW' => 5, 'MID' => 5, 'OLD' => 5], 'note' => '5 machines per label for 16 groups (one group short of a machine)']);
+    $s[] = Scenario::synthetic('scarce-32-2labels', $b + ['players' => 32, 'rounds' => 6,
+        'arenas' => ['MODERN' => 4, 'CLASSIC' => 4], 'note' => '2 labels, 4 machines each, 8 groups']);
+    $s[] = Scenario::synthetic('scarce-30-4labels', $b + ['players' => 30, 'rounds' => 4,
+        'arenas' => ['A' => 3, 'B' => 3, 'C' => 2, 'D' => 2], 'note' => '4 labels, 3/3/2/2 machines, 8 groups, 30 players']);
+    $s[] = Scenario::synthetic('scarce-churn', $b + ['players' => 50, 'rounds' => 6, 'late' => [1 => 3], 'drop' => [3 => 2, 4 => 1],
+        'arenas' => ['NEW' => 4, 'MID' => 4, 'OLD' => 4], 'note' => '4 per label, 3 late arrivals, 3 leave']);
+
+    return $s;
+}
+
+function labelsSuite(int $seeds, ?string $only, array &$md, array &$csv): void
+{
+    $md[] = '## IFPA label rule';
+    $md[] = '';
+    $md[] = 'Each Label banks event is run as it was (n games per round, one per label) and again as single-game rounds with the same games per player ("-1g"). Means over seeds. Label off: players whose games-per-label mix differs from the most common mix among players with the same games (0 = compliant). Worst gap: the largest per-label gap between two players with the same number of games after any round (robustness if the event stops early). Distinct opp: different opponents per player. Games w/o machine: games that had to wait for a machine. Time: simulated event length in average games (see Metrics::gameLength). Idle: share of machine time unused.';
+    $md[] = '';
+    $plan = ['slots' => ['baseline', 'greedy_arena_spread', 'label_banks_lanes', 'label_banks_staggered'],
+        'free' => ['greedy_arena_spread', 'label_rounds_arena', 'label_rounds_planned']];
+    foreach (labelScenarios() as $banks) {
+        if ($only && ! str_contains($banks['name'], $only)) {
+            continue;
+        }
+        $nPlayers = count(array_unique(array_merge(...array_map(fn ($r) => $r['players'], $banks['rounds']))));
+        $per = [];
+        foreach ($banks['arenaLabels'] as $ls) {
+            foreach ($ls as $l) {
+                $per[$l] = ($per[$l] ?? 0) + 1;
+            }
+        }
+        $groups = (int) ceil(count($banks['rounds'][0]['players']) / 4);
+        $md[] = sprintf('### %s (%s)', $banks['name'], $banks['note']);
+        $md[] = '';
+        $md[] = sprintf('%d players, about %d groups, %d rounds of %d games, labels %s (machines, all rounds).', $nPlayers, $groups,
+            count($banks['rounds']), $banks['rounds'][0]['amount'], implode(', ', array_map(fn ($l, $c) => "$l $c", array_keys($per), $per)));
+        $md[] = '';
+        $md[] = '| Structure | Config | Games/player | Label off | Worst gap | Distinct opp | Opp repeats | Machine repeats | Games w/o machine | Unused machines | Time | Idle | Pairing ms | Arena ms | Invalid |';
+        $md[] = '|'.str_repeat(' --- |', 15);
+        foreach (['slots' => $banks, 'free' => Scenario::asSingleGame($banks)] as $kind => $sc) {
+            foreach ($plan[$kind] as $cfg) {
+                $rows = [];
+                for ($seed = 1; $seed <= $seeds; $seed++) {
+                    $m = Metrics::event($sc, Simulator::run($sc, $cfg, $seed));
+                    $rows[] = $m;
+                    $csv[] = array_merge(['suite' => 'labels', 'scenario' => $sc['name'], 'config' => $cfg, 'seed' => $seed], $m);
+                }
+                $a = fn ($k) => Stats::mean(array_map(fn ($r) => $r[$k] ?? 0, $rows));
+                $mx = fn ($k) => max(array_map(fn ($r) => $r[$k] ?? 0, $rows));
+                $md[] = sprintf('| %s | %s | %.1f | %.1f | %d | %.1f | %.1f | %.1f | %.1f | %.1f | %.1f | %.2f | %.0f | %.0f | %d |',
+                    $kind === 'slots' ? 'Label banks' : 'single-game', $cfg, $a('games_per_player'), $a('label_off_players'),
+                    $mx('label_spread_any_round'), $a('opp_distinct_mean'), $a('opp_repeat_meetings'), $a('arena_repeat_plays'),
+                    $a('unassigned_games'), $a('machines_unused'), $a('event_time'), $a('machine_idle_share'),
+                    $a('pairing_ms_total'), $a('arena_ms_total'), $mx('invalid'));
+                fwrite(STDERR, sprintf("%-22s %-22s done\n", $sc['name'], $cfg));
+            }
+        }
+        $md[] = '';
+    }
+}
+
+/**
+ * Speed of the label-aware steps against the baseline on the same event
+ * shape: per round (pairing + arena), and for many small events.
+ */
+function labelSpeedSuite(int $seeds, array &$md): void
+{
+    $md[] = '## Label-aware speed';
+    $md[] = '';
+    $md[] = sprintf('Pairing + arena time per round in ms (median / worst round, %d seeds). Single-game: 12 rounds; baseline ignores labels. Label banks: 4 rounds of one game per label; baseline is BalancedGreedyPairing + BalancedArena per game slot. Machines per label: ceil(groups / labels) + 1 (scarce) or groups (plentiful).', $seeds);
+    $md[] = '';
+    $md[] = '| Players | Labels | Machines/label | Single-game baseline | Single-game planned | Label banks baseline | Label banks lanes |';
+    $md[] = '| --- | --- | --- | --- | --- | --- | --- |';
+    foreach ([16, 32, 64, 128, 256] as $n) {
+        foreach ([2, 3, 4] as $L) {
+            $groups = (int) ceil($n / 4);
+            foreach (['scarce' => (int) ceil($groups / $L) + 1, 'plentiful' => $groups] as $kind => $m) {
+                $arenas = array_fill_keys(array_slice(['NEW', 'MID', 'OLD', 'EM'], 0, $L), $m);
+                $one = Scenario::synthetic("ls-$n-$L-$kind", ['players' => $n, 'rounds' => 12, 'arenas' => $arenas, 'amount' => 1]);
+                $banks = Scenario::synthetic("lb-$n-$L-$kind", ['players' => $n, 'rounds' => 4, 'arenas' => $arenas, 'labelMode' => 'slots']);
+                $cells = [];
+                foreach ([[$one, 'baseline'], [$one, 'label_rounds_planned'], [$banks, 'baseline'], [$banks, 'label_banks_lanes']] as [$sc, $cfg]) {
+                    $t = [];
+                    for ($seed = 1; $seed <= $seeds; $seed++) {
+                        foreach (Simulator::run($sc, $cfg, $seed) as $r) {
+                            $t[] = ($r['pairingNs'] + $r['arenaNs']) / 1e6;
+                        }
+                    }
+                    $cells[] = sprintf('%.1f / %.1f', Stats::pct($t, 0.5), max($t));
+                }
+                $md[] = sprintf('| %d | %d | %d (%s) | %s |', $n, $L, $m, $kind, implode(' | ', $cells));
+                fwrite(STDERR, "labelspeed $n/$L/$kind done\n");
+            }
+        }
+    }
+    $md[] = '';
+
+    // Many small events with labels, back to back.
+    mt_srand(11);
+    $events = [];
+    for ($i = 0; $i < 150; $i++) {
+        $n = mt_rand(12, 40);
+        $L = mt_rand(2, 4);
+        $groups = (int) ceil($n / 4);
+        $m = max(1, (int) ceil($groups / $L) + mt_rand(0, 2));
+        $arenas = array_fill_keys(array_slice(['NEW', 'MID', 'OLD', 'EM'], 0, $L), $m);
+        $events[] = [Scenario::synthetic("lsb-$i", ['players' => $n, 'rounds' => 2 * $L, 'arenas' => $arenas, 'amount' => 1, 'seed' => $i]),
+            Scenario::synthetic("lbb-$i", ['players' => $n, 'rounds' => 2, 'arenas' => $arenas, 'labelMode' => 'slots', 'seed' => $i])];
+    }
+    $md[] = '150 small events with 2 to 4 labels (12 to 40 players, scarce machines, every player plays each label twice), back to back. Single-game rounds have L times as many rounds as Label banks for the same games.';
+    $md[] = '';
+    $md[] = '| Structure | Config | Rounds | CPU s | ms per round | ms per game played |';
+    $md[] = '| --- | --- | --- | --- | --- | --- |';
+    foreach ([[0, 'baseline', 'single-game'], [0, 'label_rounds_planned', 'single-game'], [1, 'baseline', 'Label banks'], [1, 'label_banks_lanes', 'Label banks']] as [$k, $cfg, $label]) {
+        $ru0 = getrusage();
+        $rounds = 0;
+        $games = 0;
+        foreach ($events as $i => $pair) {
+            foreach (Simulator::run($pair[$k], $cfg, $i + 1) as $r) {
+                $rounds++;
+                $games += $r['amount'];
+            }
+        }
+        $ru1 = getrusage();
+        $cpu = ($ru1['ru_utime.tv_sec'] - $ru0['ru_utime.tv_sec']) + ($ru1['ru_utime.tv_usec'] - $ru0['ru_utime.tv_usec']) / 1e6
+            + ($ru1['ru_stime.tv_sec'] - $ru0['ru_stime.tv_sec']) + ($ru1['ru_stime.tv_usec'] - $ru0['ru_stime.tv_usec']) / 1e6;
+        $md[] = sprintf('| %s | %s | %d | %.2f | %.2f | %.2f |', $label, $cfg, $rounds, $cpu, 1000 * $cpu / $rounds, 1000 * $cpu / $games);
+        fwrite(STDERR, "labelspeed batch $cfg done\n");
+    }
+    $md[] = '';
 }
 
 function fixtureScenarios(): array

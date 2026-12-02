@@ -10,6 +10,8 @@ require_once __DIR__.'/../../src/BalancedArena.php';
 require_once __DIR__.'/../../src/BalancedGreedyArena.php';
 require_once __DIR__.'/BalancedGreedyArenaFast.php';
 require_once __DIR__.'/BalancedGreedyArenaSpread.php';
+require_once __DIR__.'/LabelPlanner.php';
+require_once __DIR__.'/LabelArenas.php';
 
 use haugstrup\TournamentUtils\BalancedArena;
 use haugstrup\TournamentUtils\BalancedGreedyArena;
@@ -19,6 +21,9 @@ use haugstrup\TournamentUtils\BalancedGreedyPairing;
 use haugstrup\TournamentUtils\BalancedGreedyPairingFair;
 use haugstrup\TournamentUtils\BalancedGreedyPairingMix;
 use haugstrup\TournamentUtils\BalancedPairing;
+use haugstrup\TournamentUtils\LabelBalancedArena;
+use haugstrup\TournamentUtils\LabelBanksArena;
+use haugstrup\TournamentUtils\LabelPlanner;
 
 /**
  * Algorithm configurations: one pairing step and one arena step, called the
@@ -47,6 +52,18 @@ class Configs
         'legacy' => ['BalancedPairing', 'BalancedArena'],
         // Floor: random groups and random machines.
         'random' => ['RandomPairing', 'RandomArena'],
+        // Label-aware (IFPA rule). In Label banks scenarios: stagger the
+        // label order per group so scarce labels need no machine sharing.
+        'label_banks_staggered' => ['BalancedGreedyPairing', 'LabelBanksArenaStagger'],
+        // Label banks keeping one label per game slot for every group (what
+        // MPE's round view can show), sharing short labels in fixed lanes.
+        'label_banks_lanes' => ['BalancedGreedyPairing', 'LabelBanksArena'],
+        // Single-game rounds: the arena step picks each group's label from
+        // its members' needs (pairing ignores labels).
+        'label_rounds_arena' => ['BalancedGreedyPairing', 'LabelBalancedArena'],
+        // Single-game rounds: plan each player's label first, pair within
+        // each label, then pick machines within the label.
+        'label_rounds_planned' => ['LabelPlanner', 'BalancedGreedyArenaSpread'],
     ];
 
     /**
@@ -238,13 +255,62 @@ class Simulator
             foreach ($points as $p => $pts) {
                 $standings[$p] = $pts / max(1, $roundsPlayed[$p] ?? 1);
             }
-            $groups = Configs::pairing($pairingCls, $list, $opp, $gs, $three, $roundsPlayed, $standings);
+            $groups = $pairingCls === 'LabelPlanner' ? [] : Configs::pairing($pairingCls, $list, $opp, $gs, $three, $roundsPlayed, $standings);
             $t1 = hrtime(true);
             $groups = array_values($groups);
             mt_srand($seed * 1000003 + $ri * 2 + 1);
             $t1b = hrtime(true);
 
-            if ($scenario['labelMode'] === 'slots') {
+            $buckets = null;
+            $queued = [];   // [groupIndex][slot] => label of a game that waits for a machine
+            $sharing = false; // Label banks as MPE runs it: groups may share a machine in a slot
+            if ($pairingCls === 'LabelPlanner') {
+                // Plan labels, then pair within each label (timed as pairing).
+                mt_srand($seed * 1000003 + $ri * 2);
+                $t0 = hrtime(true);
+                $buckets = (new LabelPlanner($r['players'], $plays, $scenario['arenaLabels'], $r['arenas']))->plan();
+                $groups = [];
+                $groupLabel = [];
+                foreach ($buckets as $label => $ps) {
+                    $l2 = [];
+                    foreach ($ps as $p) {
+                        $l2[$p] = $p;
+                    }
+                    foreach (Configs::pairing('BalancedGreedyPairing', $l2, $opp, $gs, $three) as $g) {
+                        $groups[] = array_values($g);
+                        $groupLabel[] = $label;
+                    }
+                }
+                $t1 = hrtime(true);
+                mt_srand($seed * 1000003 + $ri * 2 + 1);
+                $t1b = hrtime(true);
+                $assigned = array_fill(0, count($groups), [null]);
+                foreach ($buckets as $label => $_) {
+                    $sub = [];
+                    foreach ($groups as $gi => $g) {
+                        if ($groupLabel[$gi] === $label) {
+                            $sub[$gi] = $g;
+                        }
+                    }
+                    $avail = array_values(array_filter($r['arenas'],
+                        fn ($a) => LabelPlanner::labelOf($scenario['arenaLabels'], $a) === $label));
+                    $res = Configs::arenas($arenaCls, $sub, $avail, 1, $plays);
+                    foreach ($sub as $gi => $_g) {
+                        $assigned[$gi] = [$res[$gi][0] ?? null];
+                        if ($assigned[$gi][0] === null) {
+                            $queued[$gi][0] = $label;
+                        }
+                    }
+                }
+            } elseif (str_starts_with($arenaCls, 'LabelBanksArena') && $scenario['labelMode'] === 'slots') {
+                $lba = new LabelBanksArena($groups, $r['arenas'], $plays, $scenario['arenaLabels'], $scenario['slotLabels']);
+                $lba->arena_class = BalancedGreedyArenaSpread::class;
+                $lba->mode = $arenaCls === 'LabelBanksArenaStagger' ? 'stagger' : 'lanes';
+                $assigned = $lba->build()['groups'];
+                $sharing = true;
+            } elseif ($arenaCls === 'LabelBalancedArena' || str_starts_with($arenaCls, 'LabelBanksArena')) {
+                $assigned = (new LabelBalancedArena($groups, $r['arenas'], $plays, $scenario['arenaLabels']))->build()['groups'];
+            } elseif ($scenario['labelMode'] === 'slots') {
                 // Label banks: run the arena step once per game slot, limited
                 // to that slot's label.
                 $assigned = array_fill(0, count($groups), []);
@@ -252,8 +318,29 @@ class Simulator
                     $avail = array_values(array_filter($r['arenas'],
                         fn ($a) => in_array($label, $scenario['arenaLabels'][$a] ?? [], true)));
                     $res = Configs::arenas($arenaCls, $groups, $avail, 1, $plays);
+                    $load = [];
                     foreach ($groups as $gi => $_) {
                         $assigned[$gi][$slot] = $res[$gi][0] ?? null;
+                        if ($assigned[$gi][$slot] !== null) {
+                            $load[$assigned[$gi][$slot]] = 1;
+                        }
+                    }
+                    // MPE's Label banks gives a group without a free machine
+                    // one that another group already has in this slot, and
+                    // the groups queue (seen in test event 287030). Share the
+                    // least-loaded machine of the label.
+                    foreach ($groups as $gi => $_) {
+                        if ($assigned[$gi][$slot] === null && $avail) {
+                            $best = null;
+                            foreach ($avail as $a) {
+                                if ($best === null || ($load[$a] ?? 0) < ($load[$best] ?? 0)) {
+                                    $best = $a;
+                                }
+                            }
+                            $assigned[$gi][$slot] = $best;
+                            $load[$best] = ($load[$best] ?? 0) + 1;
+                            $sharing = true;
+                        }
                     }
                 }
             } else {
@@ -264,6 +351,8 @@ class Simulator
             $round = [
                 'groups' => $groups,
                 'arenas' => $assigned,
+                'queued' => $queued,
+                'sharing' => $sharing,
                 'players' => $r['players'],
                 'available' => $r['arenas'],
                 'amount' => $amount,
@@ -272,6 +361,35 @@ class Simulator
                 'pairingInputs' => count($opp),
             ];
             $rounds[] = $round;
+
+            // A queued game is played later in the round on the first
+            // machine of its label to free up, and MPE records it like any
+            // other game. Model that as the label's least-used machine this
+            // round, so the next round's history includes it.
+            $roundUse = [];
+            foreach ($assigned as $list) {
+                foreach ($list as $a) {
+                    if ($a !== null) {
+                        $roundUse[$a] = ($roundUse[$a] ?? 0) + 1;
+                    }
+                }
+            }
+            $queuedOn = [];
+            foreach ($queued as $gi => $slots) {
+                foreach ($slots as $slot => $label) {
+                    $best = null;
+                    foreach ($r['arenas'] as $a) {
+                        if (LabelPlanner::labelOf($scenario['arenaLabels'], $a) === $label
+                            && ($best === null || ($roundUse[$a] ?? 0) < ($roundUse[$best] ?? 0))) {
+                            $best = $a;
+                        }
+                    }
+                    if ($best !== null) {
+                        $roundUse[$best] = ($roundUse[$best] ?? 0) + 1;
+                        $queuedOn[$gi][] = $best;
+                    }
+                }
+            }
 
             foreach ($r['players'] as $p) {
                 $roundsPlayed[$p] = ($roundsPlayed[$p] ?? 0) + 1;
@@ -304,7 +422,7 @@ class Simulator
                     if ($gs === 4 && count($g) < 4) {
                         $three[$p] = ($three[$p] ?? 0) + 1;
                     }
-                    foreach ($assigned[$gi] ?? [] as $a) {
+                    foreach (array_merge($assigned[$gi] ?? [], $queuedOn[$gi] ?? []) as $a) {
                         if ($a !== null) {
                             $plays[$p][$a] = ($plays[$p][$a] ?? 0) + 1;
                         }
