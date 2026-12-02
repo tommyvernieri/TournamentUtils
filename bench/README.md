@@ -11,6 +11,7 @@ Plain PHP 8.3, no dependencies. Run from the repository root.
 | `php bench/run.php --suite=labels` | IFPA label rule: each Label banks event (3 real, 7 synthetic) as Label banks and as single-game rounds, with the label-aware configurations ([docs/label-arena-results.md](../docs/label-arena-results.md)). |
 | `php bench/run.php --suite=labelspeed` | Time per round of the label-aware paths against the baseline, and 150 small labelled events back to back. |
 | `php bench/check-labels.php [cases]` | Random-event checks for `LabelPlanner` and `LabelBanksArena` (valid buckets, equal final label counts, no double-booked machines). |
+| `php bench/label-banks-queue.php <fixture>` | Replays a real Label banks event through a queue model (machines shared within a slot make groups wait) and runs the label prototypes on the same field. |
 | `php bench/check-fast-arena.php` | Checks that the speed-patched greedy arena class makes exactly the same choices as `src/BalancedGreedyArena.php`. |
 | `php bench/replay.php fixtures/mpe/tournament-<id>.json` | Replays a real event and compares MPE's actual choices with each class ([docs/mpe-replay-findings.md](../docs/mpe-replay-findings.md)). |
 

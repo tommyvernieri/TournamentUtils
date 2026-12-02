@@ -31,12 +31,13 @@ proposed upstream.
   take longer in total because the room waits for the slowest group more
   often (see below).
 - **Staggered Label banks fixes the scarce-machine case for Label banks** with
-  no change to pairing: with 4 machines per label for 12 groups, today's
-  model leaves 2 of every 3 games without a machine (in MPE those groups wait
-  and share). Staggering plays every game on its own machine, finishes the
-  event in about half the simulated time, and keeps the label counts equal by
-  construction. When labels have enough machines, it behaves exactly like the
-  greedy arena class (same choices).
+  no change to pairing. Test event 287030 (48 players, 4 machines per label)
+  showed what MPE does today: every group plays the labels in the same order
+  and each machine is given to 3 groups in the same game slot, so groups
+  queue. In a queue model of the room that event takes 40 game-lengths;
+  staggering gives every game its own machine and takes 18, with the same
+  opponents and equal label counts. When labels have enough machines, it
+  makes exactly the same choices as the greedy arena class.
 - **Speed:** both new paths are faster per round than the current default on
   the same event shape (details below).
 
@@ -93,13 +94,50 @@ rounds with the same games per player. 10 seeds each. Pairing is
   same number of games after any round.
 - **Waits:** games that had no free machine of their label. "Label banks,
   today" models MPE's Label banks as one arena call per game slot limited to
-  that slot's label, so a group that doesn't get a machine has no game; MPE
-  really lets groups share machines, so read this as "games that had to
-  wait". For the new paths, a waiting game is played later in the round on
-  its planned label and counts toward the label totals.
+  that slot's label, so a group that doesn't get a machine has no game.
+  **Test event 287030 showed MPE really shares machines instead** (see the
+  next section): every game is played and label counts stay equal, but
+  groups queue. So in the "today" rows, read Waits as "games that queued
+  behind another group" and ignore their Label off and Worst gap, which are
+  artifacts of the model. For the new paths, a waiting game is played later
+  in the round on its planned label and counts toward the label totals.
 - **Time:** simulated event length in average games. Each game takes a
   random time (mean 1, about 30% spread); a round ends when its slowest
   group finishes; a game that waits counts double. It is a rough model.
+
+### What MPE actually does: test event 287030
+
+Tommy ran a test event on MPE built for this case: 48 players (12 groups), 6
+rounds of 3 games, Label banks with game 1 New, game 2 Mid, game 3 Old, and
+only 4 machines per label. Fixture: `fixtures/mpe-tests/tournament-287030.json`.
+
+- Every group played New, Mid, Old in that order in every round. **No
+  staggering.**
+- Every machine was given to **3 groups in the same game slot** (144 shared
+  slot assignments over the event, 12 per round), so 8 of 12 groups wait at
+  each step. MPE does not spread the sharing out: some pairs of groups were
+  given the same machine in two slots of the same round.
+- Label counts are equal for everyone (it is Label banks), opponents are all
+  new (18 distinct per player), and repeat machine plays are 324 (the
+  minimum possible with 18 games on 12 machines is 288).
+
+`php bench/label-banks-queue.php fixtures/mpe-tests/tournament-287030.json`
+replays the event through a queue model (each game takes one unit; each
+machine serves its groups one at a time in game-slot order; a round ends
+when the last group finishes) and runs the prototypes on the same field
+(10 seeds):
+
+| Structure | Event time (games) | Machine shared in a slot | Repeat machine plays | Distinct opponents | Label off |
+| --- | --- | --- | --- | --- | --- |
+| MPE Label banks (actual) | 40.0 | 144 | 324 | 18.0 | 0 |
+| Label banks, staggered (prototype) | **18.0** | 0 | 314 | 18.0 | 0 |
+| Single-game rounds, label planner (prototype) | **18.0** | 0 | 314 | **41.3** | 0 |
+
+The unit-time queue model favours single-game rounds (with equal game
+lengths, the "wait for the slowest group" cost disappears), so compare
+staggered banks and the planner using the random-length model in the tables
+below. Against what MPE does today, both are about twice as fast on this
+field.
 
 ### Scarce labels (synthetic)
 
@@ -230,9 +268,9 @@ All three use inputs MPE already has. The differences are where they plug in:
 
 ## Open questions and next steps
 
-- Tommy's test event 287030 (48 players, 4 machines per label, Label banks)
-  will show what MPE really does when labels are scarce, to replace our
-  Label banks model.
+- Model MPE's machine sharing directly in the simulator's Label banks
+  baseline (today it leaves the extra groups without a machine), now that
+  287030 shows how MPE does it.
 - Better mixing inside the planner (choose which players of a type go to
   which label by opponent history) to cut the extra repeat meetings.
 - A hybrid structure (planned 2-game rounds) for events that want fewer,
