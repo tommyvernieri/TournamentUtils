@@ -54,7 +54,10 @@ class Configs
         'random' => ['RandomPairing', 'RandomArena'],
         // Label-aware (IFPA rule). In Label banks scenarios: stagger the
         // label order per group so scarce labels need no machine sharing.
-        'label_banks_staggered' => ['BalancedGreedyPairing', 'LabelBanksArena'],
+        'label_banks_staggered' => ['BalancedGreedyPairing', 'LabelBanksArenaStagger'],
+        // Label banks keeping one label per game slot for every group (what
+        // MPE's round view can show), sharing short labels in fixed lanes.
+        'label_banks_lanes' => ['BalancedGreedyPairing', 'LabelBanksArena'],
         // Single-game rounds: the arena step picks each group's label from
         // its members' needs (pairing ignores labels).
         'label_rounds_arena' => ['BalancedGreedyPairing', 'LabelBalancedArena'],
@@ -299,12 +302,13 @@ class Simulator
                         }
                     }
                 }
-            } elseif ($arenaCls === 'LabelBanksArena' && $scenario['labelMode'] === 'slots') {
+            } elseif (str_starts_with($arenaCls, 'LabelBanksArena') && $scenario['labelMode'] === 'slots') {
                 $lba = new LabelBanksArena($groups, $r['arenas'], $plays, $scenario['arenaLabels'], $scenario['slotLabels']);
                 $lba->arena_class = BalancedGreedyArenaSpread::class;
+                $lba->mode = $arenaCls === 'LabelBanksArenaStagger' ? 'stagger' : 'lanes';
                 $assigned = $lba->build()['groups'];
                 $sharing = true;
-            } elseif ($arenaCls === 'LabelBalancedArena' || $arenaCls === 'LabelBanksArena') {
+            } elseif ($arenaCls === 'LabelBalancedArena' || str_starts_with($arenaCls, 'LabelBanksArena')) {
                 $assigned = (new LabelBalancedArena($groups, $r['arenas'], $plays, $scenario['arenaLabels']))->build()['groups'];
             } elseif ($scenario['labelMode'] === 'slots') {
                 // Label banks: run the arena step once per game slot, limited

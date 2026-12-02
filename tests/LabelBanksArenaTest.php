@@ -43,12 +43,49 @@ class LabelBanksArenaTest extends TestCase
         }
     }
 
-    public function test_scarce_labels_are_staggered_without_sharing()
+    public function test_default_keeps_one_label_per_game_for_every_group()
     {
-        // 12 groups, 4 machines per label: today every group would want NEW
-        // first and 3 groups would share each NEW machine.
         $labels = $this->arenas(4);
         $result = (new LabelBanksArena($this->groups(12), array_keys($labels), [], $labels, ['NEW', 'MID', 'OLD']))->build();
+
+        $this->assertFalse($result['staggered']);
+        foreach ($result['groups'] as $g => $arenas) {
+            $this->assertEquals(['NEW', 'MID', 'OLD'], array_map(fn ($a) => $labels[$a][0], $arenas));
+            $this->assertEquals(['NEW', 'MID', 'OLD'], $result['labels'][$g]);
+        }
+    }
+
+    public function test_short_labels_are_shared_in_lanes()
+    {
+        // 12 groups, 4 machines per label: each machine takes 3 groups per
+        // game, and the groups that share a NEW machine also share their MID
+        // and OLD machines, so they move through the bank together.
+        $labels = $this->arenas(4);
+        $result = (new LabelBanksArena($this->groups(12), array_keys($labels), [], $labels, ['NEW', 'MID', 'OLD']))->build();
+
+        $lanes = [];
+        foreach ($result['groups'] as $g => $arenas) {
+            $lanes[implode(',', $arenas)][] = $g;
+        }
+        $this->assertCount(4, $lanes);
+        foreach ($lanes as $members) {
+            $this->assertCount(3, $members);
+        }
+        for ($slot = 0; $slot < 3; $slot++) {
+            $used = array_count_values(array_map(fn ($arenas) => $arenas[$slot], $result['groups']));
+            $this->assertCount(4, $used);
+            $this->assertEquals(3, max($used));
+        }
+    }
+
+    public function test_stagger_mode_avoids_sharing()
+    {
+        // 12 groups, 4 machines per label: with stagger, groups start on
+        // different labels and nobody shares a machine in a game.
+        $labels = $this->arenas(4);
+        $builder = new LabelBanksArena($this->groups(12), array_keys($labels), [], $labels, ['NEW', 'MID', 'OLD']);
+        $builder->mode = 'stagger';
+        $result = $builder->build();
 
         $this->assertTrue($result['staggered']);
         for ($slot = 0; $slot < 3; $slot++) {
@@ -68,20 +105,30 @@ class LabelBanksArenaTest extends TestCase
         }
     }
 
-    public function test_shares_the_least_shared_machine_when_a_label_is_too_small()
+    public function test_shares_evenly_when_a_label_is_too_small()
     {
-        // 9 groups, OLD has only 2 machines: 3 groups play OLD in each slot.
+        // 9 groups; NEW and MID have 4 machines, OLD only 2.
         $labels = $this->arenas(4);
         unset($labels[303], $labels[304]);
-        $result = (new LabelBanksArena($this->groups(9), array_keys($labels), [], $labels, ['NEW', 'MID', 'OLD']))->build();
 
-        foreach ($result['groups'] as $arenas) {
-            $this->assertNotContains(null, $arenas);
-        }
-        for ($slot = 0; $slot < 3; $slot++) {
-            $old = array_filter(array_map(fn ($arenas) => $arenas[$slot], $result['groups']), fn ($a) => $a >= 300);
-            $counts = array_count_values($old);
-            $this->assertLessThanOrEqual(1, max($counts) - min($counts), "slot $slot: OLD sharing should be even");
+        foreach (['lanes', 'stagger'] as $mode) {
+            $builder = new LabelBanksArena($this->groups(9), array_keys($labels), [], $labels, ['NEW', 'MID', 'OLD']);
+            $builder->mode = $mode;
+            $result = $builder->build();
+
+            foreach ($result['groups'] as $arenas) {
+                $this->assertNotContains(null, $arenas);
+            }
+            for ($slot = 0; $slot < 3; $slot++) {
+                $byLabel = [];
+                foreach ($result['groups'] as $arenas) {
+                    $a = $arenas[$slot];
+                    $byLabel[$labels[$a][0]][$a] = ($byLabel[$labels[$a][0]][$a] ?? 0) + 1;
+                }
+                foreach ($byLabel as $label => $counts) {
+                    $this->assertLessThanOrEqual(1, max($counts) - min($counts), "$mode slot $slot: $label sharing should be even");
+                }
+            }
         }
     }
 

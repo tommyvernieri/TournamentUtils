@@ -10,22 +10,24 @@ require_once 'BalancedGreedyArena.php';
  * game 3 on OLD), so every player plays the same number of games per label,
  * as the IFPA machine-grouping rule requires.
  *
- * When a label has fewer machines than there are groups, groups start on
- * different labels. Group order is rotated: one share of the groups plays
- * NEW, MID, OLD, the next MID, OLD, NEW, the next OLD, NEW, MID. In each
- * game slot each label then serves about groups / labels groups instead of
- * all of them, so groups don't have to share a machine in the same slot.
- * Every group still plays each label exactly once per round.
+ * Every group plays the labels in the director's order, so in each game
+ * slot all groups are on the same label. When a label has fewer machines
+ * than there are groups, groups have to share its machines. They share in
+ * fixed lanes: the groups that share a NEW machine in game 1 also share a
+ * MID machine in game 2 and an OLD machine in game 3, so they move through
+ * the bank one behind the other. Today's Label banks shares machines
+ * without that alignment, so groups queue again at every game.
  *
- * If every label has a machine for every group, every group keeps the
- * director's order (no stagger).
+ * Machines are picked by BalancedGreedyArena (or the class named in
+ * $arena_class) given everyone's machine history, with this round's earlier
+ * game slots added to it. A lane's machine is picked for all of the lane's
+ * players together, and lanes are spread evenly over the label's machines.
  *
- * Within a label, machines are picked by BalancedGreedyArena (or the class
- * named in $arena_class) given everyone's machine history, with this round's
- * earlier game slots added to it. If a label still has fewer machines than
- * the groups that need it in a slot, the extra groups are given the machine
- * of that label that is shared by the fewest groups in that slot, and play
- * after the group already on it.
+ * Optional 'stagger' mode: when a label is short of machines, groups start
+ * on different labels (one share plays NEW, MID, OLD, the next MID, OLD,
+ * NEW, the next OLD, NEW, MID), so each label serves about groups / labels
+ * groups per slot and nobody shares. That needs a round view that can show
+ * a different label per group in the same game slot, which MPE's can't.
  *
  *   $builder = new LabelBanksArena($groups, $available_arenas, $arena_plays, $arena_labels, ['NEW', 'MID', 'OLD']);
  *   $result = $builder->build();
@@ -54,6 +56,16 @@ class LabelBanksArena
     // ($groups, $available_arenas, $amount, $arena_plays) and return
     // ['groups' => [group_index => [arena]]] from build().
     public $arena_class = BalancedGreedyArena::class;
+
+    // 'lanes' (default): every group plays the labels in the director's
+    // order, so every game slot has one label for all groups, as MPE's round
+    // view requires. When a label has fewer machines than groups, groups
+    // share its machines in fixed lanes.
+    // 'stagger': when a label has fewer machines than groups, groups start
+    // on different labels (rotated orders), so no machine is shared in a
+    // slot. Needs a round view that can show a different label per group in
+    // the same game slot.
+    public $mode = 'lanes';
 
     // Set by build(): whether group orders were rotated.
     public $staggered = false;
@@ -88,14 +100,15 @@ class LabelBanksArena
             $min_capacity = min($min_capacity, count($by_label[$label] ?? []));
         }
 
-        // Rotation per group: none when every label can hold every group,
-        // otherwise an even split of the groups over the rotations.
+        // Rotation per group (stagger mode only): none when every label can
+        // hold every group, otherwise an even split over the rotations.
+        $order = $keys;
+        shuffle($order);
+        $position = array_flip($order);
         $shift = array_fill_keys($keys, 0);
-        $this->staggered = $label_count > 1 && $min_capacity < count($keys);
+        $this->staggered = $this->mode === 'stagger' && $label_count > 1 && $min_capacity < count($keys);
         if ($this->staggered) {
-            $shuffled = $keys;
-            shuffle($shuffled);
-            foreach ($shuffled as $i => $group_index) {
+            foreach ($order as $i => $group_index) {
                 $shift[$group_index] = $i % $label_count;
             }
         }
@@ -111,6 +124,7 @@ class LabelBanksArena
         }
 
         $plays = $this->arena_plays;
+        $class = $this->arena_class;
         for ($slot = 0; $slot < $label_count; $slot++) {
             $by_slot_label = [];
             foreach ($keys as $group_index) {
@@ -122,35 +136,48 @@ class LabelBanksArena
                 if (! $machines) {
                     continue;
                 }
-                $class = $this->arena_class;
-                $result = (new $class($groups, $machines, 1, $plays))->build()['groups'];
 
-                $load = [];
-                foreach ($groups as $group_index => $_) {
-                    $arena = $result[$group_index][0] ?? null;
-                    if ($arena !== null) {
-                        $load[$arena] = 1;
+                if (count($machines) >= count($groups)) {
+                    // A machine for every group.
+                    $result = (new $class($groups, $machines, 1, $plays))->build()['groups'];
+                    foreach ($groups as $group_index => $_) {
+                        $arenas[$group_index][$slot] = $result[$group_index][0] ?? null;
                     }
-                    $arenas[$group_index][$slot] = $arena;
-                }
-                // More groups than machines: share the least shared machine.
-                foreach ($groups as $group_index => $_) {
-                    if ($arenas[$group_index][$slot] === null) {
-                        $best = null;
-                        foreach ($machines as $arena) {
-                            if ($best === null || ($load[$arena] ?? 0) < ($load[$best] ?? 0)) {
-                                $best = $arena;
-                            }
+                } else {
+                    // Fewer machines than groups: groups share machines in
+                    // fixed lanes. The group at position i (in one random
+                    // order kept for the whole round) is in lane i mod k for
+                    // every label with k machines, so groups that share a
+                    // machine in one game share one in the next game too and
+                    // move through the bank one behind the other, instead of
+                    // queuing again at every game. Each lane's machine is
+                    // picked for all of its players together.
+                    $k = count($machines);
+                    $lanes = [];
+                    $lane_of = [];
+                    $in_order = array_keys($groups);
+                    usort($in_order, fn ($x, $y) => $position[$x] <=> $position[$y]);
+                    $rank = array_flip($in_order);
+                    foreach ($groups as $group_index => $players) {
+                        $lane = $rank[$group_index] % $k;
+                        $lane_of[$group_index] = $lane;
+                        foreach ($players as $player_id) {
+                            $lanes[$lane][] = $player_id;
                         }
-                        $arenas[$group_index][$slot] = $best;
-                        $load[$best] = ($load[$best] ?? 0) + 1;
+                    }
+                    $result = (new $class($lanes, $machines, 1, $plays))->build()['groups'];
+                    foreach ($groups as $group_index => $_) {
+                        $arenas[$group_index][$slot] = $result[$lane_of[$group_index]][0] ?? $machines[0];
                     }
                 }
 
                 // Later slots see this slot's games in the history.
                 foreach ($groups as $group_index => $players) {
+                    $arena = $arenas[$group_index][$slot];
+                    if ($arena === null) {
+                        continue;
+                    }
                     foreach ($players as $player_id) {
-                        $arena = $arenas[$group_index][$slot];
                         $plays[$player_id][$arena] = ($plays[$player_id][$arena] ?? 0) + 1;
                     }
                 }

@@ -12,7 +12,9 @@
  *   - players present every round end with equal label counts whenever
  *     their games are a multiple of the number of labels.
  *
- *  LabelBanksArena (Label banks, one game per label each round)
+ *  LabelBanksArena (Label banks, one game per label each round), both modes
+ *   - lanes: every group is on the slot's label, and no machine is shared
+ *     by more than ceil(groups / machines) groups in a slot;
  *   - every group plays each label exactly once per round;
  *   - every game gets a machine, and no machine is shared in a slot when
  *     every label has at least ceil(groups / labels) machines.
@@ -73,7 +75,9 @@ for ($case = 1; $case <= $cases; $case++) {
         if ($planner->relaxed > 0) {
             $relaxedRounds++;
             $eventRelaxed = true;
-            if (getenv("VERBOSE")) { echo "relaxed: case $case n=".count($present)." L=$L round $r churn=".($churn?1:0)." relaxed={$planner->relaxed}\n"; }
+            if (getenv('VERBOSE')) {
+                echo "relaxed: case $case n=".count($present)." L=$L round $r churn=".($churn ? 1 : 0)." relaxed={$planner->relaxed}\n";
+            }
         }
         $seen = [];
         foreach ($buckets as $l => $ps) {
@@ -125,30 +129,49 @@ for ($case = 1; $case <= $cases; $case++) {
     foreach (array_chunk($ids, 4) as $g) {
         $grp[] = $g;
     }
-    $res = (new LabelBanksArena($grp, array_keys($arenaLabels), [], $arenaLabels, $labels))->build()['groups'];
     $minCap = min(array_map(fn ($l) => count(array_filter($arenaLabels, fn ($x) => $x[0] === $l)), $labels));
-    $slotUse = [];
-    foreach ($res as $gi => $list) {
-        $got = [];
-        foreach ($list as $slot => $a) {
-            if ($a === null) {
-                echo "case $case: group $gi slot $slot has no machine\n";
-                $fail++;
+    foreach (['stagger', 'lanes'] as $mode) {
+        $lba = new LabelBanksArena($grp, array_keys($arenaLabels), [], $arenaLabels, $labels);
+        $lba->mode = $mode;
+        $res = $lba->build()['groups'];
+        $slotUse = [];
+        foreach ($res as $gi => $list) {
+            $got = [];
+            foreach ($list as $slot => $a) {
+                if ($a === null) {
+                    echo "case $case $mode: group $gi slot $slot has no machine\n";
+                    $fail++;
 
-                continue;
+                    continue;
+                }
+                $got[] = $arenaLabels[$a][0];
+                if ($mode === 'lanes' && $arenaLabels[$a][0] !== $labels[$slot]) {
+                    echo "case $case lanes: group $gi slot $slot is not on label {$labels[$slot]}\n";
+                    $fail++;
+                }
+                // Stagger: sharing only when a label has fewer machines than
+                // its share of the groups.
+                if ($mode === 'stagger' && isset($slotUse[$slot][$a]) && $minCap >= (int) ceil(count($grp) / $L)) {
+                    echo "case $case stagger: machine $a twice in slot $slot\n";
+                    $fail++;
+                }
+                $slotUse[$slot][$a] = ($slotUse[$slot][$a] ?? 0) + 1;
             }
-            $got[] = $arenaLabels[$a][0];
-            // Sharing a machine in a slot is only allowed when a label has
-            // fewer machines than its share of the groups.
-            if (isset($slotUse[$slot][$a]) && $minCap >= (int) ceil(count($grp) / $L)) {
-                echo "case $case: machine $a twice in slot $slot\n";
+            if (count(array_unique($got)) !== count($got)) {
+                echo "case $case $mode: group $gi played a label twice\n";
                 $fail++;
             }
-            $slotUse[$slot][$a] = true;
         }
-        if (count(array_unique($got)) !== count($got)) {
-            echo "case $case: group $gi played a label twice\n";
-            $fail++;
+        // Lanes: sharing within a slot is as even as possible.
+        if ($mode === 'lanes') {
+            foreach ($slotUse as $slot => $use) {
+                $machines = count(array_filter($arenaLabels, fn ($x) => $x[0] === $labels[$slot]));
+                $expectedMax = (int) ceil(count($grp) / $machines);
+                if (max($use) > $expectedMax) {
+                    echo "case $case lanes: slot $slot has a machine shared by ".max($use)." groups (expected at most $expectedMax)\n";
+                    $fail++;
+                }
+            }
         }
     }
 }

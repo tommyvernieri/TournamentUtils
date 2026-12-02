@@ -28,7 +28,12 @@ function roundTime(array $assigned): int
         $slots = max($slots, count($list));
     }
     for ($slot = 0; $slot < $slots; $slot++) {
-        foreach ($assigned as $gi => $list) {
+        // First come, first served: groups reach their next machine in the
+        // order they finished their previous game.
+        $order = array_keys($assigned);
+        usort($order, fn ($x, $y) => [($ready[$x] ?? 0), $x] <=> [($ready[$y] ?? 0), $y]);
+        foreach ($order as $gi) {
+            $list = $assigned[$gi];
             $a = $list[$slot] ?? null;
             $key = $a ?? "wait-$gi-$slot";   // a game with no machine: counted as played after a wait of one game
             $start = max($free[$key] ?? 0, $ready[$gi] ?? 0) + ($a === null ? 1 : 0);
@@ -113,7 +118,8 @@ foreach ($t['rounds'] as $r) {
 $rows = ['MPE Label banks (actual)' => [summary($actual, $sc)]];
 
 $single = Scenario::asSingleGame($sc);
-foreach ([['Label banks, staggered (prototype)', $sc, 'label_banks_staggered'],
+foreach ([['Label banks, lanes (proposed)', $sc, 'label_banks_lanes'],
+    ['Label banks, staggered (needs per-group label order)', $sc, 'label_banks_staggered'],
     ['Label banks, simulator model of today (shares machines)', $sc, 'baseline'],
     ['Single-game rounds, label planner (prototype)', $single, 'label_rounds_planned']] as [$name, $scenario, $cfg]) {
     for ($seed = 1; $seed <= $seeds; $seed++) {

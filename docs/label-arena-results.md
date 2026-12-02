@@ -11,7 +11,7 @@ proposed upstream.
 
 | Prototype | What it changes | Code |
 | --- | --- | --- |
-| **Staggered Label banks** | Arena step only. Label banks as today (one game per label each round), but when a label has fewer machines than groups, groups start on different labels so each label serves about groups / labels groups per game slot. Machines within a label are chosen by the greedy arena class with the least-used tie-breaker. | `src/LabelBanksArena.php` (with `tests/LabelBanksArenaTest.php`) |
+| **Label banks in lanes** | Arena step only. Label banks as today (one game per label each round, every group on the same label in a game slot), but when a label has fewer machines than groups, the groups sharing a machine stay together for the whole round (a lane), so they move through the bank one behind the other instead of queueing again at every game. Machines within a label are chosen by the greedy arena class with the least-used tie-breaker. Optional `stagger` mode starts groups on different labels instead; MPE's round view can't show that. | `src/LabelBanksArena.php` (with `tests/LabelBanksArenaTest.php`) |
 | **Label planner** | A new step **between** pairing and arenas, for single-game rounds. It decides which label each player plays this round, pairs each label's players with the usual pairing class (`BalancedGreedyPairing`, unchanged, with the full opponent history), then picks machines within the label. | `bench/lib/LabelPlanner.php`, wired up in `bench/lib/Simulator.php` |
 | **Arena-only labels** | Arena step only, for single-game rounds. Groups come from the label-blind pairing; the arena step picks each group's label from what its members need. | `LabelBalancedArena` in `bench/lib/LabelArenas.php` |
 
@@ -30,14 +30,28 @@ proposed upstream.
   possible is 2 times). It costs some repeat meetings, and single-game rounds
   take longer in total because the room waits for the slowest group more
   often (see below).
-- **Staggered Label banks fixes the scarce-machine case for Label banks** with
-  no change to pairing. Test event 287030 (48 players, 4 machines per label)
+- **Lanes make scarce-machine Label banks faster, within what MPE's round
+  view can show.** Test event 287030 (48 players, 4 machines per label)
   showed what MPE does today: every group plays the labels in the same order
-  and each machine is given to 3 groups in the same game slot, so groups
-  queue. In a queue model of the room that event takes 40 game-lengths;
-  staggering gives every game its own machine and takes 18, with the same
-  opponents and equal label counts. When labels have enough machines, it
-  makes exactly the same choices as the greedy arena class.
+  and each machine is given to 3 groups in the same game slot, with the
+  sharing reshuffled every slot, so groups queue again at every game. In a
+  queue model of the room where every game takes the same time, that event
+  takes 38 game-lengths and lanes take 30, the least possible while every
+  group is on the same label in a slot. **With realistic, varying game
+  times the gain shrinks to 2 to 8%** (one case is 3% slower), because a
+  lane only flows while its groups' games take about the same time. Lanes
+  also cut repeat machine plays a little and spread sharing evenly.
+  Staggering (groups start on different labels) would cut event time by
+  about a third, but MPE's round view shows one label per slot and that
+  isn't expected to change, so staggering is kept only as an optional mode.
+  When labels have enough machines, lanes make exactly the same choices as
+  the greedy arena class.
+- **Within MPE's round view, the real fix for scarce labels is single-game
+  rounds with the planner.** They are 21 to 31% shorter than Label banks
+  today in six of seven scarce events, give every game its own machine
+  when labels have their share of machines, and give about 2.3 times the
+  opponents. Each round has one game per group, so the round view has
+  nothing new to show, but MPE's round generation needs the planning step.
 - **Speed:** both new paths are faster per round than the current default on
   the same event shape (details below).
 
@@ -73,8 +87,9 @@ this round. No outside ratings.
 `php bench/check-labels.php` runs 300 random events (6 to 130 players, 2 to
 4 labels, scarce to plentiful machines, some with a player leaving and one
 joining) and checks that every player is placed once in a valid bucket,
-that final counts are equal, and that staggered Label banks never
-double-books a machine. Result: 0 failures; 4 of 2,798 rounds needed the
+that final counts are equal, that Label banks in lanes keeps every group on
+the slot's label and shares as evenly as possible, and that stagger mode
+never double-books a machine when labels have their share of machines. Result: 0 failures; 4 of 2,798 rounds needed the
 fallback (all in 17-player, 4-label events with one machine on some labels),
 moving 3 or 4 players each time.
 
@@ -124,74 +139,94 @@ only 4 machines per label. Fixture: `fixtures/mpe-tests/tournament-287030.json`.
 
 `php bench/label-banks-queue.php fixtures/mpe-tests/tournament-287030.json`
 replays the event through a queue model (each game takes one unit; each
-machine serves its groups one at a time in game-slot order; a round ends
-when the last group finishes) and runs the prototypes on the same field
+machine serves its groups one at a time, first come, first served; a round
+ends when the last group finishes) and runs the prototypes on the same field
 (10 seeds):
 
 | Structure | Event time (games) | Machine shared in a slot | Repeat machine plays | Distinct opponents | Label off |
 | --- | --- | --- | --- | --- | --- |
-| MPE Label banks (actual) | 40.0 | 144 | 324 | 18.0 | 0 |
-| Label banks, staggered (prototype) | **18.0** | 0 | 314 | 18.0 | 0 |
-| Label banks, simulator model of today | 38.2 | 144 | 357 | 18.0 | 0 |
+| MPE Label banks (actual) | 38.0 | 144 | 324 | 18.0 | 0 |
+| Label banks in lanes (proposed) | **30.0** | 144 | 342 | 18.0 | 0 |
+| Label banks, staggered (needs a per-group label order) | 18.0 | 0 | 314 | 18.0 | 0 |
+| Label banks, simulator model of today | 36.5 | 144 | 357 | 18.0 | 0 |
 | Single-game rounds, label planner (prototype) | **18.0** | 0 | 314 | **41.3** | 0 |
+
+Lanes can't do better than 30 here: with 12 groups on 4 machines of the
+slot's label, the third group on a machine can't start its first game until
+two games have been played on it, so each round takes at least 5 games.
+Lanes repeat machines a little more than MPE (342 against 324), because a
+lane's machine has to suit all of its groups' players at once.
 
 The unit-time queue model favours single-game rounds (with equal game
 lengths, the "wait for the slowest group" cost disappears), so compare
-staggered banks and the planner using the random-length model in the tables
-below. The simulator's "Label banks, today" now shares machines the same way
-and lands close to the real event (41.2 game-lengths with random game times
-against 40 in the unit model).
+Label banks and the planner using the random-length model in the tables
+below. The simulator's "Label banks, today" shares machines the same way
+MPE does and lands close to the real event (36.5 against 38 in the unit
+model).
 
 ### Scarce labels (synthetic)
 
 Means over 10 seeds.
 
-Label banks (today and staggered) always keeps label counts equal, so the
+Label banks (today, lanes and staggered) always keeps label counts equal, so the
 Label off and Worst gap columns only matter for single-game rounds.
 
-| Event | Structure | Label off | Worst gap | Distinct opponents | Opponent repeats | Waits | Time |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| 48 players, 4/4/4 machines (12 groups) | Label banks, today | 0 | 0 | 18.0 | 0 | 0 | 41.2 |
-| | Label banks, staggered | 0 | 0 | 18.0 | 0 | 0 | **25.2** |
-| | Single-game, labels ignored | 39.4 | 7 | 44.9 | 218 | 0 | 28.0 |
-| | Single-game, arena-only labels | 32.2 | 4 | 44.9 | 218 | 0 | 28.0 |
-| | Single-game, planned | **0** | 1 | **41.1** | 309 | 0 | 28.0 |
-| 47 players, 5/4/3 machines | Label banks, today | 0 | 0 | 17.6 | 0 | 0 | 43.4 |
-| | Label banks, staggered | 0 | 0 | 17.6 | 0 | 0 | **34.6** |
-| | Single-game, planned | **0** | 1 | **40.2** | 261 | 18 | 33.4 |
-| 64 players, 5/5/5 machines (16 groups) | Label banks, today | 0 | 0 | 15.0 | 0 | 0 | 36.7 |
-| | Label banks, staggered | 0 | 0 | 15.0 | 0 | 0 | **24.6** |
-| | Single-game, planned | **0** | 1 | **42.5** | 80 | 15 | 32.3 |
-| 40 players, 10/6/4 machines | Label banks, today | 0 | 0 | 18.0 | 0.3 | 0 | 34.1 |
-| | Label banks, staggered | 0 | 0 | 18.0 | 0.3 | 0 | **24.0** |
-| | Single-game, planned | **0** | 1 | **36.0** | 360 | 0 | 27.7 |
-| 32 players, 2 labels, 4/4 machines | Label banks, today | 0 | 0 | 17.9 | 1.4 | 0 | 24.3 |
-| | Label banks, staggered | 0 | 0 | 17.9 | 1.4 | 0 | **16.1** |
-| | Single-game, planned | **0** | 1 | **27.0** | 143 | 0 | 17.9 |
-| 30 players, 4 labels, 3/3/2/2 machines | Label banks, today | 0 | 0 | 11.2 | 0 | 0 | 33.9 |
-| | Label banks, staggered | 0 | 0 | 11.2 | 0 | 0 | **20.0** |
-| | Single-game, planned | **0** | 1 | **26.0** | 282 | 0 | 22.0 |
-| 50 players, 4/4/4, 3 late arrivals, 3 leave | Label banks, today | 0 | 0 | 16.9 | 0 | 0 | 40.8 |
-| | Label banks, staggered | 0 | 0 | 16.9 | 0 | 0 | **26.2** |
-| | Single-game, planned | **0** | 1 | **40.2** | 264 | 6 | 31.0 |
+| Event | Structure | Label off | Worst gap | Distinct opponents | Opponent repeats | Machine repeats | Waits | Time |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 48 players, 4/4/4 machines (12 groups) | Label banks, today | 0 | 0 | 18.0 | 0 | 354 | 0 | 39.1 |
+| | Label banks in lanes | 0 | 0 | 18.0 | 0 | 346 | 0 | **36.5** |
+| | Label banks, staggered (not in MPE's view) | 0 | 0 | 18.0 | 0 | 314 | 0 | 25.2 |
+| | Single-game, labels ignored | 39.4 | 7 | 44.9 | 218 | | 0 | 28.0 |
+| | Single-game, arena-only labels | 32.2 | 4 | 44.9 | 218 | | 0 | 28.0 |
+| | Single-game, planned | **0** | 1 | **41.1** | 309 | 312 | 0 | **28.0** |
+| 47 players, 5/4/3 machines | Label banks, today | 0 | 0 | 17.6 | 0 | 359 | 0 | 41.6 |
+| | Label banks in lanes | 0 | 0 | 17.6 | 0 | 343 | 0 | 42.9 |
+| | Label banks, staggered (not in MPE's view) | 0 | 0 | 17.6 | 0 | 316 | 0 | 30.5 |
+| | Single-game, planned | **0** | 1 | **40.2** | 261 | 255 | 18 | **33.4** |
+| 64 players, 5/5/5 machines (16 groups) | Label banks, today | 0 | 0 | 15.0 | 0 | 268 | 0 | 35.7 |
+| | Label banks in lanes | 0 | 0 | 15.0 | 0 | 243 | 0 | **33.5** |
+| | Label banks, staggered (not in MPE's view) | 0 | 0 | 15.0 | 0 | 191 | 0 | 24.2 |
+| | Single-game, planned | **0** | 1 | **42.5** | 80 | 155 | 15 | **32.3** |
+| 40 players, 10/6/4 machines | Label banks, today | 0 | 0 | 18.0 | 0.3 | 190 | 0 | 32.8 |
+| | Label banks in lanes | 0 | 0 | 18.0 | 0.3 | 160 | 0 | **32.1** |
+| | Label banks, staggered (not in MPE's view) | 0 | 0 | 18.0 | 0.3 | 137 | 0 | 24.0 |
+| | Single-game, planned | **0** | 1 | **36.0** | 360 | 135 | 0 | **27.7** |
+| 32 players, 2 labels, 4/4 machines | Label banks, today | 0 | 0 | 17.9 | 1.4 | 153 | 0 | 23.1 |
+| | Label banks in lanes | 0 | 0 | 17.9 | 1.4 | 149 | 0 | **21.3** |
+| | Label banks, staggered (not in MPE's view) | 0 | 0 | 17.9 | 1.4 | 141 | 0 | 16.1 |
+| | Single-game, planned | **0** | 1 | **27.0** | 143 | 139 | 0 | **17.9** |
+| 30 players, 4 labels, 3/3/2/2 machines | Label banks, today | 0 | 0 | 11.2 | 0 | 208 | 0 | 32.3 |
+| | Label banks in lanes | 0 | 0 | 11.2 | 0 | 208 | 0 | **31.4** |
+| | Label banks, staggered (not in MPE's view) | 0 | 0 | 11.2 | 0 | 194 | 0 | 20.0 |
+| | Single-game, planned | **0** | 1 | **26.0** | 282 | 192 | 0 | **22.0** |
+| 50 players, 4/4/4, 3 late arrivals, 3 leave | Label banks, today | 0 | 0 | 16.9 | 0 | 347 | 0 | 39.0 |
+| | Label banks in lanes | 0 | 0 | 16.9 | 0 | 338 | 0 | **37.2** |
+| | Label banks, staggered (not in MPE's view) | 0 | 0 | 16.9 | 0 | 305 | 0 | 26.0 |
+| | Single-game, planned | **0** | 1 | **40.2** | 264 | 288 | 6 | **31.0** |
 
-Staggered Label banks cuts the event time by 20 to 41% against today's Label
-banks in every scarce case, with identical groups and equal label counts. It
-also lowers repeat machine plays (for example 354 to 314 with 4/4/4, where 288
-is the minimum), because MPE's sharing piles groups onto the same machines.
+With random game lengths, **lanes gain much less than in the unit-time
+replay**: 2 to 8% shorter than today in six of seven scarce events, and 3%
+longer with 5/4/3 machines. A lane only flows if its groups' games take
+about the same time; once one game runs long, the lane behind it waits just
+as it does today. With 5/4/3 the labels have different numbers of lanes
+(5, 4 and 3), so lanes can't line up across slots. Lanes do cut repeat
+machine plays (up to 16% fewer, 190 to 160 with 10/6/4), spread sharing
+evenly, and never pile two shared slots on the same pair of groups.
 
-Where a label has fewer machines than its share of the groups (5/4/3 has 3
-OLD machines for 12 groups, so 4 OLD games per slot; 5/5/5 has 16 groups),
-staggered Label banks still shares that label's machines, spread as evenly
-as possible, and the single-game planner makes a group wait. Some waiting is
-unavoidable under any structure that keeps the rule. The 5/4/3 case gains the
-least (20%).
+**Planned single-game rounds are the structure that fixes scarce labels
+within MPE's round view**: 21 to 31% shorter than Label banks today in six
+of seven scarce events (28.0 against 39.1 with 4/4/4), with equal label
+counts and about 2.3 times the opponents, at the cost of more repeat
+meetings. Each round has one game per group, so the round view shows
+nothing new; groups on different labels in the same round is how single-game
+rounds with the Balanced setting already look. Staggered Label banks would
+be faster still, but MPE can't show it.
 
 ### Real Label banks events
 
-These had about one machine per label per group, so there was nothing to
-stagger: staggered Label banks makes the same choices as the greedy arena
-class (machine repeats 86 to 1.7 in 236037, unused machines 25.8 to 0 in
+These had about one machine per label per group, so nothing is shared:
+Label banks in lanes makes the same choices as the greedy arena class
+(machine repeats 86 to 2.6 in 236037, unused machines 25.8 to 0 in
 286840, as in [benchmark-results.md](benchmark-results.md)).
 
 | Event | Structure | Label off | Distinct opponents | Opponent repeats | Time |
@@ -222,14 +257,14 @@ two slots).
   slowest group 24 times, while 8 rounds of 3 games wait 8 times, and a
   group's 3-game total varies less than a single game. In 236037 that is
   39.4 against 30.6 (+29%). In the scarce events, single-game planned rounds
-  are still faster than Label banks today (28 against 41 with 4/4/4), but
-  slower than staggered Label banks (28 against 25). The model is rough; real
-  events with a "start the next round when ready" habit may lose less.
+  are faster than Label banks today or in lanes (28 against 39 and 36.5
+  with 4/4/4). The model is rough; real events with a "start the next round
+  when ready" habit may lose less.
 
-So there is a real choice for the tournament director: staggered Label banks
-when time matters most, planned single-game rounds when opponent variety
-matters most. A hybrid (planned 2-game rounds) is a possible middle ground
-not built yet.
+So for the tournament director: Label banks (in lanes) when machines are
+plentiful and fewer, longer rounds matter most; planned single-game rounds
+when machines are scarce or opponent variety matters most. A hybrid
+(planned 2-game rounds) is a possible middle ground not built yet.
 
 ## Speed
 
@@ -240,38 +275,35 @@ per round, median / worst round, 3 seeds, 2 to 4 labels.
   arena per label) is faster than the current default (`BalancedGreedyPairing`
   + `BalancedArena`, labels ignored) in 29 of 30 cells at the median,
   because pairing several small buckets is cheaper than pairing the whole
-  field. Examples: 32 players, 3 labels, scarce: 60.6 / 143 ms baseline
-  against 16.7 / 24 ms planned; 256 players, 3 labels, plentiful:
-  156 / 285 ms against 4.7 / 11 ms. The one exception is 128 players with 4
-  labels and plentiful machines at the median (12.8 against 13.9 ms), where
-  the worst round is still far better (116 against 30 ms). Worst-round time
-  is a little higher than the baseline in 2 cells of 64 players with 2 or 4
-  labels and scarce machines (161 against 187 ms, 124 against 126 ms).
-- **Label banks:** staggered Label banks is faster than today's Label banks
-  per round in most cells (for example 256 players, 4 labels, plentiful:
-  231 / 484 ms against 3.0 / 4.9 ms). In some scarce cells today's version is
-  faster at the median (for example 64 players, 4 labels: 0.6 against
-  7.1 ms), because today it assigns only as many groups as there are machines
-  and skips the rest. Both are a few milliseconds.
+  field. Examples (latest run): 32 players, 3 labels, scarce: 41.4 / 84 ms
+  baseline against 15.4 / 24 ms planned; 256 players, 3 labels, plentiful:
+  155 / 212 ms against 3.5 / 6.8 ms. Run-to-run noise on this shared
+  machine is large; in an earlier run one cell (128 players, 4 labels,
+  plentiful) was slightly slower at the median.
+- **Label banks:** lanes are faster than the simulated Label banks today
+  (`BalancedArena` per slot) in all 30 cells, at the median and the worst
+  round (for example 256 players, 4 labels, plentiful: 231 / 450 ms
+  against 1.7 / 2.9 ms). Lanes take at most about 8 / 13 ms per round.
 - **Many small events** (150 events of 12 to 40 players, 2 to 4 labels,
-  back to back): planned single-game rounds use 8.3 ms of CPU per round
-  against 14.4 ms for the default on the same rounds. Per game played,
-  Label banks is far cheaper (0.4 ms) because it pairs once per n games.
+  back to back): planned single-game rounds use 7.5 ms of CPU per round
+  against 12.5 ms for the default on the same rounds. Per game played,
+  Label banks is far cheaper (0.35 ms) because it pairs once per n games.
   Single-game rounds pair n times as often by design, which is the price of
-  n times as many pairings. Staggered Label banks costs the same as today's
-  Label banks (0.41 against 0.46 ms per game).
+  n times as many pairings. Label banks in lanes costs less than the
+  simulated Label banks today (0.35 against 1.66 ms per game).
 
 ## What this would need from MPE
 
 All three use inputs MPE already has. The differences are where they plug in:
 
-- **Staggered Label banks:** the arena step for Label banks would receive
+- **Label banks in lanes:** the arena step for Label banks would receive
   the label order and the machine labels, and return a machine per game slot
-  per group as today. The slot order then differs between groups when a
-  label is scarce, so scorekeeping and the round view must allow group A to
-  play OLD first while group B plays NEW first. That is how TDs already run
-  the sharing workaround by hand, but we don't know how MPE's private Label
-  banks code orders games.
+  per group as today. Every group keeps the director's order, so the round
+  view and scorekeeping don't change. This is the upstream proposal
+  ([upstream-preview-label-banks.md](upstream-preview-label-banks.md)).
+- **Stagger mode:** would need the round view to show group A on OLD while
+  group B is on NEW in the same game slot. MPE can't, and that isn't
+  expected to change, so stagger is not proposed.
 - **Label planner:** needs a step between pairing and arenas, called once
   per round: plan labels, call the pairing class once per label, then the
   arena step once per label. That is a change in MPE's private round

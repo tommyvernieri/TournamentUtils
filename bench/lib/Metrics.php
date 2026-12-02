@@ -178,8 +178,8 @@ class Metrics
 
             // Time model: each game takes a random time (mean 1, about 30%
             // spread; 3-player games 0.8 of that). Groups play their games in
-            // slot order; each machine serves one group at a time, in slot
-            // order and then group order, so a machine shared in a slot, or
+            // slot order; each machine serves one group at a time, first come
+            // first served, so a machine shared in a slot, or
             // reused by another group in the next slot, makes groups wait. A
             // game with no machine waits one game, then plays. The round ends
             // with its last group; machines idle until the next round.
@@ -191,7 +191,12 @@ class Metrics
                 $slots = max($slots, count($list));
             }
             for ($slot = 0; $slot < $slots; $slot++) {
-                foreach ($r['groups'] as $gi => $g) {
+                // First come, first served: groups reach their next machine
+                // in the order they finished their previous game.
+                $order = array_keys($r['groups']);
+                usort($order, fn ($x, $y) => [($ready[$x] ?? 0.0), $x] <=> [($ready[$y] ?? 0.0), $y]);
+                foreach ($order as $gi) {
+                    $g = $r['groups'][$gi];
                     if (! array_key_exists($slot, $r['arenas'][$gi] ?? [])) {
                         continue;
                     }

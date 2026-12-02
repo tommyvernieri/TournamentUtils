@@ -1,62 +1,85 @@
-# Preview: staggered Label banks upstream (not sent)
+# Preview: Label banks in lanes upstream (not sent)
 
 This is a **preview for the project owner only**. Nothing goes upstream until
 the owner has reviewed it (see [mpe-access-rules.md](mpe-access-rules.md)).
 It shows what a pull request to `haugstrup/tournamentutils` would contain if
-the owner decides to propose staggered Label banks.
+the owner decides to propose it.
 
 ## The problem, in the author's terms
 
 With Label banks, every group plays one game per label each round in the
 director's order (for example NEW, MID, OLD). When a label has fewer machines
-than there are groups, today every group still starts on the first label, so
-several groups are given the same machine in the same game slot and queue
-for it, while the machines of the other labels sit idle.
+than there are groups, several groups are given the same machine in the same
+game slot and queue for it. Today the sharing isn't lined up from one slot
+to the next: groups that shared a NEW machine in game 1 are given different
+MID machines in game 2, each shared with other groups, so groups queue again
+at every game.
 
 Test event 287030, run on MPE for this purpose: 48 players (12 groups), 6
 rounds, 4 machines per label. Every group played NEW, MID, OLD in that order,
-and every machine was given to 3 groups in each slot (144 shared slot
-assignments). Counting each game as one time unit, with each machine serving
-its groups one at a time, the event takes 40 game-lengths. The same groups
-with staggered starts take 18.
+every machine was given to 3 groups in each slot (144 shared slot
+assignments), and some pairs of groups shared a machine in two slots of the
+same round. Counting each game as one time unit, with each machine serving
+its groups first come, first served, the event takes **38 game-lengths**.
+
+## The fix: share in lanes
+
+Every group still plays the director's order, so in every game slot all
+groups are on the same label, as MPE's round view needs. Only the choice of
+machine changes. When a label has fewer machines than groups, the groups are
+split into **lanes**, one per machine: the groups that share a NEW machine in
+game 1 also share a MID machine in game 2 and an OLD machine in game 3. The
+first group of a lane plays NEW while the second waits; when the first moves
+on to MID, the second starts NEW, and so on. The lane flows like a pipeline
+instead of queueing again at every game.
+
+287030 in lanes, with every game taking the same time: **30 game-lengths**
+instead of 38, with the same groups, the same label order and equal label
+counts. With realistic, varying game times the gain is a few percent (see
+below).
+With 3 groups per machine and one label per slot, 5 game-lengths per round
+is the least possible (the last group in a lane starts 2 games late), and
+lanes reach it.
+
+When every label has at least as many machines as groups, nothing is
+shared, and the result is the same as running the greedy arena class per
+slot (the three real Label banks events, 236037, 275183 and 286840).
 
 ## What the pull request would add
 
 [upstream-preview-label-banks.diff](upstream-preview-label-banks.diff),
 3 files, all additions. Applies cleanly to upstream `cfa66a9`; the upstream
-suite plus the new tests pass (91 tests).
+suite plus the new tests pass.
 
 - `src/LabelBanksArena.php` (new): arena assignment for Label banks.
   - **Input:** the round's groups, available arenas, `arena_plays` (as the
     balanced classes take it), each arena's label (`[arena_id => label]`,
     or a list whose first entry is used), and the director's label order
-    (one label per game).
-  - **Stagger only when needed:** if every label has at least as many
-    machines as groups, every group keeps the director's order, exactly as
-    today. Otherwise groups are split as evenly as possible over the
-    rotations of the order (NEW, MID, OLD / MID, OLD, NEW / OLD, NEW, MID),
-    so each label serves about groups / labels groups per slot. Every group
-    still plays each label once per round, so label counts stay equal for
-    every player (the IFPA grouping rule).
-  - **Machines within a label:** `BalancedGreedyArena` with one game, called
-    once per (slot, label) with that label's machines, with the round's
+    (one label per game). All of these are things MPE already has.
+  - **Machines within a label:** `BalancedGreedyArena` with one game,
+    called once per slot with that label's machines, with the round's
     earlier slots added to the history so a group doesn't repeat a machine
-    across slots. `$arena_class` can name another class with the same
-    constructor (for example the patched greedy class from the
+    across slots. When the label is short, it is called with one merged
+    "group" per lane, so a lane's machine avoids what all its players have
+    played. Lanes are spread evenly (lane sizes differ by at most one).
+    `$arena_class` can name another class with the same constructor (for
+    example the patched greedy class from the
     [greedy arena preview](upstream-preview-greedy-arena.md)).
-  - **If a label is still too small** (fewer machines than groups / labels),
-    the extra groups are given the machine of that label shared by the
-    fewest groups in that slot, so no game is left without a machine and the
-    sharing is spread out, which MPE today does not do (287030 had pairs of
-    groups sharing a machine in two slots of the same round).
   - **Output:** `['groups' => [group_index => [arena per game]], 'labels' =>
-    [group_index => [label per game]], 'staggered' => bool]`. `groups` has the
-    same shape the arena classes return today.
+    [group_index => [label per game]], 'staggered' => bool]`. `groups` has
+    the same shape the arena classes return today; `labels` is the
+    director's order for every group; `staggered` is false.
+  - **Optional `$mode = 'stagger'`** (off by default): groups start on
+    different labels so nobody shares a machine. It needs a round view that
+    shows a different label per group in the same slot, which MPE doesn't
+    have, so MPE would not use it. It could be left out of the upstream
+    pull request to keep it smaller.
 - `tests/LabelBanksArenaTest.php` (new): each group plays each label once;
-  12 groups on 4 machines per label get 12 different machines in every slot;
-  plentiful labels keep the director's order; a too-small label is shared
-  evenly; machines a group already played are avoided; string labels and
-  non-zero group keys work.
+  by default every group keeps the director's order; 12 groups on 4
+  machines per label form 4 lanes of 3 that share all their machines;
+  stagger mode avoids sharing; a too-small label is shared evenly; machines
+  a group already played are avoided; string labels and non-zero group keys
+  work.
 - `tests/autoload.php`: one `require_once` line.
 
 It changes no existing file's behavior.
@@ -69,14 +92,11 @@ not part of the diff.
 1. Where Label banks assigns arenas today, construct `LabelBanksArena` with
    the round's groups, the free machines, the same arena history the
    Balanced setting uses, the machines' labels, and the director's label per
-   game.
-2. Create each group's games in the returned order. With staggering, game 1
-   of group A can be on a NEW machine while game 1 of group B is on a MID
-   machine. Anything that assumes "game N is label X for every group" (round
-   view, printouts, scorekeeper hints) would need to read the label from the
-   game's machine instead.
-3. Optional: a director setting to turn staggering off for events that want
-   everyone on the same label at the same time.
+   game, and create each group's games with the returned machines.
+2. Nothing else changes: game N is still label X for every group, so the
+   round view, printouts and scorekeeping stay as they are.
+3. Optional: tell the groups in a lane who goes first (for example "group
+   with the lower number starts"), as TDs already do with hand-made banks.
 
 ## Assumptions this relies on
 
@@ -88,10 +108,12 @@ which lists how we think live MPE uses this library.
    each machine among 3 groups per slot, which neither `BalancedArena` nor
    `BalancedGreedyArena` ever does. If MPE does call a library class
    per slot, `LabelBanksArena` replaces that loop.
-2. **A group plays its games in game-index order.** Inferred: games carry an
-   `index` within the group, and 287030 is consistent, but its results were
-   entered quickly, so start times can't confirm the order of play. If groups may play the bank in any order,
-   staggering still helps, but the time gain is smaller than modelled.
+2. **A group plays its games in game-index order, and groups sharing a
+   machine take turns as they arrive.** Inferred: games carry an `index`
+   within the group, and 287030 is consistent, but its results were entered
+   quickly, so start times can't confirm the order of play. If groups may
+   play the bank in any order, lanes still help (fewer distinct groups to
+   wait for), but the time gain is smaller than modelled.
 3. **The director's label order is available as a list, one label per
    game.** Owner (the setting picks a label per game). 236037 and 287030
    match.
@@ -101,29 +123,46 @@ which lists how we think live MPE uses this library.
    slot, no exceptions).
 5. **`available_arenas` holds only free, active machines**, as for the
    Balanced setting (see the assumptions page). Not tested for Label banks.
-6. **MPE can show different label orders per group in a round** (point 2
-   above). Unknown. This is the main question for the author.
+6. **MPE's round view shows one label per game slot for all groups.** Owner:
+   the round view can't show groups on different labels in the same slot,
+   and that isn't expected to change. Lanes keep to this; stagger mode
+   doesn't, which is why it isn't proposed for MPE.
 
 ## Evidence and numbers
 
-From [label-arena-results.md](label-arena-results.md) (simulated with
-random game lengths and a queue at each machine; 10 seeds; groups identical
-between the two columns):
+From [label-arena-results.md](label-arena-results.md).
 
-| Event | Today (shared machines) | Staggered |
-| --- | --- | --- |
-| 48 players, 4/4/4 machines | 41.2 | 25.2 |
-| 47 players, 5/4/3 machines | 43.4 | 34.6 |
-| 64 players, 5/5/5 machines | 36.7 | 24.6 |
-| 40 players, 10/6/4 machines | 34.1 | 24.0 |
-| 32 players, 2 labels, 4/4 | 24.3 | 16.1 |
-| 30 players, 4 labels, 3/3/2/2 | 33.9 | 20.0 |
+287030 replayed with a unit time per game (`bench/label-banks-queue.php`,
+10 seeds for the prototypes):
 
-Event time in average game lengths. Repeat machine plays also drop (for
-example 354 to 314 with 4/4/4, where 288 is the minimum), and label counts
-are equal in every case. With enough machines per label (the three real
-Label banks events 236037, 275183, 286840), nothing is staggered and the
-result is the same as running the greedy arena class per slot.
+| Structure | Event time (games) | Shared slot assignments | Repeat machine plays |
+| --- | --- | --- | --- |
+| MPE Label banks (actual) | 38.0 | 144 | 324 |
+| Lanes (this proposal) | **30.0** | 144 | 342 |
+| Staggered (not possible in MPE's round view) | 18.0 | 0 | 314 |
+
+With random game lengths (mean 1, about 30% spread) the gain is smaller,
+because a lane only flows while its groups' games take about the same time.
+Simulated over 10 seeds, groups identical in each row:
+
+| Event | Today (shared machines) | Lanes | Machine repeats today / lanes |
+| --- | --- | --- | --- |
+| 48 players, 4/4/4 machines | 39.1 | 36.5 | 354 / 346 |
+| 47 players, 5/4/3 machines | 41.6 | 42.9 | 359 / 343 |
+| 64 players, 5/5/5 machines | 35.7 | 33.5 | 268 / 243 |
+| 40 players, 10/6/4 machines | 32.8 | 32.1 | 190 / 160 |
+| 32 players, 2 labels, 4/4 | 23.1 | 21.3 | 153 / 149 |
+| 30 players, 4 labels, 3/3/2/2 | 32.3 | 31.4 | 208 / 208 |
+
+Event time in average game lengths. So lanes are a modest, safe
+improvement: usually a few percent shorter, even sharing, fewer repeat
+machine plays, equal label counts, and no change to anything a player or
+scorekeeper sees. With 5/4/3 machines the labels have different numbers of
+lanes, so lanes can't line up across slots and the event is 3% longer in
+this model. The large time gains for scarce labels need a different round
+structure (single-game rounds with label planning,
+[label-arena-results.md](label-arena-results.md)), not a different arena
+choice.
 
 Speed: a few milliseconds per round in every case measured, the same order
 as today's Label banks (`bench/run.php --suite=labelspeed`).
