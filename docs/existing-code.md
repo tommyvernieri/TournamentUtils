@@ -111,6 +111,8 @@ is the per-round minimum. Small counts are special-cased: 5 players become a
 3 and a 2 in the two pairing classes, 6 is 3+3, and 9 is 3+3+3. With
 `group_size = 2` and an odd count, the pairing classes create a 1-player
 group (a bye), while `BalancedPlayerArenaPairing` creates a 3-player group.
+MPE's head-to-head play gives the odd player a bye (owner), so MPE most
+likely never runs the combined class with groups of 2.
 
 ### `BalancedPairing` (random restarts)
 
@@ -192,9 +194,11 @@ whether to send it is the owner's call.
    Each game slot is chosen independently with no per-group exclusion (unlike
    `BalancedGreedyArena`). In one 16-player, 12-arena, 3-game run, 2 of 4
    groups got a duplicate arena.
-3. **Odd head-to-head fields get a 3-player group** instead of a bye, which
-   differs from the other classes and from head-to-head formats. Left as is,
-   because it may be intended; the fix kept this behavior.
+3. **With groups of 2, an odd count gets a 3-player group** instead of a
+   bye, which differs from the other classes. MPE gives a bye in head-to-head
+   play (owner), so it most likely never uses this option of the combined
+   class. Left as is; the fix kept this behavior, including the 3-player
+   penalty for that group.
 
 ### Test issues
 

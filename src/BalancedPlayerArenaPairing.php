@@ -90,7 +90,9 @@ class BalancedPlayerArenaPairing extends RandomOptimizer
 
                 // Calculate player pairing cost for this group
                 $test_players = array_merge($group['players'], [$player_id]);
-                $is_short_group = $this->group_size === 4 && $group['size'] < 4;
+                // A 3-player group (either group size), or a 2-player group
+                // when groups of 4 are wanted, counts as a short group
+                $is_short_group = $group['size'] === 3 || ($this->group_size === 4 && $group['size'] < 4);
                 $pairing_cost = $this->cost_for_players($test_players, $is_short_group);
 
                 // If this is the last player for the group, also consider arena assignment

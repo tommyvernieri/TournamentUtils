@@ -1,0 +1,106 @@
+# Test events to check two assumptions about live MPE
+
+Two small test events the owner can run on MPE to check assumptions 4 and 7
+in [upstream-mpe-assumptions.md](upstream-mpe-assumptions.md). Use made-up
+player names. Export each event with `tools/mpe-export` as usual and drop the
+JSON in `fixtures/mpe-tests/`. While running them, write down what you
+clicked and when (a short note per round is enough), because the export
+can't show which options were ticked in the Start next round dialog.
+
+## Assumption 7: does "Combined algorithm (experimental)" drop players?
+
+If live MPE runs `BalancedPlayerArenaPairing` as it is upstream, a 9-player
+round comes back as two groups of 3, and 3 players get no game.
+
+**Event A (dropped players)**
+
+| Setting | Value |
+| --- | --- |
+| Format | Group match play |
+| Players | 9 |
+| Machines | 6, no labels |
+| Player pairing | Balanced pairing |
+| Arena assignment | Balanced |
+| Matches each round | 1 |
+| Rounds | 3 |
+
+1. Start round 1 normally, without the combined checkbox (the checkbox may
+   only be offered from round 2). Enter any results.
+2. Start round 2 with **Combined algorithm (experimental)** ticked.
+   Note how many groups appear and whether any player has no game. If MPE
+   shows an error or refuses, note the exact message.
+3. If round 2 placed everyone, withdraw or disable 4 players (5 left) and
+   start round 3 with the checkbox ticked. Upstream code makes one group of
+   3 there and leaves 2 players out.
+4. Export.
+
+Reading it: two groups of 3 in round 2 means the bug is live. Three groups
+of 3 means MPE guards against it or runs fixed code. An error means MPE
+checks the result.
+
+**Event B (same machine twice in a group)**
+
+| Setting | Value |
+| --- | --- |
+| Format | Group match play |
+| Players | 16 |
+| Machines | 6, no labels |
+| Player pairing | Balanced pairing |
+| Arena assignment | Balanced |
+| Matches each round | 3 |
+| Rounds | 4 |
+
+Rounds 2 to 4 with the combined checkbox ticked, entering all results before
+starting the next round. Each round needs 4 different machines per game
+slot out of 6, so upstream code gives some group the same machine twice in a
+round fairly often; the separate classes never do (0 of 40 group-rounds in
+287023 and 287025). One repeat is enough to confirm the bug is live.
+
+## Assumption 4: how does a waiting group get its machine?
+
+In 287025 we saw that when a round starts while machines are busy, some
+groups wait with no machine. We think MPE later gives each waiting game a
+machine with `ArenaSelector`: a free machine none of the group has played,
+picked at random, else the one the group has played least.
+
+The catch: if only one machine is free when the waiting game gets its
+machine, every method picks that one, so the test tells us nothing. We need
+a moment with a waiting game and **at least two free machines**, where the
+group has played one and not the other.
+
+**Event C**
+
+| Setting | Value |
+| --- | --- |
+| Format | Group match play |
+| Players | 16 |
+| Machines | 6, no labels |
+| Player pairing | Balanced pairing |
+| Arena assignment | Balanced |
+| Matches each round | 1 |
+| Rounds | 5 |
+
+1. Play rounds 1 to 3 normally (all results in), so every player has
+   machine history.
+2. Before starting round 4, set 2 machines to inactive. Then enter results
+   for only 1 of round 3's 4 games, and start round 4. That leaves 1 free
+   machine for 4 groups, so 3 groups wait.
+3. Make two or more machines free at once. Try, in this order, and note
+   which one made MPE hand out a machine:
+   - set both inactive machines back to active (one after the other is
+     fine, but note whether a machine went to a waiting group after the
+     first one);
+   - if nothing happens, look for a button to assign machines to waiting
+     games, and finish two more round-3 games before pressing it.
+4. Export right after the waiting games get machines, then once more at
+   the end of the event. (The export script throttles itself, so two runs
+   are fine.)
+
+Reading it: for each waiting group we compare the machine it got with the
+free machines at that moment and the group's history. If it got a machine
+nobody in the group had played while one they had played was free, that
+fits `ArenaSelector` (and `BalancedArena`). If it got the one they had
+played, MPE isn't using history for late assignment. Telling `ArenaSelector`
+apart from `BalancedArena` needs a case where they disagree, which we'll look
+for in the export; your note of what triggered the assignment matters as
+much as the data.

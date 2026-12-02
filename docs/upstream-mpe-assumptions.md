@@ -47,6 +47,7 @@ reviewed on its merits.
 | **Balanced pairing / arenas across series** | The same balanced classes, with history from every event in the series | Inferred | Setting text only. No export uses it. |
 | Start next round: **Limit arenas to a category** | Filters `available_arenas` to one label, then the normal arena class | Inferred | Setting text only. |
 | Start next round: **Combined algorithm (experimental)** | `BalancedPlayerArenaPairing` | Owner | The checkbox text, and upstream history: the author merged it (PR #12, 2025-08-30) and renamed and reordered its arguments over the next two days, which suggests it was being wired into MPE. No export uses it, so how MPE calls it is unseen. |
+| Head-to-head play with an odd number of players | A pairing class that gives one player a bye (a 1-player group), as the pairing classes here do. Not the combined class, whose groups-of-2 option would make a 3-player group | Owner | The owner has seen MPE give the odd player a bye and can export an example. |
 | Pace match play | Pairing like `BalancedGreedyPairing`, arenas like `BalancedArena` | Confirmed (one event) | 272804: pairing inside the greedy range 10 of 10 rounds, arenas inside `BalancedArena`'s range 8 of 10. |
 | Player pairing: **Swiss** | `AdjacentPairing` on current standings | Owner | |
 | Player pairing: **Tiered swiss** | `GroupTieredSwissPairing`, extended or replaced in private code | Replay | 202988 ran 20 tiered rounds, beyond the 3 to 6 round maps in this repo. A reminder that MPE's code is not always the same as this repo. |
@@ -95,9 +96,12 @@ These are the questions for the MPE author.
 
 ## How the owner could check some of these without the author
 
+Exact setups are in [mpe-test-events.md](mpe-test-events.md).
+
 - Assumption 7: run a 9-player test event with "Combined algorithm
-  (experimental)" checked. If one group of 3 comes back and 3 players have
+  (experimental)" checked. If two groups of 3 come back and 3 players have
   no game, the bug is live.
-- Assumption 4: in a test event, start a round early, then finish one game
-  on a busy machine and export again. If the waiting group's machine is the
-  least-played free one for its players, that fits `ArenaSelector`.
+- Assumption 4: start a round early so some groups wait, then make at least
+  two machines free at once. If a waiting group gets a free machine nobody
+  in it has played over one they have, that fits `ArenaSelector`. With only
+  one free machine every method picks it, so that case can't tell.

@@ -17,4 +17,5 @@ this repository, which is the open-source utility library behind
 | [upstream-preview-greedy-arena.md](upstream-preview-greedy-arena.md) | Preview (not sent) of the proposed arena change for the MPE author. |
 | [upstream-preview-combined-fix.md](upstream-preview-combined-fix.md) | Preview (not sent) of sending the `BalancedPlayerArenaPairing` bug fix upstream. |
 | [upstream-mpe-assumptions.md](upstream-mpe-assumptions.md) | What we know and what we assume about which library files live MPE runs for each setting, with evidence. Both previews depend on it. |
+| [mpe-test-events.md](mpe-test-events.md) | Test events the owner can run on MPE to check assumptions 4 and 7 (combined checkbox dropping players; how a waiting group gets its machine). |
 | [algorithm-improvement-plan.md](algorithm-improvement-plan.md) | How to design, evaluate, and ship improved algorithms. |
