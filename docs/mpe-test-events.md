@@ -9,6 +9,10 @@ can't show which options were ticked in the Start next round dialog.
 
 ## Assumption 7: does "Combined algorithm (experimental)" drop players?
 
+**Event A done (287112): yes.** 9 players became 3 + 3 and 5 players one
+group of 3. See [mpe-replay-findings.md](mpe-replay-findings.md). Event B
+is still open.
+
 If live MPE runs `BalancedPlayerArenaPairing` as it is upstream, a 9-player
 round comes back as two groups of 3, and 3 players get no game.
 

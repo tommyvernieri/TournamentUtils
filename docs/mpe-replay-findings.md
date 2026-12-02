@@ -157,6 +157,37 @@ are created, finished or not**. (The data can't separate "assigned" from
 "all", because every grouping costs the same under full history here.)
 The benchmark simulator already records history this way.
 
+## Test event 287112: "Combined algorithm (experimental)" leaves players out
+
+The owner ran a 9-player group match play event (6 machines, 1 match per
+round, Balanced / Balanced) to check whether the combined checkbox
+(`BalancedPlayerArenaPairing`) drops players on MPE today. Fixture:
+`fixtures/mpe-tests/tournament-287112.json`.
+
+| Round | Checkbox | Active players | Groups MPE made | Players with no game |
+| --- | --- | --- | --- | --- |
+| 1 | off | 9 | 3 + 3 + 3 | none |
+| 2 | **on** | 9 | 3 + 3 | 3 (P001, P002, P007) |
+| 3 | **on** | 5 (4 deactivated) | 3 | 2 (P003, P005) |
+
+Upstream `BalancedPlayerArenaPairing` returns exactly these sizes: [3, 3] for
+9 players and [3] for 5. MPE showed no error and didn't fall back to the
+separate classes, so **the bug is live, and MPE uses the class's groups as
+returned**. The fixed class gives [3, 3, 3] and [3, 2]. The checkbox is also
+offered for round 1 (not used here).
+
+In round 3 the owner added the missing group by hand (Actions, "Add
+group...") before entering any results. That group (P003, P005) got the
+same machine as the round's only other group, Black Knight 2000, which was
+still in use: its game started at 23:17:25, 6 seconds after the first game
+on that machine finished (23:17:19), while 5 other machines sat free. Either
+a hand-added group gets its machine only when something triggers
+assignment, or it was given the busy machine. Not explained yet.
+
+With 1 match per round this event can't show the second bug (a group
+getting the same machine twice in a round); that needs Event B in
+[mpe-test-events.md](mpe-test-events.md).
+
 ## API facts confirmed from real responses
 
 - The tournament object carries the settings directly: `seeding`,
