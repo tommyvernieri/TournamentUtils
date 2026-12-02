@@ -19,11 +19,11 @@ require_once __DIR__.'/../../src/BalancedGreedyArena.php';
  */
 class BalancedGreedyArenaFast extends BalancedGreedyArena
 {
-    private $memo = [];
+    protected $memo = [];
 
-    private $totals = [];
+    protected $totals = [];
 
-    private $skip = null;
+    protected $skip = null;
 
     public function build()
     {

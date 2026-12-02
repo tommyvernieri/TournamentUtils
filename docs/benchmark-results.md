@@ -11,6 +11,7 @@ Configurations:
 | `baseline` | `BalancedGreedyPairing` | `BalancedArena` | What MPE's "Balanced" settings do today ([mpe-replay-findings.md](mpe-replay-findings.md)) |
 | `greedy_arena` | `BalancedGreedyPairing` | `BalancedGreedyArena` | The quick win: swap the arena class |
 | `greedy_arena_fast` | `BalancedGreedyPairing` | `BalancedGreedyArena` + speed patch | Same choices as `greedy_arena`, cheaper bookkeeping |
+| `greedy_arena_spread` | `BalancedGreedyPairing` | `BalancedGreedyArena` + speed patch + least-used tie-breaker | Also uses every machine |
 | `legacy` | `BalancedPairing` | `BalancedArena` | The older pairing class, for reference |
 | `random` | random groups | random machines | Floor |
 
@@ -64,10 +65,35 @@ even. In mpe-282604 over 40 seeds:
 | Uniform random | 0.48 | 1.98 | 1.8 |
 
 So the greedy class behaves like a uniform draw among the machines nobody in
-the group has played: nothing is overused on purpose, but the busiest machine
-gets about 0.4 more games over the event than with the baseline. A
-tie-breaker toward less-used machines would fix that, but it is a behavior
-change and not part of the minimal proposal.
+the group has played: nothing is overused on purpose, but it leaves slightly
+more machines unplayed than the baseline. Players and TDs want every machine
+used, so the next section adds a tie-breaker.
+
+### Machine coverage: least-used tie-breaker
+
+`greedy_arena_spread` keeps the greedy cost exactly as it is and adds one
+rule: among machines with the same cost for a group, take the machine played
+least so far in the event (ties stay random). Usage comes from the
+`arena_plays` input MPE already passes (summed over players), plus the
+games handed out in the round's earlier game slots, so no new input is
+needed. Code: `bench/lib/BalancedGreedyArenaSpread.php`.
+
+| Scenario | Machines never used: baseline / greedy / greedy + tie-breaker | Busiest machine / mean: baseline / greedy / greedy + tie-breaker |
+| --- | --- | --- |
+| mpe-286840 (107 machines, Label banks) | 25.8 / 27.4 / 0.0 | 2.83 / 3.09 / 1.77 |
+| mpe-275183 (50 machines, 12 groups) | 2.9 / 3.4 / 0.1 | 2.08 / 2.25 / 1.22 |
+| mpe-282604 (46 machines, 16 groups) | 0.8 / 1.4 / 0.7 | 1.72 / 1.94 / 1.25 |
+| mpe-233031 (144 players) | 0.0 / 0.2 / 0.0 | 1.26 / 1.27 / 1.11 |
+| big-256 | 0 / 0 / 0 | 1.12 / 1.12 / 1.03 |
+| labels-ignored | 0.1 / 0.0 / 0.0 | 1.53 / 1.63 / 1.33 |
+
+Repeat machine plays stay essentially where the greedy class has them (for
+example 0 in mpe-233031, 9.9 to 10.9 in mpe-202988, 4.3 to 5.0 in league-5).
+The tie-breaker costs a sort of the machine list per game slot, so it is a
+little slower than the speed patch alone but still far faster than the
+baseline in every cell (see Speed below). The few machines still unused in
+mpe-282604 and mpe-236037 may be machines that were only briefly active;
+the exports can't show that.
 
 One more caveat: with very few machines (mpe-255774: 18 players on 7
 machines; league-18), the most times any one player plays the same machine
@@ -93,6 +119,11 @@ iterations and is **slower** than the baseline in mid-size and large events
 | 64 | 3 | 40 | 84 / 140 ms | 106 / 699 ms | 7 / 17 ms |
 | 128 | 3 | 40 | 171 / 244 ms | 250 / 1,156 ms | 13 / 23 ms |
 | 256 | 3 | 80 | 480 / 678 ms | 1 / 740 ms | 0.4 / 24 ms |
+
+With the tie-breaker on top (a later run, so compare within its own table in
+the baseline file): 128 players, 3 games, 40 machines: 18 / 34 ms against
+the baseline's 217 / 242 ms in that run; 256 players, 3 games, 80 machines:
+0.8 / 40 ms against 577 / 702 ms.
 
 So the plain one-line swap does **not** meet the speed bar ("as fast or
 faster than the current default") for multi-game rounds in events of about 32
@@ -120,15 +151,23 @@ Many small events (200 league nights, 1,002 rounds, one process):
 | baseline | 12.0 | 83 | 6,726 |
 | greedy_arena | 9.2 | 110 | 4,016 |
 | greedy_arena_fast | 6.0 | 166 | 519 |
+| greedy_arena_spread (later run; baseline was 13.6 s there) | 7.2 | 140 | 922 |
 
 ### Recommendation
 
 Propose to the MPE author: use `BalancedGreedyArena` for the "Balanced" arena
-setting, **together with** the speed patch to `BalancedGreedyArena.php`. The
-swap alone is a big quality gain and is faster for 1 game per round, but it
-is up to 2.5 times slower on the median round (5 times on the worst round)
-for multi-game rounds in larger events. With the patch, it is faster in every
-case measured and the choices don't change. A preview is in
+setting, **together with** a patch to `BalancedGreedyArena.php` that (1) makes
+it faster without changing its choices and (2) adds the least-used tie-breaker
+so every machine gets played. The swap alone is a big quality gain and is
+faster for 1 game per round, but it is up to 2.5 times slower on the median
+round (5 times on the worst round) for multi-game rounds in larger events,
+and it leaves a few more machines unplayed. With the patch, it is faster
+than the baseline in every case measured and uses machines more evenly than
+the baseline. The full patch is
+[upstream-preview-greedy-arena.diff](upstream-preview-greedy-arena.diff);
+`bench/check-fast-arena.php` style checks confirm the patched file makes the
+same choices as `bench/lib/BalancedGreedyArenaSpread.php` (1,000 random
+cases), and the existing `BalancedGreedyArenaTest` passes against it. A preview is in
 [upstream-preview-greedy-arena.md](upstream-preview-greedy-arena.md); nothing
 has been sent upstream.
 
@@ -155,17 +194,20 @@ These are the gaps the new algorithms should close, from the same run.
   `BalancedPairing` in the 140-player events (which is also 10 times slower).
   Small leagues have repeats that are hard to avoid (league-13: 11.5 repeat
   meetings over 5 rounds).
-- **Skill mix:** the balanced classes ignore ratings. The spread of
-  strength of schedule across players (0.03 to 0.09 in rating percentile) is
-  lower than random only because players meet more distinct opponents.
+- **Skill mix:** the balanced classes ignore skill. The spread of
+  strength of schedule across players (0.03 to 0.09 in skill percentile) is
+  lower than random only because players meet more distinct opponents. Any
+  fix may use only results from within the tournament, never outside
+  ratings ([goals.md](goals.md#4-play-opponents-across-a-range-of-skill-levels)).
 - **Pairing time:** `BalancedGreedyPairing` is slowest in mid-size fields
   (32 to 64 players: worst round 100 to 230 ms), because it rarely reaches
   zero cost and runs all 100 iterations. Large fields reach zero cost quickly.
 
 ## Caveats
 
-- Ratings for fixtures are final standings, which partly reflect who
-  the player met. Synthetic ratings are random percentiles.
+- Skill for scoring is final standings for fixtures (which partly reflect
+  who the player met) and a random percentile for synthetic players. It is
+  used only to score schedules; no algorithm sees it.
 - Fixtures replay the real attendance and machines but not the real
   pairing format: Swiss, tiered and knockout events are simulated as if
   they were balanced, to reuse their field shapes.

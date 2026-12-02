@@ -7,10 +7,12 @@ require_once __DIR__.'/../../src/BalancedGreedyPairing.php';
 require_once __DIR__.'/../../src/BalancedArena.php';
 require_once __DIR__.'/../../src/BalancedGreedyArena.php';
 require_once __DIR__.'/BalancedGreedyArenaFast.php';
+require_once __DIR__.'/BalancedGreedyArenaSpread.php';
 
 use haugstrup\TournamentUtils\BalancedArena;
 use haugstrup\TournamentUtils\BalancedGreedyArena;
 use haugstrup\TournamentUtils\BalancedGreedyArenaFast;
+use haugstrup\TournamentUtils\BalancedGreedyArenaSpread;
 use haugstrup\TournamentUtils\BalancedGreedyPairing;
 use haugstrup\TournamentUtils\BalancedPairing;
 
@@ -27,6 +29,8 @@ class Configs
         'greedy_arena' => ['BalancedGreedyPairing', 'BalancedGreedyArena'],
         // The quick win plus a speed-only patch (same choices, see bench/lib/BalancedGreedyArenaFast.php).
         'greedy_arena_fast' => ['BalancedGreedyPairing', 'BalancedGreedyArenaFast'],
+        // Greedy + speed patch + prefer the least-used machine among equal-cost ones.
+        'greedy_arena_spread' => ['BalancedGreedyPairing', 'BalancedGreedyArenaSpread'],
         // The older random-restart pairing, for reference.
         'legacy' => ['BalancedPairing', 'BalancedArena'],
         // Floor: random groups and random machines.
@@ -56,6 +60,8 @@ class Configs
                 return (new BalancedGreedyArena($groups, $available, $amount, $plays))->build()['groups'];
             case 'BalancedGreedyArenaFast':
                 return (new BalancedGreedyArenaFast($groups, $available, $amount, $plays))->build()['groups'];
+            case 'BalancedGreedyArenaSpread':
+                return (new BalancedGreedyArenaSpread($groups, $available, $amount, $plays))->build()['groups'];
             case 'RandomArena':
                 return RandomAdapters::arenas($groups, $available, $amount);
         }

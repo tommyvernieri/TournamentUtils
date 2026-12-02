@@ -28,7 +28,7 @@ foreach (array_slice($argv, 1) as $a) {
 }
 $suite = $args['suite'] ?? 'quality';
 $seeds = (int) ($args['seeds'] ?? 20);
-$configs = explode(',', $args['configs'] ?? 'baseline,greedy_arena,greedy_arena_fast,legacy,random');
+$configs = explode(',', $args['configs'] ?? 'baseline,greedy_arena,greedy_arena_fast,greedy_arena_spread,legacy,random');
 $only = $args['only'] ?? null;
 
 $md = [];
@@ -42,10 +42,10 @@ if ($suite === 'quality' || $suite === 'all') {
     qualitySuite($configs, $seeds, $only, $md, $csv);
 }
 if ($suite === 'scaling' || $suite === 'all') {
-    scalingSuite(array_values(array_intersect($configs, ['baseline', 'greedy_arena', 'greedy_arena_fast'])), max(3, intdiv($seeds, 4)), $md, $csv);
+    scalingSuite(array_values(array_intersect($configs, ['baseline', 'greedy_arena', 'greedy_arena_fast', 'greedy_arena_spread'])), max(3, intdiv($seeds, 4)), $md, $csv);
 }
 if ($suite === 'leagues' || $suite === 'all') {
-    leaguesSuite(array_values(array_intersect($configs, ['baseline', 'greedy_arena', 'greedy_arena_fast', 'legacy'])), $md);
+    leaguesSuite(array_values(array_intersect($configs, ['baseline', 'greedy_arena', 'greedy_arena_fast', 'greedy_arena_spread', 'legacy'])), $md);
 }
 
 $out = implode("\n", $md)."\n";
@@ -174,6 +174,23 @@ function qualitySuite(array $configs, int $seeds, ?string $only, array &$md, arr
         $md[] = '';
         $md[] = 'Speed ratio above 1 means the greedy class is faster than the baseline. The speed patch makes the same choices as the greedy class, only faster.';
         $md[] = '';
+
+        if (in_array('greedy_arena_spread', $configs)) {
+            $md[] = '### Machine coverage: greedy vs greedy + least-used tie-breaker';
+            $md[] = '';
+            $md[] = '| Scenario | Unused machines baseline | Unused greedy | Unused greedy + spread | Busiest / mean baseline | Busiest / mean greedy | Busiest / mean greedy + spread | Machine repeats greedy | Machine repeats greedy + spread | Arena ms greedy + spread |';
+            $md[] = '|'.str_repeat(' --- |', 10);
+            foreach ($summary as $name => $c) {
+                if (! isset($c['baseline'], $c['greedy_arena'], $c['greedy_arena_spread'])) {
+                    continue;
+                }
+                [$b, $g, $sp] = [$c['baseline'], $c['greedy_arena'], $c['greedy_arena_spread']];
+                $md[] = sprintf('| %s | %.1f | %.1f | %.1f | %.2f | %.2f | %.2f | %.1f | %.1f | %.0f |', $name,
+                    $b['unused'], $g['unused'], $sp['unused'], $b['maxover'], $g['maxover'], $sp['maxover'],
+                    $g['repeat'], $sp['repeat'], $sp['arena_ms']);
+            }
+            $md[] = '';
+        }
     }
 }
 

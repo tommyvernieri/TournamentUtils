@@ -42,7 +42,7 @@ with arenas. Adapters wrap the current classes:
 constraints in goals.md; a failure is recorded, not hidden), then update
 opponent, 3-player, and arena history exactly the way MPE would. Game results
 are not needed for balanced formats. For Swiss-style formats, results can be
-drawn from player ratings with a simple win-probability model.
+drawn from each player's hidden skill with a simple win-probability model.
 
 **Reproducibility.** Each run sets `mt_srand($seed)`; PHP's `shuffle()` and
 `array_rand()` use that generator, so runs are repeatable without changing the
@@ -65,7 +65,9 @@ A generator with these parameters:
 - **Arena labels:** 2 to 4 labels (the typical range), with machine counts per
   label that are both even and uneven (for example 10 new, 6 mid, 4 old), so
   the "idle machines" problem in [goals.md](goals.md) shows up.
-- **Ratings:** normal or skewed distributions, to measure skill mixing.
+- **Hidden skill:** normal or skewed distributions, used only to score skill
+  mixing and to simulate game results. Algorithms never see it; they may use
+  only results so far in the simulated tournament.
 - **Churn:** late arrivals, withdrawals, and arenas going out of service
   mid-event. These are common in real events and are where myopic
   algorithms do worst.
@@ -74,7 +76,7 @@ A generator with these parameters:
 
 Per [mpe-access-rules.md](mpe-access-rules.md), real data is fetched only by a
 local exporter script the project owner runs with their own API key. The
-exporter writes a scenario JSON with players (opaque ids and ratings),
+exporter writes a scenario JSON with players (opaque ids; ratings only for scoring, never as algorithm input),
 arenas (ids and labels), and per-round attendance. Real pairings, if
 exported, give a "what MPE actually did" baseline to compare against.
 Only anonymized files get committed.

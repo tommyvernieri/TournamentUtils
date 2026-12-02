@@ -11,7 +11,7 @@ Plain PHP 8.3, no dependencies. Run from the repository root.
 | `php bench/check-fast-arena.php` | Checks that the speed-patched greedy arena class makes exactly the same choices as `src/BalancedGreedyArena.php`. |
 | `php bench/replay.php fixtures/mpe/tournament-<id>.json` | Replays a real event and compares MPE's actual choices with each class ([docs/mpe-replay-findings.md](../docs/mpe-replay-findings.md)). |
 
-`--configs=baseline,greedy_arena,greedy_arena_fast,legacy,random` picks the
+`--configs=baseline,greedy_arena,greedy_arena_fast,greedy_arena_spread,legacy,random` picks the
 configurations (defined in `lib/Simulator.php`). `baseline` is MPE's current
 "Balanced" setup: `BalancedGreedyPairing` + `BalancedArena`.
 
@@ -26,7 +26,9 @@ Files:
 - `lib/Metrics.php`: the metrics from [docs/goals.md](../docs/goals.md),
   plus validity checks (any nonzero "Invalid" is a bug).
 - `lib/BalancedGreedyArenaFast.php`: the speed-only variant of
-  `BalancedGreedyArena` used to measure the proposed patch.
+  `BalancedGreedyArena` (same choices).
+- `lib/BalancedGreedyArenaSpread.php`: speed variant plus a tie-breaker
+  toward the least-played machine (the proposed upstream behavior).
 - `baselines/`: checked-in results. Results from different machines are not
   comparable; rerun the baseline on the same machine before comparing.
 
