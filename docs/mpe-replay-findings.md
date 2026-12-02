@@ -177,16 +177,37 @@ returned**. The fixed class gives [3, 3, 3] and [3, 2]. The checkbox is also
 offered for round 1 (not used here).
 
 In round 3 the owner added the missing group by hand (Actions, "Add
-group...") before entering any results. That group (P003, P005) got the
-same machine as the round's only other group, Black Knight 2000, which was
-still in use: its game started at 23:17:25, 6 seconds after the first game
-on that machine finished (23:17:19), while 5 other machines sat free. Either
-a hand-added group gets its machine only when something triggers
-assignment, or it was given the busy machine. Not explained yet.
+group..."), finished the first game, then had MPE choose a machine for the
+new group. With all 6 machines free it picked Black Knight 2000, the machine
+the first group had just used. Neither of the new group's players had played
+it; 3 of the 6 machines were unplayed by both, so that fits "pick a random
+machine nobody in the group has played", which is what `ArenaSelector` does.
+One pick is weak evidence.
 
-With 1 match per round this event can't show the second bug (a group
-getting the same machine twice in a round); that needs Event B in
-[mpe-test-events.md](mpe-test-events.md).
+## Test event 287116: "Combined algorithm (experimental)" repeats machines within a group
+
+Event B from [mpe-test-events.md](mpe-test-events.md): 16 players, 6
+machines, 3 matches per round, 4 rounds, Balanced / Balanced. Fixture:
+`fixtures/mpe-tests/tournament-287116.json`. Judging by the data, the
+checkbox was on in rounds 2 and 4.
+
+| Round | Groups with a machine more than once | Groups with the same machine for all 3 games |
+| --- | --- | --- |
+| 1 | 0 of 4 | 0 |
+| 2 | **4 of 4** | 4 |
+| 3 | 0 of 4 | 0 |
+| 4 | **4 of 4** | 4 |
+
+Running upstream `BalancedPlayerArenaPairing` 200 times on the same history
+(round 1 for round 2, rounds 1 to 3 for round 4) gives a repeat in every
+group too (800 of 800 in both rounds); the fixed class in this fork gives
+none (0 of 800). It happens because each game slot picks the cheapest
+machine for the group on its own, and the cheapest machine is usually the
+same one, still free in the next slot.
+
+Each machine MPE picked had the lowest prior plays for the group's players
+of any machine, so MPE does pass arena history to the class. **Both bugs in
+the class are live on MPE**, and MPE passes `amount` = matches per round.
 
 ## API facts confirmed from real responses
 

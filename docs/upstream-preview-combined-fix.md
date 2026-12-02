@@ -74,16 +74,15 @@ this change depends on:
 | --- | --- | --- |
 | The "Combined algorithm (experimental)" checkbox in the Start next round dialog runs `BalancedPlayerArenaPairing` | Owner | The checkbox text, and the author merging the class (PR #12) then renaming and reordering its arguments over the next two days. |
 | MPE uses the groups it returns as they are | Confirmed by test event | 287112: 9 players came back as 3 + 3 and 5 players as one group of 3, matching upstream exactly; MPE showed no error and didn't fall back. |
-| MPE passes `amount` = matches per round | Assumed | 287112 used 1 match per round, so the same-machine-twice bug isn't checked on MPE yet. |
+| MPE passes `amount` = matches per round, and arena history | Confirmed by test event | 287116 (3 matches per round): all 8 combined groups got one machine for all 3 games, as upstream does in simulation (800 of 800 groups repeat; 0 with the fix). Each pick was the group's least-played machine. |
 | When the checkbox is on, the round's pairing and arena settings are not used | Assumed | Setting text only. |
 | The class is only used for group match play with groups of 4, never with groups of 2 | Assumed | In head-to-head play MPE gives an odd player a bye (owner), while this class would make a 3-player group. |
 | MPE runs the class as it is upstream, not a private copy | Assumed | Can't be checked from outside. |
 
-The dropped-player bug is live on MPE: in test event 287112 (see
-[mpe-replay-findings.md](mpe-replay-findings.md)) the checkbox left 3 of 9
-players, then 2 of 5, without a game. The same-machine-twice bug can still be
-checked with Event B in [mpe-test-events.md](mpe-test-events.md) (3 matches
-per round).
+Both bugs are live on MPE (see [mpe-replay-findings.md](mpe-replay-findings.md)).
+In test event 287112 the checkbox left 3 of 9 players, then 2 of 5, without a
+game. In test event 287116, with 3 matches per round, every group in both
+combined rounds played the same machine for all 3 games.
 
 ## Draft pull request description
 
@@ -115,7 +114,9 @@ per round).
 >    groups of 4 and `amount` set to matches per round. I reproduced the
 >    first bug on Match Play Events in a test event (287112): with the
 >    checkbox on, a 9-player round came back as two groups of 3 and a
->    5-player round as one group of 3, with no error.
+>    5-player round as one group of 3, with no error. I reproduced the
+>    second in another (287116): with 3 matches per round, every group
+>    played one machine for all 3 games.
 > 2. MPE never runs this class with groups of 2 (head-to-head gives the odd
 >    player a bye instead).
 >

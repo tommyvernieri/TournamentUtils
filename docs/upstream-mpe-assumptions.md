@@ -48,7 +48,7 @@ reviewed on its merits.
 | Arena assignment: **Arena banks (balanced)** | Probably a balanced arena class choosing among bank ids | Inferred | No export uses it. |
 | **Balanced pairing / arenas across series** | The same balanced classes, with history from every event in the series | Inferred | Setting text only. No export uses it. |
 | Start next round: **Limit arenas to a category** | Filters `available_arenas` to one label, then the normal arena class | Inferred | Setting text only. |
-| Start next round: **Combined algorithm (experimental)** | `BalancedPlayerArenaPairing`, unpatched, output used as returned | Confirmed | Test event 287112: with the checkbox on, 9 players came back as 3 + 3 (3 players with no game) and 5 players as a single group of 3, exactly what the upstream class returns. No error, no fallback. Also the checkbox text, and upstream history (the author merged it in PR #12 and then renamed its arguments). |
+| Start next round: **Combined algorithm (experimental)** | `BalancedPlayerArenaPairing`, unpatched, output used as returned | Confirmed | Test event 287112: with the checkbox on, 9 players came back as 3 + 3 (3 players with no game) and 5 players as a single group of 3, exactly what the upstream class returns. No error, no fallback. Test event 287116 (3 matches per round): every group got the same machine in all 3 games, as the upstream class does. Also the checkbox text, and upstream history (the author merged it in PR #12 and then renamed its arguments). |
 | Head-to-head play with an odd number of players | A pairing class that gives one player a bye (a 1-player group), as the pairing classes here do. Not the combined class, whose groups-of-2 option would make a 3-player group | Owner | The owner has seen MPE give the odd player a bye and can export an example. |
 | Pace match play | Pairing like `BalancedGreedyPairing`, arenas like `BalancedArena` | Confirmed (one event) | 272804: pairing inside the greedy range 10 of 10 rounds, arenas inside `BalancedArena`'s range 8 of 10. |
 | Player pairing: **Swiss** | `AdjacentPairing` on current standings | Owner | |
@@ -84,10 +84,10 @@ These are the questions for the MPE author.
 7. **The "Combined algorithm (experimental)" checkbox calls
    `BalancedPlayerArenaPairing` with `group_size` 4 and `amount` =
    `gamesPerRound`, and uses its groups and arenas as returned.**
-   Combined-fix preview. **Confirmed for the groups** by test event 287112:
-   MPE left 3 of 9 players and 2 of 5 players without a game, with no error
-   or fallback. `amount` above 1 is still unchecked (Event B in
-   [mpe-test-events.md](mpe-test-events.md)).
+   Combined-fix preview. **Confirmed** by test events 287112 (MPE left 3 of
+   9 players and 2 of 5 players without a game, with no error or fallback)
+   and 287116 (with 3 matches per round, 8 of 8 groups got the same machine
+   for all 3 games, and the machines chosen follow arena history).
 8. **When the checkbox is on, the round's pairing and arena settings are
    not used.** Combined-fix preview. Doesn't change the fix, only how much
    it matters.
@@ -116,8 +116,7 @@ These are the questions for the MPE author.
 
 Exact setups are in [mpe-test-events.md](mpe-test-events.md).
 
-- Assumption 7: done (287112). The bug is live. Event B (3 matches per
-  round) would also check the same-machine-twice bug.
+- Assumption 7: done (287112, 287116). Both bugs are live.
 - Assumption 11: in a test event with 3 games per round, export it and
   count opponent entries per game (the export has one record per game).
   Checking what MPE passes in `$three_player_group_counts` needs the author.
