@@ -10,7 +10,7 @@ Plain PHP 8.3, no dependencies. Run from the repository root.
 | `php bench/run.php --suite=all` | All three. |
 | `php bench/run.php --suite=labels` | IFPA label rule: each Label banks event (3 real, 7 synthetic) as Label banks and as single-game rounds, with the label-aware configurations ([docs/label-arena-results.md](../docs/label-arena-results.md)). |
 | `php bench/run.php --suite=labelspeed` | Time per round of the label-aware paths against the baseline, and 150 small labelled events back to back. |
-| `php bench/check-labels.php [cases]` | Random-event checks for `LabelPlanner` and `LabelBanksArena` (valid buckets, equal final label counts, no double-booked machines). |
+| `php bench/check-labels.php [cases]` | Random-event checks for `LabelPlanner` and `LabelBanksArena` (valid buckets, equal final label counts, no shared machine in a slot unless a label is too small). |
 | `php bench/label-banks-queue.php <fixture>` | Replays a real Label banks event through a queue model (machines shared within a slot make groups wait) and runs the label prototypes on the same field. |
 | `php bench/check-fast-arena.php` | Checks that the speed-patched greedy arena class makes exactly the same choices as `src/BalancedGreedyArena.php`. |
 | `php bench/check-fair-pairing.php` | Checks `src/BalancedGreedyPairingFair.php`: same cost as the parent, same groups when the new rule can't apply, and a 3-player spread of at most 1 over random events. |
@@ -37,7 +37,7 @@ Files:
 - `lib/BalancedGreedyArenaSpread.php`: speed variant plus a tie-breaker
   toward the least-played machine (the proposed upstream behavior).
 - `lib/LabelPlanner.php`: plans each player's label for a single-game round (the IFPA rule); pairing then runs once per label.
-- `lib/LabelArenas.php`: `LabelBanksArena` (Label banks with staggered label order when a label is scarce) and `LabelBalancedArena` (arena-only label choice, for comparison).
+- `lib/LabelArenas.php`: `LabelBalancedArena` (arena-only label choice, for comparison). Staggered Label banks lives in `src/LabelBanksArena.php`; the simulator runs it with the least-used tie-breaker class.
 - `baselines/`: checked-in results. Results from different machines are not
   comparable; rerun the baseline on the same machine before comparing.
 

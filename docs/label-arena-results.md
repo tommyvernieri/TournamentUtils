@@ -11,7 +11,7 @@ proposed upstream.
 
 | Prototype | What it changes | Code |
 | --- | --- | --- |
-| **Staggered Label banks** | Arena step only. Label banks as today (one game per label each round), but when a label has fewer machines than groups, groups start on different labels so each label serves about groups / labels groups per game slot. Machines within a label are chosen by the greedy arena class with the least-used tie-breaker. | `LabelBanksArena` in `bench/lib/LabelArenas.php` |
+| **Staggered Label banks** | Arena step only. Label banks as today (one game per label each round), but when a label has fewer machines than groups, groups start on different labels so each label serves about groups / labels groups per game slot. Machines within a label are chosen by the greedy arena class with the least-used tie-breaker. | `src/LabelBanksArena.php` (with `tests/LabelBanksArenaTest.php`) |
 | **Label planner** | A new step **between** pairing and arenas, for single-game rounds. It decides which label each player plays this round, pairs each label's players with the usual pairing class (`BalancedGreedyPairing`, unchanged, with the full opponent history), then picks machines within the label. | `bench/lib/LabelPlanner.php`, wired up in `bench/lib/Simulator.php` |
 | **Arena-only labels** | Arena step only, for single-game rounds. Groups come from the label-blind pairing; the arena step picks each group's label from what its members need. | `LabelBalancedArena` in `bench/lib/LabelArenas.php` |
 
@@ -157,10 +157,10 @@ Label off and Worst gap columns only matter for single-game rounds.
 | | Single-game, arena-only labels | 32.2 | 4 | 44.9 | 218 | 0 | 28.0 |
 | | Single-game, planned | **0** | 1 | **41.1** | 309 | 0 | 28.0 |
 | 47 players, 5/4/3 machines | Label banks, today | 0 | 0 | 17.6 | 0 | 0 | 43.4 |
-| | Label banks, staggered | 0 | 0 | 17.6 | 0 | 18 | **28.3** |
+| | Label banks, staggered | 0 | 0 | 17.6 | 0 | 0 | **34.6** |
 | | Single-game, planned | **0** | 1 | **40.2** | 261 | 18 | 33.4 |
 | 64 players, 5/5/5 machines (16 groups) | Label banks, today | 0 | 0 | 15.0 | 0 | 0 | 36.7 |
-| | Label banks, staggered | 0 | 0 | 15.0 | 0 | 15 | **25.6** |
+| | Label banks, staggered | 0 | 0 | 15.0 | 0 | 0 | **24.6** |
 | | Single-game, planned | **0** | 1 | **42.5** | 80 | 15 | 32.3 |
 | 40 players, 10/6/4 machines | Label banks, today | 0 | 0 | 18.0 | 0.3 | 0 | 34.1 |
 | | Label banks, staggered | 0 | 0 | 18.0 | 0.3 | 0 | **24.0** |
@@ -172,17 +172,20 @@ Label off and Worst gap columns only matter for single-game rounds.
 | | Label banks, staggered | 0 | 0 | 11.2 | 0 | 0 | **20.0** |
 | | Single-game, planned | **0** | 1 | **26.0** | 282 | 0 | 22.0 |
 | 50 players, 4/4/4, 3 late arrivals, 3 leave | Label banks, today | 0 | 0 | 16.9 | 0 | 0 | 40.8 |
-| | Label banks, staggered | 0 | 0 | 16.9 | 0 | 6 | **26.6** |
+| | Label banks, staggered | 0 | 0 | 16.9 | 0 | 0 | **26.2** |
 | | Single-game, planned | **0** | 1 | **40.2** | 264 | 6 | 31.0 |
 
-Staggered Label banks cuts the event time by 30 to 41% against today's Label
+Staggered Label banks cuts the event time by 20 to 41% against today's Label
 banks in every scarce case, with identical groups and equal label counts. It
 also lowers repeat machine plays (for example 354 to 314 with 4/4/4, where 288
 is the minimum), because MPE's sharing piles groups onto the same machines.
 
-Where some waits remain (5/4/3 and 5/5/5), a label simply has fewer
-machines than its share of the groups, so one group per round has to wait
-under any structure that keeps the rule.
+Where a label has fewer machines than its share of the groups (5/4/3 has 3
+OLD machines for 12 groups, so 4 OLD games per slot; 5/5/5 has 16 groups),
+staggered Label banks still shares that label's machines, spread as evenly
+as possible, and the single-game planner makes a group wait. Some waiting is
+unavoidable under any structure that keeps the rule. The 5/4/3 case gains the
+least (20%).
 
 ### Real Label banks events
 

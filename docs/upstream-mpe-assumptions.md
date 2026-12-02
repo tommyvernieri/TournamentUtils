@@ -12,9 +12,10 @@ library. We can't see that code. Everything below comes from three sources:
   round" dialog say, from the owner's screenshots, plus the upstream git
   history.
 
-Both upstream previews
+The upstream previews
 ([greedy arena](upstream-preview-greedy-arena.md),
-[combined-algorithm fix](upstream-preview-combined-fix.md)) depend on the
+[combined-algorithm fix](upstream-preview-combined-fix.md),
+[staggered Label banks](upstream-preview-label-banks.md)) depend on the
 rows below. The point of this page is that the MPE author can read down the
 **Assumed** list and say "no, that's not how it works" before any change is
 reviewed on its merits.
@@ -42,7 +43,7 @@ reviewed on its merits.
 | Arena history passed to arena assignment | Same as opponent history (every game created) | Inferred | Only pairing was tested. |
 | `amount` passed to arena classes | The "Matches each round" setting (`gamesPerRound`) | Inferred | Matches the games per group seen in every export. |
 | `available_arenas` | Active machines not currently in use | Inferred | Inactive machines never show up in new games; busy ones don't either (287025). Machines turned off part way through can't be seen in exports. |
-| Arena assignment: **Label banks** (API `category_banks`) | Private code, not in this repo | Owner + Replay | The director picks a label per game slot; every group plays that slot on a machine with that label (236037: game 1 `NEW`, game 2 `OLD`, game 3 `MID` in every round). Two groups sometimes share a machine in the same slot (236037: 2 times, 275183: 1 time), which neither arena class here ever does. |
+| Arena assignment: **Label banks** (API `category_banks`) | Private code, not in this repo | Owner + Replay | The director picks a label per game slot; every group plays that slot on a machine with that label (236037: game 1 `NEW`, game 2 `OLD`, game 3 `MID` in every round). Two groups sometimes share a machine in the same slot (236037: 2 times, 275183: 1 time), which neither arena class here ever does. Test event 287030 (12 groups, 4 machines per label): every group used the same label order and each machine went to 3 groups in every slot, with no staggering ([upstream-preview-label-banks.md](upstream-preview-label-banks.md)). |
 | Arena assignment: **Arena banks (balanced)** | Probably a balanced arena class choosing among bank ids | Inferred | No export uses it. |
 | **Balanced pairing / arenas across series** | The same balanced classes, with history from every event in the series | Inferred | Setting text only. No export uses it. |
 | Start next round: **Limit arenas to a category** | Filters `available_arenas` to one label, then the normal arena class | Inferred | Setting text only. |

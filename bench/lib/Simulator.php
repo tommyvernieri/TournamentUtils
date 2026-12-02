@@ -252,14 +252,9 @@ class Simulator
                 }
             } elseif ($arenaCls === 'LabelBanksArena' && $scenario['labelMode'] === 'slots') {
                 $lba = new LabelBanksArena($groups, $r['arenas'], $plays, $scenario['arenaLabels'], $scenario['slotLabels']);
+                $lba->arena_class = BalancedGreedyArenaSpread::class;
                 $assigned = $lba->build()['groups'];
-                foreach ($assigned as $gi => $list) {
-                    foreach ($list as $slot => $a) {
-                        if ($a === null) {
-                            $queued[$gi][$slot] = $lba->planned[$gi][$slot];
-                        }
-                    }
-                }
+                $sharing = true;
             } elseif ($arenaCls === 'LabelBalancedArena' || $arenaCls === 'LabelBanksArena') {
                 $assigned = (new LabelBalancedArena($groups, $r['arenas'], $plays, $scenario['arenaLabels']))->build()['groups'];
             } elseif ($scenario['labelMode'] === 'slots') {

@@ -14,9 +14,8 @@
  *
  *  LabelBanksArena (Label banks, one game per label each round)
  *   - every group plays each label exactly once per round;
- *   - no machine is used by two groups in the same game slot;
- *   - no group gets a missing machine when every label has at least
- *     ceil(groups / labels) machines.
+ *   - every game gets a machine, and no machine is shared in a slot when
+ *     every label has at least ceil(groups / labels) machines.
  *
  *   php bench/check-labels.php [cases=300]
  */
@@ -133,15 +132,15 @@ for ($case = 1; $case <= $cases; $case++) {
         $got = [];
         foreach ($list as $slot => $a) {
             if ($a === null) {
-                if ($minCap >= (int) ceil(count($grp) / $L)) {
-                    echo "case $case: group $gi slot $slot has no machine\n";
-                    $fail++;
-                }
+                echo "case $case: group $gi slot $slot has no machine\n";
+                $fail++;
 
                 continue;
             }
             $got[] = $arenaLabels[$a][0];
-            if (isset($slotUse[$slot][$a])) {
+            // Sharing a machine in a slot is only allowed when a label has
+            // fewer machines than its share of the groups.
+            if (isset($slotUse[$slot][$a]) && $minCap >= (int) ceil(count($grp) / $L)) {
                 echo "case $case: machine $a twice in slot $slot\n";
                 $fail++;
             }
