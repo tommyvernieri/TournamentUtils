@@ -63,6 +63,12 @@ round fairly often; the separate classes never do (0 of 40 group-rounds in
 
 ## Assumption 4: how does a waiting group get its machine?
 
+**Mostly answered, no need to run Event C.** The owner confirmed a waiting
+game shows an Arena button and gets a machine only when the director clicks
+it and picks "Automatically pick arena", "Any <label> arena" or a specific
+machine. One automatic pick in 287112 fits `ArenaSelector`. The rest of this
+section is kept for reference.
+
 In 287025 we saw that when a round starts while machines are busy, some
 groups wait with no machine. We think MPE later gives each waiting game a
 machine with `ArenaSelector`: a free machine none of the group has played,
