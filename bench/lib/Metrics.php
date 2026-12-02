@@ -97,9 +97,19 @@ class Metrics
                 }
 
                 // ---- Machines ----
-                foreach ($r['arenas'][$gi] ?? [] as $a) {
+                foreach ($r['arenas'][$gi] ?? [] as $slot => $a) {
                     if ($a === null) {
                         $unassigned++;
+                        // A game whose label is known but whose group waits
+                        // for a machine is still played on that label later
+                        // in the round.
+                        $ql = $r['queued'][$gi][$slot] ?? null;
+                        if ($ql !== null) {
+                            foreach ($g as $p) {
+                                $gamesPlayed[$p] = ($gamesPlayed[$p] ?? 0) + 1;
+                                $labelPlays[$p][$ql] = ($labelPlays[$p][$ql] ?? 0) + 1;
+                            }
+                        }
 
                         continue;
                     }

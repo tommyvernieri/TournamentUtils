@@ -46,6 +46,9 @@ if ($suite === 'quality' || $suite === 'all') {
 if ($suite === 'labels' || $suite === 'all') {
     labelsSuite($seeds, $only, $md, $csv);
 }
+if ($suite === 'labelspeed' || $suite === 'all') {
+    labelSpeedSuite(max(3, intdiv($seeds, 4)), $md);
+}
 if ($suite === 'scaling' || $suite === 'all') {
     scalingSuite(array_values(array_intersect($configs, ['baseline', 'greedy_arena', 'greedy_arena_fast', 'greedy_arena_spread'])), max(3, intdiv($seeds, 4)), $md, $csv);
 }
@@ -173,6 +176,77 @@ function labelsSuite(int $seeds, ?string $only, array &$md, array &$csv): void
         }
         $md[] = '';
     }
+}
+
+/**
+ * Speed of the label-aware steps against the baseline on the same event
+ * shape: per round (pairing + arena), and for many small events.
+ */
+function labelSpeedSuite(int $seeds, array &$md): void
+{
+    $md[] = '## Label-aware speed';
+    $md[] = '';
+    $md[] = sprintf('Pairing + arena time per round in ms (median / worst round, %d seeds). Single-game: 12 rounds; baseline ignores labels. Label banks: 4 rounds of one game per label; baseline is BalancedGreedyPairing + BalancedArena per game slot. Machines per label: ceil(groups / labels) + 1 (scarce) or groups (plentiful).', $seeds);
+    $md[] = '';
+    $md[] = '| Players | Labels | Machines/label | Single-game baseline | Single-game planned | Label banks baseline | Label banks staggered |';
+    $md[] = '| --- | --- | --- | --- | --- | --- | --- |';
+    foreach ([16, 32, 64, 128, 256] as $n) {
+        foreach ([2, 3, 4] as $L) {
+            $groups = (int) ceil($n / 4);
+            foreach (['scarce' => (int) ceil($groups / $L) + 1, 'plentiful' => $groups] as $kind => $m) {
+                $arenas = array_fill_keys(array_slice(['NEW', 'MID', 'OLD', 'EM'], 0, $L), $m);
+                $one = Scenario::synthetic("ls-$n-$L-$kind", ['players' => $n, 'rounds' => 12, 'arenas' => $arenas, 'amount' => 1]);
+                $banks = Scenario::synthetic("lb-$n-$L-$kind", ['players' => $n, 'rounds' => 4, 'arenas' => $arenas, 'labelMode' => 'slots']);
+                $cells = [];
+                foreach ([[$one, 'baseline'], [$one, 'label_rounds_planned'], [$banks, 'baseline'], [$banks, 'label_banks_staggered']] as [$sc, $cfg]) {
+                    $t = [];
+                    for ($seed = 1; $seed <= $seeds; $seed++) {
+                        foreach (Simulator::run($sc, $cfg, $seed) as $r) {
+                            $t[] = ($r['pairingNs'] + $r['arenaNs']) / 1e6;
+                        }
+                    }
+                    $cells[] = sprintf('%.1f / %.1f', Stats::pct($t, 0.5), max($t));
+                }
+                $md[] = sprintf('| %d | %d | %d (%s) | %s |', $n, $L, $m, $kind, implode(' | ', $cells));
+                fwrite(STDERR, "labelspeed $n/$L/$kind done\n");
+            }
+        }
+    }
+    $md[] = '';
+
+    // Many small events with labels, back to back.
+    mt_srand(11);
+    $events = [];
+    for ($i = 0; $i < 150; $i++) {
+        $n = mt_rand(12, 40);
+        $L = mt_rand(2, 4);
+        $groups = (int) ceil($n / 4);
+        $m = max(1, (int) ceil($groups / $L) + mt_rand(0, 2));
+        $arenas = array_fill_keys(array_slice(['NEW', 'MID', 'OLD', 'EM'], 0, $L), $m);
+        $events[] = [Scenario::synthetic("lsb-$i", ['players' => $n, 'rounds' => 2 * $L, 'arenas' => $arenas, 'amount' => 1, 'seed' => $i]),
+            Scenario::synthetic("lbb-$i", ['players' => $n, 'rounds' => 2, 'arenas' => $arenas, 'labelMode' => 'slots', 'seed' => $i])];
+    }
+    $md[] = '150 small events with 2 to 4 labels (12 to 40 players, scarce machines, every player plays each label twice), back to back. Single-game rounds have L times as many rounds as Label banks for the same games.';
+    $md[] = '';
+    $md[] = '| Structure | Config | Rounds | CPU s | ms per round | ms per game played |';
+    $md[] = '| --- | --- | --- | --- | --- | --- |';
+    foreach ([[0, 'baseline', 'single-game'], [0, 'label_rounds_planned', 'single-game'], [1, 'baseline', 'Label banks'], [1, 'label_banks_staggered', 'Label banks']] as [$k, $cfg, $label]) {
+        $ru0 = getrusage();
+        $rounds = 0;
+        $games = 0;
+        foreach ($events as $i => $pair) {
+            foreach (Simulator::run($pair[$k], $cfg, $i + 1) as $r) {
+                $rounds++;
+                $games += $r['amount'];
+            }
+        }
+        $ru1 = getrusage();
+        $cpu = ($ru1['ru_utime.tv_sec'] - $ru0['ru_utime.tv_sec']) + ($ru1['ru_utime.tv_usec'] - $ru0['ru_utime.tv_usec']) / 1e6
+            + ($ru1['ru_stime.tv_sec'] - $ru0['ru_stime.tv_sec']) + ($ru1['ru_stime.tv_usec'] - $ru0['ru_stime.tv_usec']) / 1e6;
+        $md[] = sprintf('| %s | %s | %d | %.2f | %.2f | %.2f |', $label, $cfg, $rounds, $cpu, 1000 * $cpu / $rounds, 1000 * $cpu / $games);
+        fwrite(STDERR, "labelspeed batch $cfg done\n");
+    }
+    $md[] = '';
 }
 
 function fixtureScenarios(): array

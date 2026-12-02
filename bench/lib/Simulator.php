@@ -192,6 +192,7 @@ class Simulator
             $t1b = hrtime(true);
 
             $buckets = null;
+            $queued = [];   // [groupIndex][slot] => label of a game that waits for a machine
             if ($pairingCls === 'LabelPlanner') {
                 // Plan labels, then pair within each label (timed as pairing).
                 mt_srand($seed * 1000003 + $ri * 2);
@@ -225,10 +226,21 @@ class Simulator
                     $res = Configs::arenas($arenaCls, $sub, $avail, 1, $plays);
                     foreach ($sub as $gi => $_g) {
                         $assigned[$gi] = [$res[$gi][0] ?? null];
+                        if ($assigned[$gi][0] === null) {
+                            $queued[$gi][0] = $label;
+                        }
                     }
                 }
             } elseif ($arenaCls === 'LabelBanksArena' && $scenario['labelMode'] === 'slots') {
-                $assigned = (new LabelBanksArena($groups, $r['arenas'], $plays, $scenario['arenaLabels'], $scenario['slotLabels']))->build()['groups'];
+                $lba = new LabelBanksArena($groups, $r['arenas'], $plays, $scenario['arenaLabels'], $scenario['slotLabels']);
+                $assigned = $lba->build()['groups'];
+                foreach ($assigned as $gi => $list) {
+                    foreach ($list as $slot => $a) {
+                        if ($a === null) {
+                            $queued[$gi][$slot] = $lba->planned[$gi][$slot];
+                        }
+                    }
+                }
             } elseif ($arenaCls === 'LabelBalancedArena' || $arenaCls === 'LabelBanksArena') {
                 $assigned = (new LabelBalancedArena($groups, $r['arenas'], $plays, $scenario['arenaLabels']))->build()['groups'];
             } elseif ($scenario['labelMode'] === 'slots') {
@@ -251,6 +263,7 @@ class Simulator
             $round = [
                 'groups' => $groups,
                 'arenas' => $assigned,
+                'queued' => $queued,
                 'players' => $r['players'],
                 'available' => $r['arenas'],
                 'amount' => $amount,
@@ -259,6 +272,35 @@ class Simulator
                 'pairingInputs' => count($opp),
             ];
             $rounds[] = $round;
+
+            // A queued game is played later in the round on the first
+            // machine of its label to free up, and MPE records it like any
+            // other game. Model that as the label's least-used machine this
+            // round, so the next round's history includes it.
+            $roundUse = [];
+            foreach ($assigned as $list) {
+                foreach ($list as $a) {
+                    if ($a !== null) {
+                        $roundUse[$a] = ($roundUse[$a] ?? 0) + 1;
+                    }
+                }
+            }
+            $queuedOn = [];
+            foreach ($queued as $gi => $slots) {
+                foreach ($slots as $slot => $label) {
+                    $best = null;
+                    foreach ($r['arenas'] as $a) {
+                        if (LabelPlanner::labelOf($scenario['arenaLabels'], $a) === $label
+                            && ($best === null || ($roundUse[$a] ?? 0) < ($roundUse[$best] ?? 0))) {
+                            $best = $a;
+                        }
+                    }
+                    if ($best !== null) {
+                        $roundUse[$best] = ($roundUse[$best] ?? 0) + 1;
+                        $queuedOn[$gi][] = $best;
+                    }
+                }
+            }
 
             foreach ($groups as $gi => $g) {
                 $games = max(1, count($assigned[$gi] ?? []));
@@ -273,7 +315,7 @@ class Simulator
                     if ($gs === 4 && count($g) < 4) {
                         $three[$p] = ($three[$p] ?? 0) + 1;
                     }
-                    foreach ($assigned[$gi] ?? [] as $a) {
+                    foreach (array_merge($assigned[$gi] ?? [], $queuedOn[$gi] ?? []) as $a) {
                         if ($a !== null) {
                             $plays[$p][$a] = ($plays[$p][$a] ?? 0) + 1;
                         }

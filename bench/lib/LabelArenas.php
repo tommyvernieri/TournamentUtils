@@ -31,6 +31,10 @@ class LabelBanksArena
 
     public $staggered = false;
 
+    // [group][slot] => label the group plays in that slot (also for games
+    // left waiting for a machine).
+    public $planned = [];
+
     public function __construct($groups, $available_arenas, $arena_plays, $arena_labels, $slot_labels)
     {
         $this->groups = $groups;
@@ -72,7 +76,9 @@ class LabelBanksArena
             // Groups per label in this slot.
             $sub = [];
             foreach ($keys as $g) {
-                $sub[$this->slot_labels[($slot + $shift[$g]) % $L]][$g] = $this->groups[$g];
+                $label = $this->slot_labels[($slot + $shift[$g]) % $L];
+                $sub[$label][$g] = $this->groups[$g];
+                $this->planned[$g][$slot] = $label;
             }
             foreach ($sub as $label => $gs) {
                 $res = (new BalancedGreedyArenaSpread($gs, $byLabel[$label] ?? [], 1, $plays))->build()['groups'];
