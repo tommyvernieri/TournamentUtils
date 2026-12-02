@@ -17,6 +17,8 @@ Fixtures: `fixtures/mpe/tournament-<id>.json`.
 | 272804 | `pace_matchplay` | pairing `balanced`, arenaAssignment `balanced` | 26 players, 11 rounds, 7 machines |
 | 255774 | `group_matchplay` | pairing `balanced`, arenaAssignment `balanced`, gamesPerRound 1 | 18 players, 5 rounds, 7 machines |
 | 286840 | `group_matchplay` | pairing `swiss`, arenaAssignment `category_banks` (Label banks), gamesPerRound 2 | 58 players, 4 rounds, 107 machines (`Modern` / `Classic`) |
+| 236037 | `group_matchplay` | pairing `tiers`, arenaAssignment `category_banks`, gamesPerRound 3 | 64 players, 8 rounds, 72 machines (`NEW` / `MID` / `OLD`) |
+| 275183 | `group_matchplay` | pairing `tiers`, arenaAssignment `category_banks`, gamesPerRound 2 | 46 players, 5 rounds, 50 machines (no labels left on the machines at export time) |
 
 ## Arena assignment "Balanced" behaves like `BalancedArena`, not `BalancedGreedyArena`
 
@@ -82,12 +84,23 @@ medians of 36 and 11).
 
 ## Label banks (`category_banks`)
 
-In 286840 (labels `Modern` and `Classic`, 2 games per round) every group got
-exactly one `Modern` and one `Classic` machine each round, and no machine was
-used twice in a round (107 machines for 15 groups). The API reports this
-setting as `arenaAssignment: category_banks`. `bankId` is null on its games.
-On games, `set` is the group number in the round and `index` the game within
-it.
+Three events used Label banks. The label is chosen per game slot: in
+236037 every group played game 1 on a `NEW` machine, game 2 on `OLD` and
+game 3 on `MID`, in every round; in 286840 game 1 was `Modern` and game 2
+`Classic`. The API reports the setting as `arenaAssignment:
+category_banks`; `bankId` is null on these games. On games, `set` is the
+group number in the round and `index` the game within it.
+
+| Event | Groups per round | Machines (active) | Machine shared by two groups in the same slot | Repeat machine plays |
+| --- | --- | --- | --- | --- |
+| 236037 | 16 | 72 (57) | 2 times in 8 rounds | 82 of 1,500 player-games (5.5%) |
+| 275183 | 12 | 50 (44) | 1 time in 5 rounds | 2 of 460 |
+| 286840 | 15 | 107 (106) | never | 0 of 464 |
+
+These events had about as many machines per label as groups, so sharing
+was rare. Events with fewer machines per label are where the sharing
+workaround, and the loss of opponent variety, shows up (see
+[goals.md](goals.md)).
 
 Side notes for later:
 
