@@ -41,9 +41,11 @@ own code calls the API, using the owner's key.
   tournament-level features in MPE. So the new optional inputs proposed in
   [algorithm-improvement-plan.md](algorithm-improvement-plan.md)
   (`player_ratings`, `arena_labels`) map to data MPE already holds.
-- **Which class MPE runs is not exposed.** The API shows the
-  `arenaAssignment` setting (`balanced` or `manual`) but no pairing-algorithm
-  setting. The mapping from MPE formats to `TournamentUtils` classes has to
+- **Settings are exposed, class names are not.** The tournament object has
+  `pairing`, `seeding`, `firstRoundPairing`, `playerOrder` and
+  `arenaAssignment` (confirmed on real responses, see
+  [mpe-replay-findings.md](mpe-replay-findings.md)), but not which class
+  implements each. The mapping from MPE formats to `TournamentUtils` classes has to
   come from the MPE author or be inferred by replaying real events through
   each class and comparing the results.
 - **Real events can be replayed.** `games` with `playerIds` and `arenaId` per

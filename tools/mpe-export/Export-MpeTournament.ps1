@@ -1,0 +1,339 @@
+<#
+.SYNOPSIS
+  Export Match Play Events tournaments as anonymized JSON fixtures.
+
+.DESCRIPTION
+  Run this on your own computer with your own Match Play API token. It reads
+  the token from $env:MATCHPLAY_API_TOKEN, or asks for it (hidden input) when
+  that is not set. The token is never written to disk.
+
+  For each tournament id it fetches the tournament (with players, arenas and
+  banks), its rounds, games and standings, then replaces every player id with
+  a synthetic id (P001, P002, ...) and removes names, IFPA numbers, user ids
+  and other personal fields before writing <OutDir>/tournament-<id>.json.
+
+  Arena ids and machine names are kept: they are not personal data and are
+  needed to measure machine variety.
+
+  Anything that still looks like a real player id after anonymizing is
+  replaced with "?P" and listed under export.warnings, so it can be checked.
+
+.EXAMPLE
+  powershell -ExecutionPolicy Bypass -File Export-MpeTournament.ps1 210709 202988
+#>
+# No param block on purpose: every argument is a tournament id.
+$OutDir = Join-Path $PSScriptRoot 'out'
+$BaseUrl = 'https://api.matchplay.events'
+
+$ErrorActionPreference = 'Stop'
+Set-StrictMode -Version 2
+
+# Windows PowerShell 5.1 defaults to old TLS versions the API refuses.
+[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+
+# Tournament ids: every argument (spaces or commas), else ask.
+$idText = ($args | ForEach-Object { [string]$_ }) -join ' '
+if (-not $idText.Trim()) { $idText = Read-Host 'Tournament ids (separated by spaces)' }
+$TournamentId = @()
+foreach ($part in ($idText -split '[,\s]+')) {
+  if ($part -match '^\d+$') { $TournamentId += [int]$part }
+}
+if ($TournamentId.Count -eq 0) { throw 'No tournament ids given.' }
+Write-Host "Tournaments: $($TournamentId -join ', ')"
+
+$token = $env:MATCHPLAY_API_TOKEN
+if (-not $token) {
+  $secure = Read-Host -AsSecureString 'Match Play API token (input hidden)'
+  $token = [Runtime.InteropServices.Marshal]::PtrToStringAuto(
+    [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure))
+}
+if (-not $token) { throw 'No API token given.' }
+$headers = @{ Authorization = "Bearer $token"; Accept = 'application/json' }
+
+# ---------- HTTP ----------
+
+# Throttling: at most one request every 2 seconds (30 per minute, a quarter
+# of the API's general 120 per minute limit). On 429 or 5xx, wait (honoring
+# Retry-After) and retry up to 3 times, then stop.
+$script:MinGapMs = 2000
+$script:LastRequest = [DateTime]::MinValue
+$script:RequestCount = 0
+
+function Invoke-Api([string]$path) {
+  $uri = "$BaseUrl$path"
+  for ($attempt = 1; $attempt -le 4; $attempt++) {
+    $elapsed = ([DateTime]::UtcNow - $script:LastRequest).TotalMilliseconds
+    if ($elapsed -lt $script:MinGapMs) { Start-Sleep -Milliseconds ([int]($script:MinGapMs - $elapsed)) }
+    $script:LastRequest = [DateTime]::UtcNow
+    $script:RequestCount++
+    Write-Host "  GET $path"
+    try {
+      return Invoke-RestMethod -Uri $uri -Headers $headers -Method Get
+    } catch {
+      $code = Get-StatusCode $_
+      if (($code -ne 429 -and $code -lt 500) -or $attempt -eq 4) { throw }
+      $wait = 30 * $attempt
+      try {
+        $ra = $_.Exception.Response.Headers['Retry-After']
+        if ($ra) { $wait = [Math]::Max($wait, [int]$ra) }
+      } catch { }
+      Write-Host "  HTTP $code, waiting $wait s before retrying"
+      Start-Sleep -Seconds $wait
+    }
+  }
+}
+
+function Get-StatusCode($err) {
+  try { return [int]$err.Exception.Response.StatusCode } catch { return 0 }
+}
+
+function Get-Items($resp) {
+  if ($null -ne $resp -and $resp.PSObject.Properties['data']) { return @($resp.data) }
+  return @($resp)
+}
+
+# Fetch every page of a list endpoint. Handles a Laravel style meta block,
+# and endpoints that page without saying so.
+function Get-AllPages([string]$path) {
+  $sep = '?'; if ($path.Contains('?')) { $sep = '&' }
+  $all = New-Object System.Collections.ArrayList
+  $pagesInfo = @()
+  $prevFirst = $null
+  for ($page = 1; $page -le 50; $page++) {
+    $resp = Invoke-Api "$path${sep}page=$page"
+    $items = Get-Items $resp
+    if ($items.Count -eq 0) { break }
+    $first = ($items[0] | ConvertTo-Json -Depth 3 -Compress)
+    if ($first -eq $prevFirst) { break }   # page parameter ignored
+    $prevFirst = $first
+    foreach ($i in $items) { [void]$all.Add($i) }
+    $meta = $null
+    if ($resp.PSObject.Properties['meta']) { $meta = $resp.meta }
+    $pagesInfo += , @{ page = $page; count = $items.Count; meta = $meta }
+    if ($null -ne $meta -and $meta.PSObject.Properties['last_page']) {
+      if ($page -ge [int]$meta.last_page) { break }
+      continue
+    }
+    if ($items.Count -lt 25) { break }       # short page: last one
+  }
+  return @{ items = $all.ToArray(); pages = $pagesInfo }
+}
+
+# ---------- Anonymizing ----------
+
+# Keys removed wherever they appear.
+$dropKeys = @(
+  'name', 'firstName', 'lastName', 'fullName', 'displayName', 'initials',
+  'ifpaId', 'claimedBy', 'userId', 'email', 'avatar', 'avatarUrl', 'pronouns',
+  'location', 'locationId', 'country', 'countryCode', 'city', 'state',
+  'ownerId', 'organizerId', 'createdBy', 'updatedBy', 'scorekeepers', 'user',
+  'owner', 'organizer', 'twitchUsername', 'phone', 'address', 'url', 'link',
+  'description', 'notes', 'shortcut', 'event', 'series', 'linkedTournaments',
+  'userIds', 'scorekeeperId', 'managers', 'scorbitLog', 'scorbitData',
+  'scorbitVenuemachineId', 'scorbitVenuemachineUuid', 'motdText'
+)
+# Keys whose name is kept on these objects (machines and the event itself).
+$keepNameOn = @('arena', 'tournament', 'bank', 'round')
+# Keys whose values are player ids (single, list, or nested lists).
+$playerKeys = @('playerId', 'playerIds', 'resultPositions', 'players',
+  'opponentId', 'opponentIds', 'winnerId', 'loserId', 'player1Id', 'player2Id')
+
+function Map-Value($v, [hashtable]$map) {
+  if ($null -eq $v) { return $null }
+  if ($v -is [int] -or $v -is [long] -or $v -is [decimal] -or $v -is [double]) {
+    $k = [string][long]$v
+    if ($map.ContainsKey($k)) { return $map[$k] }
+    return $v
+  }
+  return $v
+}
+
+function Map-PlayerList($v, [hashtable]$map) {
+  if ($v -is [System.Array]) {
+    $out = New-Object System.Collections.ArrayList
+    foreach ($x in $v) {
+      if ($x -is [System.Array]) { [void]$out.Add((Map-PlayerList $x $map)) }
+      elseif ($x -is [psobject] -and -not ($x -is [ValueType]) -and -not ($x -is [string])) { [void]$out.Add($x) }
+      else { [void]$out.Add((Map-Value $x $map)) }
+    }
+    return , $out.ToArray()
+  }
+  return Map-Value $v $map
+}
+
+# Walk an object in place: drop personal keys, map player ids.
+function Protect-Object($obj, [hashtable]$map, [string]$kind) {
+  if ($null -eq $obj) { return }
+  if ($obj -is [System.Array]) {
+    foreach ($x in $obj) { Protect-Object $x $map $kind }
+    return
+  }
+  if (-not ($obj -is [System.Management.Automation.PSCustomObject])) { return }
+  foreach ($p in @($obj.PSObject.Properties)) {
+    $n = $p.Name
+    if ($n -eq 'suggestions' -and -not ($p.Value -is [string])) {
+      $obj.PSObject.Properties.Remove($n)
+      continue
+    }
+    if ($dropKeys -contains $n) {
+      if ($n -eq 'name' -and ($keepNameOn -contains $kind)) { continue }
+      $obj.PSObject.Properties.Remove($n)
+      continue
+    }
+    if ($playerKeys -contains $n) {
+      $val = $p.Value
+      if ($val -is [System.Management.Automation.PSCustomObject]) {
+        Protect-Object $val $map 'player'
+      } elseif ($val -is [System.Array] -and $val.Count -gt 0 -and $val[0] -is [System.Management.Automation.PSCustomObject]) {
+        Protect-Object $val $map 'player'
+      } else {
+        $obj.$n = Map-PlayerList $val $map
+      }
+      continue
+    }
+    $childKind = $kind
+    if ($n -match 'arena') { $childKind = 'arena' }
+    elseif ($n -match 'bank') { $childKind = 'bank' }
+    elseif ($n -match 'round') { $childKind = 'round' }
+    elseif ($n -match 'player') { $childKind = 'player' }
+    elseif ($n -match 'game') { $childKind = 'game' }
+    Protect-Object $p.Value $map $childKind
+  }
+}
+
+# Safety net: find any remaining number equal to a real player id.
+function Find-Leftovers($obj, [hashtable]$realIds, [string]$path, $warnings) {
+  if ($null -eq $obj) { return }
+  if ($obj -is [System.Array]) {
+    for ($i = 0; $i -lt $obj.Count; $i++) {
+      $x = $obj[$i]
+      if ($x -is [int] -or $x -is [long]) {
+        if ($realIds.ContainsKey([string][long]$x)) {
+          [void]$warnings.Add("$path[$i]"); $obj[$i] = '?P'
+        }
+      } else { Find-Leftovers $x $realIds "$path[$i]" $warnings }
+    }
+    return
+  }
+  if (-not ($obj -is [System.Management.Automation.PSCustomObject])) { return }
+  foreach ($p in @($obj.PSObject.Properties)) {
+    $v = $p.Value
+    if (($v -is [int] -or $v -is [long]) -and $p.Name -notmatch 'arena|round|game|tournament|bank|index|count|seed|points|position') {
+      if ($realIds.ContainsKey([string][long]$v)) {
+        [void]$warnings.Add("$path.$($p.Name)"); $obj.($p.Name) = '?P'
+      }
+    } else { Find-Leftovers $v $realIds "$path.$($p.Name)" $warnings }
+  }
+}
+
+function Get-KeyList($obj) {
+  if ($null -eq $obj) { return @() }
+  if ($obj -is [System.Array]) { if ($obj.Count -gt 0) { return Get-KeyList $obj[0] } else { return @() } }
+  if ($obj -is [System.Management.Automation.PSCustomObject]) { return @($obj.PSObject.Properties | ForEach-Object { $_.Name }) }
+  return @()
+}
+
+# ---------- Export ----------
+
+New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
+
+if ($TournamentId.Count -gt 20) { throw 'At most 20 tournaments per run, to keep the load on the API small.' }
+
+foreach ($tid in $TournamentId) {
+  Write-Host "Tournament $tid"
+
+  $tResp = Invoke-Api "/api/tournaments/${tid}?includePlayers=true&includeArenas=true&includeBanks=true"
+  $tournament = $tResp
+  if ($tResp.PSObject.Properties['data']) { $tournament = $tResp.data }
+
+  $rounds = Get-Items (Invoke-Api "/api/tournaments/$tid/rounds")
+
+  $gamesSource = "/api/tournaments/$tid/games"
+  try {
+    $g = Get-AllPages $gamesSource
+  } catch {
+    $code = Get-StatusCode $_
+    if ($code -ne 404 -and $code -ne 405) { throw }
+    $gamesSource = "/api/games?tournaments=$tid"
+    $g = Get-AllPages $gamesSource
+  }
+  $games = $g.items
+
+  $standings = $null
+  try { $standings = Get-Items (Invoke-Api "/api/tournaments/$tid/standings") }
+  catch { Write-Host "  standings unavailable ($(Get-StatusCode $_))" }
+
+  # Raw key lists, so field names can be confirmed without keeping raw data.
+  $players = @()
+  if ($tournament.PSObject.Properties['players']) { $players = @($tournament.players) }
+  $arenas = @()
+  if ($tournament.PSObject.Properties['arenas']) { $arenas = @($tournament.arenas) }
+  $keys = [ordered]@{
+    tournament = Get-KeyList $tournament
+    player     = Get-KeyList $players
+    playerPivot = @()
+    arena      = Get-KeyList $arenas
+    arenaPivot = @()
+    round      = Get-KeyList $rounds
+    game       = Get-KeyList $games
+    standing   = Get-KeyList $standings
+  }
+  if ($players.Count -gt 0 -and $players[0].PSObject.Properties['tournamentPlayer']) { $keys.playerPivot = Get-KeyList $players[0].tournamentPlayer }
+  if ($arenas.Count -gt 0 -and $arenas[0].PSObject.Properties['tournamentArena']) { $keys.arenaPivot = Get-KeyList $arenas[0].tournamentArena }
+
+  # Synthetic ids, numbered by seed then by id (no names involved).
+  $sorted = $players | Sort-Object -Property @{ Expression = {
+      if ($_.PSObject.Properties['tournamentPlayer'] -and $_.tournamentPlayer.PSObject.Properties['seed'] -and $null -ne $_.tournamentPlayer.seed) { [int]$_.tournamentPlayer.seed } else { 999999 } } },
+    @{ Expression = { [long]$_.playerId } }
+  $map = @{}
+  $realIds = @{}
+  $n = 0
+  foreach ($p in $sorted) {
+    $n++
+    $map[[string][long]$p.playerId] = ('P{0:D3}' -f $n)
+    $realIds[[string][long]$p.playerId] = $true
+  }
+  # Players that appear in games but not in the player list.
+  foreach ($gm in $games) {
+    if ($gm.PSObject.Properties['playerIds']) {
+      foreach ($gpid in @($gm.playerIds)) {
+        $k = [string][long]$gpid
+        if (-not $map.ContainsKey($k)) { $n++; $map[$k] = ('P{0:D3}' -f $n); $realIds[$k] = $true }
+      }
+    }
+  }
+
+  Protect-Object $tournament $map 'tournament'
+  Protect-Object $rounds $map 'round'
+  Protect-Object $games $map 'game'
+  Protect-Object $standings $map 'standing'
+
+  $warnings = New-Object System.Collections.ArrayList
+  Find-Leftovers $tournament $realIds 'tournament' $warnings
+  Find-Leftovers $rounds $realIds 'rounds' $warnings
+  Find-Leftovers $games $realIds 'games' $warnings
+  Find-Leftovers $standings $realIds 'standings' $warnings
+
+  $out = [ordered]@{
+    export = [ordered]@{
+      tournamentId = $tid
+      exportedAt   = (Get-Date).ToUniversalTime().ToString('o')
+      gamesSource  = ($gamesSource -replace '\d{4,}', '{id}')
+      gamesPages   = $g.pages
+      playerCount  = $map.Count
+      rawKeys      = $keys
+      warnings     = $warnings.ToArray()
+    }
+    tournament = $tournament
+    rounds     = $rounds
+    games      = $games
+    standings  = $standings
+  }
+
+  $file = Join-Path $OutDir "tournament-$tid.json"
+  $json = $out | ConvertTo-Json -Depth 30
+  [IO.File]::WriteAllText($file, $json, (New-Object Text.UTF8Encoding($false)))
+  Write-Host "  wrote $file ($($games.Count) games, $($map.Count) players, $($warnings.Count) warnings)"
+}
+
+Write-Host "Done: $script:RequestCount API requests."

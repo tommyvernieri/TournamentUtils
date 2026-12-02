@@ -10,6 +10,7 @@ this repository, which is the open-source utility library behind
 | [mpe-access-rules.md](mpe-access-rules.md) | **Read first.** The rules for how this project may and may not touch Match Play Events. |
 | [existing-code.md](existing-code.md) | What is in the repo today, how the grouping and arena classes work, and the issues found while reviewing them. |
 | [mpe-api-data.md](mpe-api-data.md) | What data the Match Play API provides for replaying real events, and what it shows about MPE's current settings. |
+| [mpe-replay-findings.md](mpe-replay-findings.md) | What replaying real MPE events through each class shows about which classes MPE uses. |
 | [goals.md](goals.md) | What players and tournament directors want from pairings, turned into measurable targets. |
 | [benchmark-plan.md](benchmark-plan.md) | How to measure the behavior (quality) and performance (speed) of the current algorithms. |
 | [algorithm-improvement-plan.md](algorithm-improvement-plan.md) | How to design, evaluate, and ship improved algorithms. |

@@ -1,0 +1,125 @@
+# What real tournaments show about MPE's algorithms
+
+Real events were exported with `tools/mpe-export` (run by the owner with
+their own token, anonymized) and replayed with `bench/replay.php`. For each
+round the replay rebuilds the history MPE had, then runs each balanced class
+on that same history and compares the spread of its results with what MPE
+actually produced. A class MPE really uses should land in its own range.
+
+Fixtures: `fixtures/mpe/tournament-<id>.json`.
+
+| Event | Format | Settings from the API | Size |
+| --- | --- | --- | --- |
+| 210709 | `group_knockout` | seeding `random`, firstRoundPairing `slaughter`, pairing `swiss`, playerOrder `balanced`, arenaAssignment `balanced` | 88 players, 11 rounds, 27 machines |
+| 202988 | `group_matchplay` | seeding `random`, firstRoundPairing `random`, pairing `tiers`, playerOrder `balanced`, arenaAssignment `balanced`, gamesPerRound 1 | 140 players, 20 rounds, 43 machines (some labelled `ANNEX`) |
+| 233031 | `group_matchplay` | pairing `balanced`, arenaAssignment `balanced`, gamesPerRound 1 | 144 players, 20 rounds, 50 machines |
+| 282604 | `group_matchplay` | pairing `balanced`, arenaAssignment `balanced`, gamesPerRound 1 | 63 players, 8 rounds, 46 machines (labels `Old` / `New`) |
+| 272804 | `pace_matchplay` | pairing `balanced`, arenaAssignment `balanced` | 26 players, 11 rounds, 7 machines |
+| 255774 | `group_matchplay` | pairing `balanced`, arenaAssignment `balanced`, gamesPerRound 1 | 18 players, 5 rounds, 7 machines |
+| 286840 | `group_matchplay` | pairing `swiss`, arenaAssignment `category_banks` (Label banks), gamesPerRound 2 | 58 players, 4 rounds, 107 machines (`Modern` / `Classic`) |
+| 236037 | `group_matchplay` | pairing `tiers`, arenaAssignment `category_banks`, gamesPerRound 3 | 64 players, 8 rounds, 72 machines (`NEW` / `MID` / `OLD`) |
+| 275183 | `group_matchplay` | pairing `tiers`, arenaAssignment `category_banks`, gamesPerRound 2 | 46 players, 5 rounds, 50 machines (no labels left on the machines at export time) |
+
+## Arena assignment "Balanced" behaves like `BalancedArena`, not `BalancedGreedyArena`
+
+Repeat machine plays (a player getting a machine they already played),
+given MPE's actual groups:
+
+| Event | Actual | `BalancedArena` median | `BalancedGreedyArena` median | Rounds inside `BalancedArena` range | Inside `BalancedGreedyArena` range |
+| --- | --- | --- | --- | --- | --- |
+| 210709 | 14 | 13 | 0 | 10 of 10 | 4 of 10 |
+| 202988 | 353 | 359 | 3 | 17 of 19 | 2 of 19 |
+| 233031 | 330 | 302 | 0 | 13 of 19 | 3 of 19 |
+| 282604 | 6 | 6 | 0 | 7 of 7 | 4 of 7 |
+| 272804 | 68 | 61 | 52 | 8 of 10 | 2 of 10 |
+| 255774 | 15 | 14 | 14 | 3 of 4 | 3 of 4 |
+
+(10 to 30 simulated runs per round. Rounds without prior history are
+skipped. With only 7 machines, as in 255774, every class ends up with about
+the same number of repeats, so small events can't tell the classes apart.)
+
+The greedy class would have avoided almost every repeat; MPE's real
+assignments look like the random-restart class. This holds even under the
+tightest assumption about free machines (`--available=used`: only the 35
+machines the round actually used, for 35 groups): greedy still gets a
+median total of 9 repeats against MPE's 353.
+
+Caveats:
+
+- MPE's private code may differ from this repo. The finding is "MPE's
+  results are consistent with `BalancedArena` and not with
+  `BalancedGreedyArena` as written here", not proof of which file runs.
+- Machines that were turned off part way through can't be seen (only the
+  final active/inactive status is exported). That can only make the greedy
+  class look better than it would have, so it doesn't weaken the finding.
+- In 202988 all 35 games of a round started at the same moment, so arenas
+  were assigned for the whole round at once, not one game at a time
+  (`ArenaSelector`).
+
+Switching MPE's arena step to the greedy class would cut repeat machine
+plays by roughly 95 percent in large events (233031: 330 to about 0) with no
+new algorithm at all. That is the first, cheapest win to show.
+
+## Player pairing "Balanced" behaves like `BalancedGreedyPairing`
+
+Repeat opponent pairs (two players in a group who had already met), given
+the same history:
+
+| Event | Actual | `BalancedPairing` median | `BalancedGreedyPairing` median | Rounds inside `BalancedPairing` range | Inside `BalancedGreedyPairing` range |
+| --- | --- | --- | --- | --- | --- |
+| 233031 | 1 | 552 | 0 | 2 of 19 | 19 of 19 |
+| 282604 | 0 | 75 | 0 | 2 of 7 | 7 of 7 |
+| 272804 (pace) | 38 | 90 | 38 | 4 of 10 | 10 of 10 |
+| 255774 | 5 | 20 | 4 | 1 of 4 | 4 of 4 |
+
+So the current default is **`BalancedGreedyPairing` for players plus
+`BalancedArena` for machines**. That pairing is the newer, stronger class,
+but the arena step is the older random-restart class, which explains the
+large number of repeat machine plays in big events. That is the baseline to
+beat. The same pairing behavior shows up in pace match play.
+
+For comparison, the Swiss (`swiss`) and tiered (`tiers`) events fall outside
+both balanced classes' ranges, as expected (89 repeat pairs in 210709 against
+medians of 36 and 11).
+
+## Label banks (`category_banks`)
+
+Three events used Label banks. The label is chosen per game slot: in
+236037 every group played game 1 on a `NEW` machine, game 2 on `OLD` and
+game 3 on `MID`, in every round; in 286840 game 1 was `Modern` and game 2
+`Classic`. The API reports the setting as `arenaAssignment:
+category_banks`; `bankId` is null on these games. On games, `set` is the
+group number in the round and `index` the game within it.
+
+| Event | Groups per round | Machines (active) | Machine shared by two groups in the same slot | Repeat machine plays |
+| --- | --- | --- | --- | --- |
+| 236037 | 16 | 72 (57) | 2 times in 8 rounds | 82 of 1,500 player-games (5.5%) |
+| 275183 | 12 | 50 (44) | 1 time in 5 rounds | 2 of 460 |
+| 286840 | 15 | 107 (106) | never | 0 of 464 |
+
+These events had about as many machines per label as groups, so sharing
+was rare. Events with fewer machines per label are where the sharing
+workaround, and the loss of opponent variety, shows up (see
+[goals.md](goals.md)).
+
+Side notes for later:
+
+- `tiers` ran for 20 rounds, beyond the 3 to 6 round maps in
+  `GroupTieredSwissPairing`, so MPE's tiered Swiss must extend or replace
+  those maps. Within-group rank spread narrows from about 50 places in early
+  rounds to about 14 by round 15, consistent with tiers that tighten.
+- In both events, game index order follows standings (higher-scoring groups
+  get lower game indexes in 70 to 100 percent of adjacent pairs).
+
+## API facts confirmed from real responses
+
+- The tournament object carries the settings directly: `seeding`,
+  `firstRoundPairing`, `pairing` (seen: `balanced`, `swiss`, `tiers`), `playerOrder`,
+  `playerOrderOpen`, `arenaAssignment` (seen: `balanced`, `category_banks`), `gamesPerRound`, `scoring`, `type`.
+  So the pairing setting **is** exposed, contrary to the earlier note.
+- Arena labels: `arena.tournamentArena.labels` (list of strings). Player
+  labels: `player.tournamentPlayer.labels`.
+- `/api/tournaments/{id}/games` returned all games (up to 720) on the first
+  page with no `meta` block.
+- Games also carry `userIds`, `scorekeeperId` and `suggestions` (with player
+  ids as object keys). The exporter drops these.
