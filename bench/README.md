@@ -14,6 +14,8 @@ Plain PHP 8.3, no dependencies. Run from the repository root.
 | `php bench/label-banks-queue.php <fixture>` | Replays a real Label banks event through a queue model (machines shared within a slot make groups wait) and runs the label prototypes on the same field. |
 | `php bench/check-fast-arena.php` | Checks that the speed-patched greedy arena class makes exactly the same choices as `src/BalancedGreedyArena.php`. |
 | `php bench/check-fair-pairing.php` | Checks `src/BalancedGreedyPairingFair.php`: same cost as the parent, same groups when the new rule can't apply, and a 3-player spread of at most 1 over random events. |
+| `php bench/checkbox.php [--seeds=5] [--md=out.md]` | The "Combined algorithm (experimental)" checkbox: today's class against `BalancedGreedyPlayerArenaPairing` (with and without the arena patch and fair pairing) and the default path ([docs/upstream/checkbox-benchmark.md](../docs/upstream/checkbox-benchmark.md)). About 2 minutes. |
+| `php bench/check-checkbox.php [--cases=2000]` | Checks `src/BalancedGreedyPlayerArenaPairing.php`: equal to the two greedy classes called by hand, and its invariants (everyone placed once, no machine twice per group or per game, no group without a free machine) on random events. |
 | `php bench/replay.php fixtures/mpe/tournament-<id>.json` | Replays a real event and compares MPE's actual choices with each class ([docs/mpe-replay-findings.md](../docs/mpe-replay-findings.md)). |
 
 `--configs=baseline,greedy_arena,greedy_arena_fast,greedy_arena_spread,fair3,legacy,random` (label configurations: `label_banks_lanes`, `label_banks_staggered`, `label_rounds_arena`, `label_rounds_planned`, `label_rounds_mixed`) picks the
@@ -39,6 +41,7 @@ Files:
   `BalancedGreedyArena` (same choices).
 - `lib/BalancedGreedyArenaSpread.php`: speed variant plus a tie-breaker
   toward the least-played machine (the proposed upstream behavior).
+- `lib/BalancedPlayerArenaPairingUpstream.php`: upstream `cfa66a9` copy of `BalancedPlayerArenaPairing`, renamed, so the benchmark can run what the checkbox runs today.
 - `lib/LabelPlanner.php`: plans each player's label for a single-game round (the IFPA rule); pairing then runs once per label.
 - `lib/LabelArenas.php`: `LabelBalancedArena` (arena-only label choice, for comparison). Label banks in lanes (default) and staggered mode live in `src/LabelBanksArena.php`; the simulator runs both with the least-used tie-breaker class.
 - `baselines/`: checked-in results. Results from different machines are not

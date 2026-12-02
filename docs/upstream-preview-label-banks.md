@@ -1,5 +1,8 @@
 # Preview: Label banks in lanes upstream (not sent)
 
+> **Now PR 3 in [upstream-proposal.md](upstream-proposal.md)**, separate and
+> after PR 1: [upstream/pr3-label-banks.patch](upstream/pr3-label-banks.patch).
+
 This is a **preview for the project owner only**. Nothing goes upstream until
 the owner has reviewed it (see [mpe-access-rules.md](mpe-access-rules.md)).
 It shows what a pull request to `haugstrup/tournamentutils` would contain if
@@ -47,7 +50,7 @@ slot (the three real Label banks events, 236037, 275183 and 286840).
 
 ## What the pull request would add
 
-[upstream-preview-label-banks.diff](upstream-preview-label-banks.diff),
+[upstream/pr3-label-banks.patch](upstream/pr3-label-banks.patch),
 3 files, all additions. Applies cleanly to upstream `cfa66a9`; the upstream
 suite plus the new tests pass.
 

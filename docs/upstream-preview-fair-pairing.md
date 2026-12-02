@@ -1,5 +1,11 @@
 # Preview: fairer 3-player groups for "Balanced pairing" (not sent)
 
+> **Now PR 2 in [upstream-proposal.md](upstream-proposal.md)**, proposed only
+> after PR 1 has been used:
+> [upstream/pr2-fair-pairing.patch](upstream/pr2-fair-pairing.patch). Its
+> first use is as the pairing step of the PR 1 class (a one-line change);
+> making it what "Balanced pairing" calls is optional and later.
+
 This is a **preview for the project owner only**. Per
 [mpe-access-rules.md](mpe-access-rules.md), nothing goes upstream until the owner
 has reviewed it. The other previews are
@@ -130,7 +136,7 @@ change depends on:
 
 ## Draft message to the author
 
-> Hi Andreas, another one from the benchmarking: `BalancedGreedyPairing`
+> Hi, another one from the benchmarking: `BalancedGreedyPairing`
 > sometimes gives a player 3 three-player groups while another gets 1 in
 > small leagues, and late arrivals get 3-player groups several rounds in a
 > row to catch up. I have a subclass, `BalancedGreedyPairingFair`, with the

@@ -1,3 +1,22 @@
+From 8fad9c91f788529bab039151e487f700955dcb7a Mon Sep 17 00:00:00 2001
+From: Tommy Vernieri <330198+tommyvernieri@users.noreply.github.com>
+Date: Wed, 2 Dec 2026 23:53:11 +0000
+Subject: [PATCH] Add LabelBanksArena: Label banks in lanes
+
+Arena assignment for Label banks. Every group keeps the director's label
+order, so every game slot is on one label as the round view needs. When a
+label has fewer machines than groups, groups that share a machine in one
+slot share one in every slot (a lane), so they flow like a pipeline instead
+of queueing again at every game. Uses BalancedGreedyArena per slot. New
+file only.
+---
+ src/LabelBanksArena.php       | 192 ++++++++++++++++++++++++++++++++++
+ tests/LabelBanksArenaTest.php | 160 ++++++++++++++++++++++++++++
+ tests/autoload.php            |   1 +
+ 3 files changed, 353 insertions(+)
+ create mode 100644 src/LabelBanksArena.php
+ create mode 100644 tests/LabelBanksArenaTest.php
+
 diff --git a/src/LabelBanksArena.php b/src/LabelBanksArena.php
 new file mode 100644
 index 0000000..0fbb062
@@ -363,7 +382,7 @@ index 0000000..e5e8531
 +    }
 +}
 diff --git a/tests/autoload.php b/tests/autoload.php
-index ec0416b..4f954d3 100644
+index 77e1c00..97d8656 100644
 --- a/tests/autoload.php
 +++ b/tests/autoload.php
 @@ -11,6 +11,7 @@ require_once 'src/GlickoCalculator.php';
@@ -374,3 +393,6 @@ index ec0416b..4f954d3 100644
  require_once 'src/RandomOptimizer.php';
  require_once 'src/RoundRobinPairing.php';
  require_once 'src/SingleEliminationBracket.php';
+-- 
+2.43.0
+

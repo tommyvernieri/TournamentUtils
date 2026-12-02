@@ -164,7 +164,7 @@ round (5 times on the worst round) for multi-game rounds in larger events,
 and it leaves a few more machines unplayed. With the patch, it is faster
 than the baseline in every case measured and uses machines more evenly than
 the baseline. The full patch is
-[upstream-preview-greedy-arena.diff](upstream-preview-greedy-arena.diff);
+[upstream/pr1-checkbox.patch](upstream/pr1-checkbox.patch) (second commit);
 `bench/check-fast-arena.php` style checks confirm the patched file makes the
 same choices as `bench/lib/BalancedGreedyArenaSpread.php` (1,000 random
 cases), and the existing `BalancedGreedyArenaTest` passes against it. A preview is in

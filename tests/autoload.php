@@ -19,3 +19,4 @@ require_once 'src/SlaughterPairing.php';
 require_once 'src/WCSGroups.php';
 require_once 'src/BalancedGreedyPairingFair.php';
 require_once 'src/BalancedGreedyPairingMix.php';
+require_once 'src/BalancedGreedyPlayerArenaPairing.php';

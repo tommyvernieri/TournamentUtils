@@ -230,6 +230,9 @@ class BalancedGreedyPairingFair extends BalancedGreedyPairing
                 $full_seats += $size;
             }
         }
+        // With 1 or 2 players the parent makes one group of 3 that isn't
+        // full; only the players present take its seats.
+        $short_seats = min($short_seats, $player_count);
 
         $role = [];   // id => 'must' | 'may' | 'not'
         $may_left = 0;

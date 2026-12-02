@@ -220,4 +220,20 @@ class BalancedGreedyPairingFairTest extends TestCase
             }
         }
     }
+
+    public function test_one_or_two_players_make_one_group_without_warnings()
+    {
+        foreach ([1, 2, 3] as $count) {
+            $list = [];
+            for ($i = 1; $i <= $count; $i++) {
+                $list[$i] = $i;
+            }
+            $groups = (new BalancedGreedyPairingFair($list, [], 4, [1 => 1]))->build()['groups'];
+            $this->assertSame([array_values($list)], array_map(function ($g) {
+                sort($g);
+
+                return $g;
+            }, $groups));
+        }
+    }
 }
