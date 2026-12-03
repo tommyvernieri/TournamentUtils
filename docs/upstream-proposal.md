@@ -393,11 +393,8 @@ this heading instead of describing the default.
 
 ## UI mockups
 
-Low-fidelity text mockups, laid out like the current MPE windows: a title,
-radio options each with a name and a one-line description, then
-**Learn more**, **Cancel** and **Update**. `(*)` is the selected option,
-`( )` an unselected one, `[x]` a ticked box. Changed or new text is marked
-with `◀ new` or `◀ changed`.
+Low-fidelity text mockups, laid out like the current MPE windows. `[x]` is
+a ticked box, and changed text is marked with `◀ changed`.
 
 ### Main proposal
 
