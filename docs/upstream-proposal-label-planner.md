@@ -181,7 +181,11 @@ real work.
    group, with the free machines, the history and the labels but no group
    labels, works the grouping out from the players' counts (one game per
    round, so they haven't changed) and picks a free machine from it, or
-   leaves the game waiting if none is free. In 12,413 random checks the
+   leaves the game waiting if none is free. When the director assigns a
+   machine and none is free, MPE today says "No arena was available. Enter
+   results for matches in progress or add more arenas to the tournament."
+   With groupings on, the message could name the grouping ("add more
+   arenas with label 'Old'"). In 12,413 random checks the
    grouping it works out always kept the rule (in 2,582 it chose a
    different grouping than the plan that the players also needed, which is
    just as good). The director can still pick any machine by hand. This
