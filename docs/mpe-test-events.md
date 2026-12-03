@@ -63,11 +63,14 @@ round fairly often; the separate classes never do (0 of 40 group-rounds in
 
 ## Assumption 4: how does a waiting group get its machine?
 
-**Mostly answered, no need to run Event C.** The owner confirmed a waiting
-game shows an Arena button and gets a machine only when the director clicks
-it and picks "Automatically pick arena", "Any <label> arena" or a specific
-machine. One automatic pick in 287112 fits `ArenaSelector`. The rest of this
-section is kept for reference.
+**Answered by Event C (test event 287186).** A waiting game gets a machine
+only when the director clicks its **Assign arena** button and picks
+"Automatically pick arena", "Any <label> arena" or a specific machine. In
+287186 three waiting groups were assigned one at a time with 4 machines
+free, and every pick fits `ArenaSelector`. The first pick rules out
+`BalancedArena`'s cost (it would have picked a different machine). Details
+in [mpe-replay-findings.md](mpe-replay-findings.md#test-event-287186-how-a-waiting-group-gets-its-machine).
+The setup below is kept for reference.
 
 In 287025 we saw that when a round starts while machines are busy, some
 groups wait with no machine. We think MPE later gives each waiting game a
@@ -77,7 +80,7 @@ picked at random, else the one the group has played least.
 The catch: if only one machine is free when the waiting game gets its
 machine, every method picks that one, so the test tells us nothing. We need
 a moment with a waiting game and **at least two free machines**, where the
-group has played one and not the other.
+group has played one and not the other. Steps 4 to 7 below set that up.
 
 **Event C**
 
@@ -91,21 +94,29 @@ group has played one and not the other.
 | Matches each round | 1 |
 | Rounds | 5 |
 
-1. Play rounds 1 to 3 normally (all results in), so every player has
-   machine history.
-2. Before starting round 4, set 2 machines to inactive. Then enter results
-   for only 1 of round 3's 4 games, and start round 4. That leaves 1 free
-   machine for 4 groups, so 3 groups wait.
-3. Make two or more machines free at once. Try, in this order, and note
-   which one made MPE hand out a machine:
-   - set both inactive machines back to active (one after the other is
-     fine, but note whether a machine went to a waiting group after the
-     first one);
-   - if nothing happens, look for a button to assign machines to waiting
-     games, and finish two more round-3 games before pressing it.
-4. Export right after the waiting games get machines, then once more at
-   the end of the event. (The export script throttles itself, so two runs
-   are fine.)
+Optional: run it only if we need to tell `ArenaSelector` apart from other
+methods. With 6 machines and 2 set inactive there are 4 active machines,
+and each round has 4 groups.
+
+1. **Rounds 1 and 2.** Start round 1 and enter all 4 results. Do the same
+   for round 2.
+2. **Start round 3**, but don't enter any results yet.
+3. **Set 2 machines inactive.** Pick 2 machines that no round-3 game is on.
+   With 6 machines and 4 games there are always 2 like that. Set them to
+   inactive.
+4. **Finish one round-3 game.** Enter the result for exactly 1 of the 4
+   round-3 games. Leave the other 3 open. This frees 1 machine.
+5. **Start round 4.** Only 1 machine is free, so 1 group gets it and 3 groups
+   wait with no machine. Write down which groups wait.
+6. **Free several machines.** Set the 2 inactive machines back to active,
+   and enter the results for 2 more round-3 games. Leave the last round-3
+   game open. That gives 4 free machines while 3 groups wait. Write down
+   which machines are free.
+7. **Assign the waiting games one at a time.** For each waiting game, click
+   its **Assign arena** button and pick "Automatically pick arena". Write down the
+   machine it got, in order. Don't pick a machine by hand.
+8. **Export now**, then finish the event normally and export again at the
+   end. (The export script throttles itself, so two runs are fine.)
 
 Reading it: for each waiting group we compare the machine it got with the
 free machines at that moment and the group's history. If it got a machine

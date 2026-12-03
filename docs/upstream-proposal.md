@@ -52,7 +52,9 @@ maintainer to correct.
   constructs `BalancedArena`, with the same arguments. The same caveats
   about call sites apply, plus one more: we don't know whether the Arena
   button's "Automatically pick arena" for a waiting game goes through the
-  same call (one observation fits `ArenaSelector`).
+  same call. Its picks in two test events (287112, 287186) fit
+  `ArenaSelector`, a separate class, and one pick in 287186 doesn't fit
+  `BalancedArena`'s cost.
 - *What users would see:* different machines. Far fewer repeat plays of the
   same machine, and plays spread over every machine in the bank, including
   ones that sat unused.

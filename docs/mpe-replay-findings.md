@@ -209,6 +209,56 @@ Each machine MPE picked had the lowest prior plays for the group's players
 of any machine, so MPE does pass arena history to the class. **Both bugs in
 the class are live on MPE**, and MPE passes `amount` = matches per round.
 
+## Test event 287186: how a waiting group gets its machine
+
+Event C from [mpe-test-events.md](mpe-test-events.md): 16 players, 6
+machines, 1 match per round, 5 rounds, Balanced / Balanced. Fixtures:
+`fixtures/mpe-tests/tournament-287186-during-r4.json` (exported right after
+the three picks below) and `fixtures/mpe-tests/tournament-287186.json` (end
+of event).
+
+Round 4 started with 1 machine free (Earthshaker), so group 4 got it and
+groups 1 to 3 waited. Once Dirty Harry, Blackout, Barracora and Disney TRON:
+Legacy were free (Alien Star still busy with a round-3 game), the owner
+clicked **Assign arena**, "Automatically pick arena", for group 2, then
+group 3, then group 1. The games' start times in the export match that
+order.
+
+Every free machine had been played by someone in each waiting group, so
+`ArenaSelector`'s "a machine nobody in the group has played" branch didn't
+come up; each pick tests its least-played branch. For each free machine:
+plays by the group so far, players in the group who had played it, and the
+`BalancedArena` cost (sum of squared plays).
+
+| Pick | Free machine | Plays | Players | `BalancedArena` cost |
+| --- | --- | --- | --- | --- |
+| Group 2 got **Barracora** | Dirty Harry | 2 | 2 | 2 |
+| | Blackout | 3 | 2 | 5 |
+| | **Barracora** | 2 | 1 | 4 |
+| | Disney TRON: Legacy | 2 | 2 | 2 |
+| Group 3 got **Blackout** | Dirty Harry | 2 | 1 | 4 |
+| | **Blackout** | 1 | 1 | 1 |
+| | Disney TRON: Legacy | 2 | 1 | 4 |
+| Group 1 got **Disney TRON: Legacy** | Dirty Harry | 2 | 2 | 2 |
+| | **Disney TRON: Legacy** | 1 | 1 | 1 |
+
+What this shows:
+
+- **Not `BalancedArena`'s cost.** For group 2 it would have picked Dirty
+  Harry or Disney TRON: Legacy (cost 2), not Barracora (cost 4): one player
+  had played Barracora twice.
+- **Fits `ArenaSelector`.** Barracora is tied for fewest plays (2) with
+  Dirty Harry and Disney TRON: Legacy, so a random pick among the three
+  gives it; counting players instead of plays makes it the only choice.
+  Groups 3 and 1 got their machine with the fewest plays, the only choice
+  either way.
+- `BalancedGreedyArena`'s cost would also have picked these three machines,
+  so this event doesn't tell `ArenaSelector` apart from it. That doesn't
+  matter for the proposal: neither class in it is used for this button
+  unless MPE's code routes it through the "Balanced" call, which still needs
+  the author's answer.
+- Counting round 3's unfinished game (Alien Star) or not changes no pick.
+
 ## API facts confirmed from real responses
 
 - The tournament object carries the settings directly: `seeding`,
