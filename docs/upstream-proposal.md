@@ -366,10 +366,12 @@ Label banks keeps its current text and gains a paragraph:
 > have more than one game per round.*
 >
 > An arena counts for a label when it has that label among its labels, so
-> an arena labelled both "Row 1" and "Old" is used for Old games. When a
-> label has fewer arenas than there are groups, the same groups share an
-> arena for each game of the round where possible, so they move through the
-> bank one behind the other.
+> an arena labelled both "Row 1" and "Old" is used for Old games.
+>
+> If a label doesn't have enough arenas for every group, two groups may be
+> given the same arena and take turns playing it. Where possible, the same
+> two groups share an arena in every game of the round, so the second group
+> can simply follow the first from arena to arena.
 
 **Balances across series** stays as it is unless you also use the new
 arena class there.
