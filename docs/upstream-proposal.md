@@ -314,7 +314,7 @@ in that page's layout: each setting is a collapsible section, Player
 pairing options are `####` headings, Arena assignment options are bold
 lines, and the default has "(default)" in its name. Only the options that
 change are shown. Text in *italics* is the page's current wording, kept as
-it is; the rest is new. The new wording is ours and yours to change.
+it is; the rest is new.
 
 ### If the new classes replace the Balanced ones (main proposal)
 

@@ -453,9 +453,8 @@ Suggested changes to
 and [Player & arena labels](https://docs.matchplay.events/additional-features/player-and-arena-labels),
 in those pages' layout: each setting is a collapsible section, options are
 bold lines, and the default has "(default)" in its name. Text in *italics*
-is the current wording, kept as it is; the rest is new. The new wording is
-ours and yours to change, including the setting's name: we've called it
-**Arena groupings** because Match Play calls machines arenas.
+is the current wording, kept as it is; the rest is new. The setting is
+called **Arena groupings** because Match Play calls machines arenas.
 
 ### Main design: a new Arena groupings setting
 
