@@ -287,7 +287,8 @@ class Simulator
                 $t0 = hrtime(true);
                 $planner = new LabelPlanner($r['players'], $plays, $scenario['arenaLabels'], $r['arenas'],
                     Labels::groupings($scenario['arenaLabels']), $pairingCls === 'LabelPlanner' ? [] : $opp,
-                    in_array($pairingCls, ['LabelPlannerProposal', 'LabelPlannerFair'], true) ? $three : []);
+                    in_array($pairingCls, ['LabelPlannerProposal', 'LabelPlannerFair'], true) ? $three : [],
+                    $scenario['groupingWeights'] ?? []);
                 $buckets = $planner->plan();
                 $groups = [];
                 $groupLabel = [];

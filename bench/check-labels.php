@@ -10,7 +10,9 @@
  *     1 game of each other on every label (the planner reports any round
  *     where it had to relax this, and the check counts them);
  *   - players present every round end with equal label counts whenever
- *     their games are a multiple of the number of labels.
+ *     their games are a multiple of the number of labels;
+ *   - every fourth case gives the labels unequal shares (weights 1 to 3):
+ *     players present every round end with counts exactly in that ratio.
  *
  *  LabelBanksArena (Label banks, one game per label each round), both modes
  *   - lanes: every group is on the slot's label, and no machine is shared
@@ -45,18 +47,25 @@ for ($case = 1; $case <= $cases; $case++) {
     mt_srand($case);
     $L = mt_rand(2, 4);
     $labels = array_slice(['NEW', 'MID', 'OLD', 'EM'], 0, $L);
+    $weighted = $case % 4 === 0;
+    $weights = [];
+    foreach ($labels as $l) {
+        $weights[$l] = $weighted ? mt_rand(1, 3) : 1;
+    }
+    $W = array_sum($weights);
     $n = mt_rand(6, 130);
     $groups = (int) ceil($n / 4);
     $arenaLabels = [];
     $id = 100;
     foreach ($labels as $l) {
         // From scarce (about groups / labels) to plentiful.
-        $m = max(1, (int) round($groups / $L * (mt_rand(80, 250) / 100)));
+        // (Weighted: in proportion to the label's share.)
+        $m = max(1, (int) round($groups * $weights[$l] / $W * (mt_rand(80, 250) / 100)));
         for ($i = 0; $i < $m; $i++) {
             $arenaLabels[$id++] = [$l];
         }
     }
-    $nRounds = $L * mt_rand(2, 4);
+    $nRounds = $W * mt_rand(2, $weighted ? 3 : 4);
     $present = [];
     for ($i = 0; $i < $n; $i++) {
         $present[] = "P$i";
@@ -79,7 +88,8 @@ for ($case = 1; $case <= $cases; $case++) {
         // Half the cases also mix opponents, a third balance 3-player groups
         // (same rule checks apply).
         $planner = new LabelPlanner($present, $plays, $arenaLabels, array_keys($arenaLabels),
-            Labels::groupings($arenaLabels), $case % 2 === 0 ? $opp : [], $case % 3 === 0 ? $three : []);
+            Labels::groupings($arenaLabels), $case % 2 === 0 ? $opp : [], $case % 3 === 0 ? $three : [],
+            $weighted ? $weights : []);
         $buckets = $planner->plan();
         $rounds++;
         if ($planner->relaxed > 0) {
@@ -131,6 +141,15 @@ for ($case = 1; $case <= $cases; $case++) {
     $counts = (new LabelPlanner(array_keys($everyRound), $plays, $arenaLabels, [], Labels::groupings($arenaLabels)))->labelCounts($labels);
     $ref = null;
     foreach ($counts as $p => $c) {
+        if ($weighted && ! $eventRelaxed) {
+            foreach ($c as $l => $k) {
+                if ($k * $W !== array_sum($c) * $weights[$l]) {
+                    echo "case $case: label counts not in the ratio ".json_encode($weights).': '.json_encode($c)."\n";
+                    $fail++;
+                    break 2;
+                }
+            }
+        }
         if ($ref === null) {
             $ref = $c;
         } elseif ($c !== $ref && ! $eventRelaxed) {

@@ -202,6 +202,19 @@ function plannerSuite(int $seeds, ?string $only, array &$md, array &$csv): void
     $scenarios = labelScenarios();
     $scenarios[] = Scenario::synthetic('short-30-3labels', ['labelMode' => 'slots', 'players' => 30, 'rounds' => 4,
         'arenas' => ['NEW' => 4, 'MID' => 4, 'OLD' => 4], 'note' => '30 players, 4 machines per label: 3-player groups every round']);
+    // Unequal shares (the director's ratio per grouping), single-game rounds.
+    foreach ([
+        ['w112-48', 48, 12, ['NEW' => 3, 'MID' => 3, 'OLD' => 6], ['NEW' => 1, 'MID' => 1, 'OLD' => 2], []],
+        ['w12-32', 32, 9, ['NEW' => 3, 'OLD' => 6], ['NEW' => 1, 'OLD' => 2], []],
+        ['w32-40', 40, 10, ['NEW' => 6, 'OLD' => 4], ['NEW' => 3, 'OLD' => 2], []],
+        ['w321-54', 54, 12, ['NEW' => 7, 'MID' => 5, 'OLD' => 3], ['NEW' => 3, 'MID' => 2, 'OLD' => 1], []],
+        ['w211-66-churn', 66, 8, ['NEW' => 8, 'MID' => 4, 'OLD' => 4], ['NEW' => 2, 'MID' => 1, 'OLD' => 1], ['late' => [2 => 4], 'drop' => [5 => 3]]],
+    ] as [$name, $n, $rounds, $arenas, $weights, $churn]) {
+        $sc = Scenario::synthetic($name, array_merge(['players' => $n, 'rounds' => $rounds, 'arenas' => $arenas, 'amount' => 1,
+            'note' => "$n players, shares ".implode(':', $weights)], $churn));
+        $sc['groupingWeights'] = $weights;
+        $scenarios[] = $sc;
+    }
     $md[] = '| Event | Config | Label off | Worst gap | Distinct opp | Opp repeats | Machine repeats | Unused machines | 3p spread | Behind 2+ | Waits | Time | ms/round |';
     $md[] = '|'.str_repeat(' --- |', 13);
     foreach ($scenarios as $banks) {

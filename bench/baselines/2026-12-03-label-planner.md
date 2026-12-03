@@ -57,3 +57,30 @@ today = BalancedGreedyPairing + BalancedArena, labels ignored. proposal 1 = Bala
 | short-30-3labels | planner | 0.0 | 1 | 25.6 | 96.4 | 67.2 | 0.0 | 2 | 4.8 | 0.0 | 16.9 | 15.9 |
 | short-30-3labels | both | 0.0 | 1 | 25.2 | 101.9 | 62.2 | 0.0 | 2 | 3.3 | 0.0 | 16.9 | 6.8 |
 
+
+## Unequal shares (director's ratio per grouping)
+
+Added 2026-12-03, same machine, 10 seeds, same columns as the table above. Synthetic single-game events where the director gives each grouping a share (`$grouping_weights`), with machines roughly in proportion to the shares. w112-48: 48 players, 12 rounds, NEW:MID:OLD = 1:1:2 on 3/3/6 machines. w12-32: 32 players, 9 rounds, NEW:OLD = 1:2 on 3/6 machines. w32-40: 40 players, 10 rounds, NEW:OLD = 3:2 on 6/4 machines. w321-54: 54 players, 12 rounds, NEW:MID:OLD = 3:2:1 on 7/5/3 machines. w211-66-churn: 66 players, 8 rounds, NEW:MID:OLD = 2:1:1 on 8/4/4 machines, 4 players join in round 3 and 3 leave in round 6 (their game counts aren't a multiple of 4, so they are within 1 of their share, which shows as Label off). "Label off" counts players whose mix differs from the most common mix among players with the same number of games; with shares, the planner's target mix is the ratio. With equal shares the planner's choices are unchanged (identical plans in 1,377 random rounds).
+
+| Event | Config | Label off | Worst gap | Distinct opp | Opp repeats | Machine repeats | Unused machines | 3p spread | Behind 2+ | Waits | Time | ms/round |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| w112-48 | today | 40.3 | 7 | 35.1 | 22.3 | 145.2 | 0.0 | 0 | 0.0 | 0.0 | 19.0 | 39.9 |
+| w112-48 | proposal 1 | 37.6 | 6 | 35.3 | 17.6 | 93.6 | 0.0 | 0 | 0.0 | 0.0 | 19.0 | 8.1 |
+| w112-48 | planner | 0.0 | 1 | 34.3 | 41.4 | 114.8 | 0.0 | 0 | 0.0 | 0.0 | 19.0 | 25.5 |
+| w112-48 | both | 0.0 | 1 | 34.3 | 40.0 | 109.7 | 0.0 | 0 | 0.0 | 0.0 | 19.0 | 5.8 |
+| w12-32 | today | 19.6 | 5 | 25.4 | 25.7 | 66.7 | 0.0 | 0 | 0.0 | 0.0 | 12.4 | 26.7 |
+| w12-32 | proposal 1 | 16.8 | 4 | 25.3 | 26.5 | 48.6 | 0.0 | 0 | 0.0 | 0.0 | 12.4 | 4.9 |
+| w12-32 | planner | 0.0 | 1 | 24.9 | 34.1 | 56.3 | 0.0 | 0 | 0.0 | 0.0 | 12.4 | 15.8 |
+| w12-32 | both | 0.0 | 1 | 24.8 | 34.9 | 54.2 | 0.0 | 0 | 0.0 | 0.0 | 12.4 | 4.3 |
+| w32-40 | today | 24.2 | 7 | 29.1 | 18.9 | 96.5 | 0.0 | 0 | 0.0 | 0.0 | 15.1 | 29.8 |
+| w32-40 | proposal 1 | 23.2 | 5 | 29.3 | 13.8 | 67.9 | 0.0 | 0 | 0.0 | 0.0 | 15.1 | 5.9 |
+| w32-40 | planner | 0.0 | 1 | 28.9 | 22.8 | 79.6 | 0.0 | 0 | 0.0 | 0.0 | 15.1 | 18.0 |
+| w32-40 | both | 0.0 | 1 | 28.9 | 23.0 | 76.7 | 0.0 | 0 | 0.0 | 0.0 | 15.1 | 3.9 |
+| w321-54 | today | 45.1 | 7 | 34.5 | 5.0 | 123.0 | 0.0 | 2 | 0.9 | 0.0 | 19.0 | 40.4 |
+| w321-54 | proposal 1 | 43.8 | 6 | 34.5 | 5.2 | 55.0 | 0.0 | 1 | 0.0 | 0.0 | 19.0 | 8.6 |
+| w321-54 | planner | 0.0 | 1 | 34.0 | 17.4 | 75.3 | 0.0 | 3 | 11.4 | 4.0 | 21.7 | 28.1 |
+| w321-54 | both | 0.0 | 1 | 34.0 | 17.7 | 70.5 | 0.0 | 1 | 0.0 | 4.0 | 22.2 | 7.4 |
+| w211-66-churn | today | 51.7 | 7 | 22.6 | 0.0 | 41.5 | 0.0 | 1 | 0.0 | 3.0 | 13.2 | 11.7 |
+| w211-66-churn | proposal 1 | 50.8 | 6 | 22.6 | 0.0 | 6.6 | 0.0 | 1 | 0.0 | 3.0 | 13.4 | 1.1 |
+| w211-66-churn | planner | 2.3 | 1 | 22.5 | 0.2 | 15.4 | 0.0 | 2 | 2.1 | 6.0 | 14.8 | 8.4 |
+| w211-66-churn | both | 2.4 | 1 | 22.5 | 1.8 | 11.1 | 0.0 | 2 | 0.6 | 5.9 | 14.8 | 3.4 |

@@ -18,7 +18,10 @@ part.
 
 The IFPA machine-grouping rule, as we understand it: over the whole event,
 every player plays the same number of games on each machine grouping (for
-example New, Mid and Old). Round and order don't matter.
+example New, Mid and Old) as every other player. Round and order don't
+matter, and the groupings don't have to be played equally: a director can
+choose, say, 5 New and 10 Old games per player, as long as every player
+gets that mix.
 
 In MPE today, as far as we can tell, the only setting that keeps this rule
 is Label banks, which needs rounds of several games with one game per
@@ -37,7 +40,7 @@ come before pairing.
 ## The proposal
 
 **One pull request that adds one class, `LabelPlanner`, and changes no
-existing file.** ~910 lines with comments, plus tests.
+existing file.** ~1,020 lines with comments, plus tests.
 
 For one single-game round, it decides which grouping each player plays.
 MPE would then pair each grouping's players with the pairing class it uses
@@ -54,6 +57,7 @@ grouping, given only that grouping's free machines).
 | `$grouping_labels` | **New.** The labels the director names as groupings, for example `['New', 'Mid', 'Old']` | No: MPE has no such setting today |
 | `$previously_matched` (optional) | Opponent history, as the pairing classes take it | Yes (pairing) |
 | `$three_player_group_counts` (optional) | 3-player groups so far, as the pairing classes take them | Yes (pairing) |
+| `$grouping_weights` (optional) | **New.** Each grouping's share, in whole numbers, for example `['New' => 1, 'Old' => 2]` for one New game per two Old. Default: equal shares | No: part of the new setting |
 
 It returns `[grouping => [player ids]]`, or `[]` when no grouping labels
 are given, in which case MPE would generate the round as it does today.
@@ -70,8 +74,26 @@ labels: a machine belongs to the first of its own labels that is a grouping
 that aren't groupings are ignored, and a machine with no grouping label is
 left out of planned rounds.
 
+### Equal or unequal shares
+
+By default every grouping gets the same share. The director can instead
+give each grouping a share as a ratio (New 1, Old 2). We suggest a ratio
+rather than a target count such as "5 New, 10 Old", because a ratio still
+works when an event ends early or a player arrives late and plays fewer
+games. MPE could let the director enter counts and turn them into a ratio.
+
+The planner keeps each player at or below their share at every point: a
+player's target for a grouping after t games is weight × t ÷ total weight,
+rounded up, and they only play the groupings they are furthest below. Once
+a player's games are a multiple of the total weight (3 for 1:2), their
+counts are exactly in the ratio. With equal shares this is the same rule as
+before, and the planner makes exactly the same plans (checked on 1,377
+random rounds). Each grouping needs machines roughly in proportion to its
+share, or more groups wait for a machine.
+
 This is new work on MPE's side: a place in event setup to name the
-groupings, storage for it, and decisions on edge cases (see below). It is
+groupings and their shares, storage for it, and decisions on edge cases
+(see below). It is
 also what keeps the feature from changing any event whose director hasn't
 asked for it.
 
@@ -80,11 +102,12 @@ asked for it.
 We can't see MPE's code, so this is our best understanding. Each item is
 real work.
 
-1. **A director setting naming the grouping labels**, off by default.
-   Event setup, storage and validation. Open questions: what to do with a grouping that has no machines, whether to allow a machine
-   with two grouping labels (the class uses the first in the machine's own
-   order; refusing it at setup may be clearer), and whether the same
-   setting should also feed Label banks' slot order.
+1. **A director setting naming the grouping labels and, optionally, their
+   shares**, off by default. Event setup, storage and validation. Open
+   questions: what to do with a grouping that has no machines, whether to
+   allow a machine with two grouping labels (the class uses the first in
+   the machine's own order; refusing it at setup may be clearer), and
+   whether the same setting should also feed Label banks' slot order.
 2. **A planning step in round generation**, for single-game rounds when
    groupings are set: call the planner, then the pairing class once per
    grouping, then the arena class once per grouping with that grouping's
@@ -103,10 +126,11 @@ real work.
    round. Head-to-head, other group sizes and multi-game rounds aren't
    covered; Label banks remains the way to keep the rule with multi-game
    rounds.
-5. **Event length.** Exact equality needs each player's games to be a
-   multiple of the number of groupings. Until then counts are within 1 of
-   each other. MPE might want to warn when the configured rounds don't
-   allow exact equality. Optional.
+5. **Event length.** Exact counts need each player's games to be a
+   multiple of the number of groupings (or, with shares, of the total
+   weight). Until then counts are within 1 of each other (or of the
+   share). MPE might want to warn when the configured rounds don't allow
+   exact counts. Optional.
 6. **Hand edits and late changes.** The planner works from the machines
    players actually played (`arena_plays`), not from its own earlier plans,
    so late arrivals, withdrawals and hand-moved players are planned from
@@ -133,6 +157,14 @@ results. "Planner" below is the planner (with the optional history and
   round each player's counts are within 1 of each other, so an event that
   stops early is still close. Today's single-game rounds: 21 to 58 players
   off per event.
+- **Unequal shares work too.** In five synthetic events with shares of
+  1:1:2, 1:2, 3:2, 3:2:1 and 2:1:1, every player present for the whole
+  event ended exactly in the ratio (today: 20 to 52 players off per
+  event). The costs are the same kind as with equal shares: in the
+  48-player, 1:1:2 event, repeat meetings rose from 22 to 41. Waits for a
+  machine rose in two events (3:2:1: from 0 to 4 groups per event, 14%
+  longer in the time model; 2:1:1 with arrivals and departures: from 3 to
+  6, 12% longer).
 - **Nothing new in the round view.** Each round has one game per group,
   and groups on different groupings in the same round is how single-game
   rounds already look.
@@ -184,8 +216,8 @@ results. "Planner" below is the planner (with the optional history and
 - **Independent code.** The two pull requests share no code and change no
   existing file. Each patch applies to upstream `cfa66a9` on its own and on
   top of the other, in either order, and the full suite passes in all
-  four states (85 tests upstream, 113 with the first, 93 with the planner,
-  121 with both).
+  four states (85 tests upstream, 113 with the first, 95 with the planner,
+  123 with both).
 - **Independent decisions.** The planner calls no new class: it works with
   `BalancedGreedyPairing` and `BalancedArena` as they are. The first
   proposal doesn't need the planner.
@@ -209,8 +241,10 @@ results. "Planner" below is the planner (with the optional history and
 
 ## Evidence
 
-- **Unit tests** (`tests/LabelPlannerTest.php`, 8 tests): a whole 48-player
-  event ending with equal counts, within 1 after every round; every player
+- **Unit tests** (`tests/LabelPlannerTest.php`, 10 tests): a whole 48-player
+  event ending with equal counts, within 1 after every round; a 42-player
+  event with shares 1:1:2 ending exactly in the ratio, never above a share
+  after any round; equal weights planning exactly as no weights; every player
   in exactly one grouping with a size that splits into groups of 4 and 3;
   only named groupings count, with notes, locations, several labels per
   machine, plain-string labels and stray spaces; machines without a
@@ -219,11 +253,12 @@ results. "Planner" below is the planner (with the optional history and
   a 3-player group (a case where unbalanced planning fails 14 of 20 seeds).
 - **Random-input checks** (`php bench/check-labels.php`): 300 random events
   (6 to 130 players, 2 to 4 groupings, scarce to plentiful machines, some
-  with arrivals and departures, with and without the optional inputs).
-  Every player placed once in a valid size, final counts equal: 0
-  failures. 4 of 2,798 rounds had no clean plan (all 17 players, 4
-  groupings, one machine for some groupings) and allowed 3 or 4 players
-  one game ahead, which later rounds evened out.
+  with arrivals and departures, with and without the optional inputs, and
+  every fourth event with random shares of 1 to 3 per grouping). Every
+  player placed once in a valid size, final counts equal (or exactly in
+  the ratio): 0 failures. 4 of 3,243 rounds had no clean plan (all 17
+  players, 4 groupings, one machine for some groupings) and allowed 3 or 4
+  players one game ahead, which later rounds evened out.
 - **Benchmarks:** `php bench/run.php --suite=planner` (the table above),
   `--suite=labels` and `--suite=labelspeed`
   ([label-arena-results.md](label-arena-results.md)).
@@ -278,13 +313,14 @@ evaluated side by side. A combined first message:
 
 ## Draft pull request description
 
-> **Add LabelPlanner: equal games per machine grouping in single-game rounds**
+> **Add LabelPlanner: same games per machine grouping in single-game rounds**
 >
 > One new class and no existing file changes.
 >
 > For one single-game round, `LabelPlanner` decides which grouping (arena
 > label) each player plays, so that over the event every player plays the
-> same number of games on each grouping, as the IFPA rule asks. The caller
+> same number of games on each grouping as every other player, as the
+> IFPA rule asks. The caller
 > then pairs each grouping's players with the usual pairing class and
 > picks machines within the grouping with the usual arena class.
 >
@@ -295,6 +331,10 @@ evaluated side by side. A combined first message:
 > - A player only plays a grouping they've played least, so counts stay
 >   within 1 after every round and are equal once games are a multiple of
 >   the number of groupings.
+> - Optional shares per grouping (for example 1 New : 2 Old): a player
+>   only plays the groupings they are furthest below their share on, and
+>   counts are exactly in the ratio once games are a multiple of the total
+>   weight. Equal shares plan exactly as before.
 > - Optional opponent history and 3-player counts (the arrays the pairing
 >   classes take) reduce repeat meetings and keep 3-player groups even.
 > - Groups of 4 (with 3-player groups), one game per round.
@@ -307,7 +347,7 @@ evaluated side by side. A combined first message:
 > [the proposal](https://github.com/tommyvernieri/TournamentUtils/blob/master/docs/upstream-proposal-label-planner.md),
 > with [what I know and assume about how MPE uses this library](https://github.com/tommyvernieri/TournamentUtils/blob/master/docs/upstream-mpe-assumptions.md).
 >
-> **Testing:** `vendor/bin/phpunit` (93 tests with this PR, no existing
+> **Testing:** `vendor/bin/phpunit` (95 tests with this PR, no existing
 > test changed). In my fork,
 > [`bench/check-labels.php`](https://github.com/tommyvernieri/TournamentUtils/blob/master/bench/check-labels.php)
 > checks 300 random events and

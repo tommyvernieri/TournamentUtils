@@ -108,6 +108,71 @@ class LabelPlannerTest extends TestCase
         }
     }
 
+    public function test_unequal_shares_end_in_the_directors_ratio()
+    {
+        mt_srand(3);
+        $grouping = ['New', 'Mid', 'Old'];
+        $weights = ['New' => 1, 'Mid' => 1, 'Old' => 2];
+        // Machines roughly in proportion to the shares.
+        $labels = [];
+        foreach (['New' => [100, 3], 'Mid' => [200, 3], 'Old' => [300, 6]] as $label => [$base, $count]) {
+            for ($i = 1; $i <= $count; $i++) {
+                $labels[$base + $i] = [$label];
+            }
+        }
+        $players = $this->players(42);
+        $plays = [];
+
+        // 8 single-game rounds: everyone plays New twice, Mid twice, Old 4 times.
+        for ($round = 0; $round < 8; $round++) {
+            $planner = new LabelPlanner($players, $plays, $labels, array_keys($labels), $grouping, [], [], $weights);
+            $buckets = $planner->plan();
+            $this->assertSame(0, $planner->relaxed);
+
+            foreach ($buckets as $label => $ps) {
+                $this->assertTrue(LabelPlanner::validSize(count($ps)), "bucket $label has ".count($ps).' players');
+                $groups = (new BalancedGreedyPairing(array_combine($ps, $ps), [], 4, []))->build()['groups'];
+                $machines = array_keys(array_filter($labels, fn ($ls) => $ls[0] === $label));
+                foreach (array_values($groups) as $gi => $group) {
+                    $arena = $machines[$gi % count($machines)];
+                    foreach ($group as $p) {
+                        $plays[$p][$arena] = ($plays[$p][$arena] ?? 0) + 1;
+                    }
+                }
+            }
+
+            // Nobody is ever above their share: after t games, at most
+            // ceil(weight * t / 4) on each label.
+            $check = new LabelPlanner($players, $plays, $labels, [], $grouping);
+            $t = $round + 1;
+            foreach ($this->counts($check, $grouping) as $p => $c) {
+                foreach ($c as $label => $n) {
+                    $this->assertLessThanOrEqual((int) ceil($weights[$label] * $t / 4), $n, "player $p, $label after round $round");
+                }
+            }
+        }
+
+        $check = new LabelPlanner($players, $plays, $labels, [], $grouping);
+        foreach ($this->counts($check, $grouping) as $p => $c) {
+            $this->assertEquals(['Mid' => 2, 'New' => 2, 'Old' => 4], $c, "player $p");
+        }
+    }
+
+    public function test_equal_weights_plan_exactly_as_no_weights()
+    {
+        $labels = $this->arenas(3);
+        $players = $this->players(37);
+        $plays = [];
+        foreach ($players as $p) {
+            $plays[$p][100 + $p % 3 + 1] = 1;
+        }
+        mt_srand(4);
+        $a = (new LabelPlanner($players, $plays, $labels, array_keys($labels), ['New', 'Mid', 'Old']))->plan();
+        mt_srand(4);
+        $b = (new LabelPlanner($players, $plays, $labels, array_keys($labels), ['New', 'Mid', 'Old'], [], [], ['New' => 2, 'Mid' => 2, 'Old' => 2]))->plan();
+        $this->assertSame($a, $b);
+    }
+
     public function test_only_grouping_labels_count_and_a_machine_can_carry_several_labels()
     {
         $labels = [

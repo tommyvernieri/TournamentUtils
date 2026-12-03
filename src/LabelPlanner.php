@@ -14,12 +14,21 @@ namespace haugstrup\TournamentUtils;
  * history) and assigns machines within the label with the usual arena
  * class, given only that label's free machines.
  *
- * The rule it keeps: a player may only play a label they have played least
- * so far (their "needs"). So after every round each player's label counts
- * are within 1 of each other, every player with the same number of games has
- * the same counts up to 1, and once a player's games are a multiple of the
- * number of labels their counts are exactly equal. If an event stops early,
- * nobody is more than one game off.
+ * The rule it keeps: a player may only play a label they are furthest
+ * behind on (their "needs"). With equal shares (the default) that is the
+ * label they have played least, so after every round each player's label
+ * counts are within 1 of each other, and once a player's games are a
+ * multiple of the number of labels their counts are exactly equal. If an
+ * event stops early, nobody is more than one game off.
+ *
+ * Unequal shares: the IFPA rule asks that every player gets the same mix,
+ * not that the labels are played equally. $grouping_weights gives each
+ * label a share in whole numbers, for example ['New' => 1, 'Old' => 2] for
+ * one New game per two Old games. A player's target for a label after t+1
+ * games is ceil(weight * (t + 1) / total weight), and they may only play
+ * the labels furthest below their target. While the plan keeps that rule,
+ * no player goes above a target, so once a player's games are a multiple of
+ * the total weight (3 here) their counts are exactly in the ratio.
  *
  * Grouping labels: machines carry labels for many reasons (notes such as
  * "EB Off", locations such as "Row 2", several labels on one machine such as
@@ -38,7 +47,7 @@ namespace haugstrup\TournamentUtils;
  *
  *   $planner = new LabelPlanner($players, $arena_plays, $arena_labels,
  *       $available_arenas, $grouping_labels, $previously_matched,
- *       $three_player_group_counts);
+ *       $three_player_group_counts, $grouping_weights);
  *   $buckets = $planner->plan();   // [label => [player ids]], or [] without grouping labels
  */
 class LabelPlanner
@@ -63,6 +72,13 @@ class LabelPlanner
 
     /** The labels the director names as machine groupings, for example ['New', 'Mid', 'Old']. */
     public $grouping_labels = [];
+
+    /**
+     * Optional share of each grouping label, in whole numbers ([label =>
+     * weight], for example ['New' => 1, 'Old' => 2]). Labels not listed
+     * weigh 1, so the default is equal shares.
+     */
+    public $grouping_weights = [];
 
     // Optional: opponent history as the pairing classes take it
     // ([player => [opponent, opponent, ...]], one entry per game). When
@@ -100,7 +116,8 @@ class LabelPlanner
         $available_arenas,
         $grouping_labels = [],
         $previously_matched = [],
-        $three_player_groups = []
+        $three_player_groups = [],
+        $grouping_weights = []
     ) {
         $this->players = array_values($players);
         $this->arena_plays = $arena_plays;
@@ -109,6 +126,36 @@ class LabelPlanner
         $this->grouping_labels = array_values(array_unique(array_map(fn ($l) => trim((string) $l), $grouping_labels)));
         $this->previously_matched = $previously_matched;
         $this->three_player_groups = $three_player_groups;
+        foreach ($grouping_weights as $l => $w) {
+            $this->grouping_weights[trim((string) $l)] = max(1, (int) round($w));
+        }
+    }
+
+    /**
+     * How far each label is from the player's most-needed label: 0 for the
+     * labels they may play (furthest below target), 1 for one game less
+     * needed, and so on. With equal weights this is count - min(counts).
+     *
+     * @param  array  $c  [label => games so far], over the event's labels
+     */
+    public function levels(array $c): array
+    {
+        $t = array_sum($c);
+        $W = 0;
+        foreach ($c as $l => $_) {
+            $W += $this->grouping_weights[$l] ?? 1;
+        }
+        $d = [];
+        foreach ($c as $l => $n) {
+            $w = $this->grouping_weights[$l] ?? 1;
+            $d[$l] = intdiv($w * ($t + 1) + $W - 1, $W) - $n;
+        }
+        $max = max($d);
+        foreach ($d as $l => $x) {
+            $d[$l] = $max - $x;
+        }
+
+        return $d;
     }
 
     /** Machines available this round per grouping label. */
@@ -193,7 +240,7 @@ class LabelPlanner
         $this->label_counts = $counts;
         $this->rankMemo = [];
 
-        // Tier 0: labels at the player's minimum. Tier 1 adds min + 1, and
+        // Tier 0: the player's most-needed labels. Tier 1 adds the next level, and
         // tier 2 is every label: used only if tier 0 can't be grouped.
         foreach ([0, 1, 2] as $tier) {
             $allowed = $this->allowedMasks($counts, $labels, $tier);
@@ -206,15 +253,15 @@ class LabelPlanner
         return [$labels[0] => $this->players];
     }
 
-    /** Allowed label mask per player: labels within $tier of the player's minimum. */
+    /** Allowed label mask per player: labels within $tier of the player's most-needed. */
     protected function allowedMasks(array $counts, array $labels, int $tier): array
     {
         $allowed = [];
         foreach ($counts as $p => $c) {
-            $min = min($c);
+            $lv = $this->levels($c);
             $mask = 0;
             foreach ($labels as $j => $l) {
-                if ($tier === 2 || $c[$l] <= $min + $tier) {
+                if ($tier === 2 || $lv[$l] <= $tier) {
                     $mask |= 1 << $j;
                 }
             }
@@ -233,7 +280,7 @@ class LabelPlanner
      *
      * @return array [[score, [size per label]], ...]
      */
-    protected function rank(array $types, array $cap, int $L, int $radius = 6): array
+    protected function rank(array $types, array $cap, int $L, int $radius = 6, ?array $pressure = null): array
     {
         $n = 0;
         $sig = [];
@@ -242,16 +289,18 @@ class LabelPlanner
             $sig[$mask] = count($ps);
         }
         ksort($sig);
-        $key = $radius.':'.json_encode($sig);
+        $key = $radius.':'.json_encode($sig).($pressure === null ? '' : ':'.json_encode(array_map(fn ($x) => round($x, 3), $pressure)));
         if (isset($this->rankMemo[$key])) {
             return $this->rankMemo[$key];
         }
         $full = (1 << $L) - 1;
 
         // Demand pressure per label: a player who could play k labels adds
-        // 1/k to each. Bucket sizes near this keep the field's needs even.
-        $w = array_fill(0, $L, 0.0);
-        foreach ($types as $mask => $ps) {
+        // 1/k to each (or, with unequal shares, in proportion to how many
+        // games of each they still need this cycle; see pressure()). Bucket
+        // sizes near this keep the field's needs even.
+        $w = $pressure ?? array_fill(0, $L, 0.0);
+        foreach ($pressure === null ? $types : [] as $mask => $ps) {
             $k = self::bits($mask);
             for ($j = 0; $j < $L; $j++) {
                 if ($mask & (1 << $j)) {
@@ -315,10 +364,58 @@ class LabelPlanner
         usort($scored, fn ($a, $b) => $a[0] <=> $b[0]);
         if (! $scored && $radius < $n) {
             // Nothing near the targets: search every size.
-            $scored = $this->rank($types, $cap, $L, $n);
+            $scored = $this->rank($types, $cap, $L, $n, $pressure);
         }
 
         return $this->rankMemo[$key] = $scored;
+    }
+
+    /**
+     * Demand pressure per label with unequal shares, or null with equal
+     * shares (rank() then uses 1/k per allowed label). Each player adds to
+     * their allowed labels in proportion to the games of each they still
+     * need to reach the end of their current cycle (total weight games), so
+     * labels with a larger share are played earlier in the cycle instead of
+     * piling up at its end.
+     */
+    /** Whether the event's labels have unequal shares. */
+    protected function unequal(array $counts): bool
+    {
+        $ws = [];
+        foreach (array_keys(reset($counts) ?: []) as $l) {
+            $ws[$this->grouping_weights[$l] ?? 1] = true;
+        }
+
+        return count($ws) > 1;
+    }
+
+    protected function pressure(array $counts, array $allowed, array $labels): ?array
+    {
+        if (! $this->unequal($counts)) {
+            return null;
+        }
+        $L = count($labels);
+        $w = array_fill(0, $L, 0.0);
+        foreach ($allowed as $p => $mask) {
+            $c = $counts[$p];
+            $W = 0;
+            foreach ($c as $l => $_) {
+                $W += $this->grouping_weights[$l] ?? 1;
+            }
+            $k = intdiv(array_sum($c), $W) + 1;
+            $rem = [];
+            foreach ($labels as $j => $l) {
+                if ($mask & (1 << $j)) {
+                    $rem[$j] = max(1, ($this->grouping_weights[$l] ?? 1) * $k - $c[$l]);
+                }
+            }
+            $sum = array_sum($rem);
+            foreach ($rem as $j => $r) {
+                $w[$j] += $r / $sum;
+            }
+        }
+
+        return $w;
     }
 
     /** Label counts after the players in $buckets play their bucket's label. */
@@ -350,8 +447,9 @@ class LabelPlanner
     protected function chainOk(array $counts, array $labels, array $cap, int $depth): bool
     {
         $L = count($labels);
-        $types = self::typesOf($this->allowedMasks($counts, $labels, 0));
-        foreach (array_slice($this->rank($types, $cap, $L), 0, 4) as [$score, $sizes]) {
+        $allowed = $this->allowedMasks($counts, $labels, 0);
+        $types = self::typesOf($allowed);
+        foreach (array_slice($this->rank($types, $cap, $L, 6, $this->pressure($counts, $allowed, $labels)), 0, 4) as [$score, $sizes]) {
             for ($try = 0; $try < 3; $try++) {
                 $fill = $this->fill($types, $sizes, $L, $try > 0);
                 if ($fill === null) {
@@ -381,7 +479,7 @@ class LabelPlanner
     {
         $L = count($labels);
         $types = self::typesOf($allowed);
-        $scored = $this->rank($types, $cap, $L);
+        $scored = $this->rank($types, $cap, $L, 6, $this->pressure($counts, $allowed, $labels));
         if (! $scored) {
             return null;
         }
@@ -390,7 +488,18 @@ class LabelPlanner
         // Only small fields need it: with many players per label, every
         // label's demand is a size that groups easily.
         $depth = 0;
-        if ($tier === 0 && count($allowed) < 16 * $L) {
+        if ($tier === 0 && $this->unequal($counts)) {
+            // Unequal shares: a cycle is total-weight rounds long, and a
+            // label with a small share can end it with too few players in
+            // any field size, so look to the end of every player's cycle.
+            foreach ($counts as $c) {
+                $W = 0;
+                foreach ($c as $l => $_) {
+                    $W += $this->grouping_weights[$l] ?? 1;
+                }
+                $depth = max($depth, $W - 1 - array_sum($c) % $W);
+            }
+        } elseif ($tier === 0 && count($allowed) < 16 * $L) {
             foreach ($allowed as $mask) {
                 $depth = max($depth, self::bits($mask) - 1);
             }
@@ -485,8 +594,7 @@ class LabelPlanner
 
         $key = [];
         foreach ($counts as $p => $c) {
-            $min = min($c);
-            $key[$p] = implode(',', array_map(fn ($x) => $x - $min, $c));
+            $key[$p] = implode(',', $this->levels($c));
         }
         // Per bucket: players of each class.
         $n = [];
@@ -560,10 +668,9 @@ class LabelPlanner
     {
         $key = [];
         foreach ($counts as $p => $c) {
-            $min = min($c);
             // Same needs and, after balanceShort(), the same short class, so
             // a swap changes neither the plan nor who can play short.
-            $key[$p] = implode(',', array_map(fn ($x) => $x - $min, $c)).'/'.($this->shortClass[$p] ?? 0);
+            $key[$p] = implode(',', $this->levels($c)).'/'.($this->shortClass[$p] ?? 0);
         }
         $where = [];
         foreach ($buckets as $j => $ps) {
@@ -797,10 +904,10 @@ class LabelPlanner
             foreach ($ps as $p) {
                 $c = $counts[$p];
                 $c[$labels[$j]]++;
-                $min = min($c);
+                $lv = $this->levels($c);
                 $need = [];
                 foreach ($labels as $jj => $l) {
-                    if ($c[$l] === $min) {
+                    if ($lv[$l] === 0) {
                         $need[] = $jj;
                     }
                 }
@@ -825,7 +932,11 @@ class LabelPlanner
      */
     protected function repair(array $buckets, array $counts, array $labels): array
     {
-        $off = fn ($p, $j) => $counts[$p][$labels[$j]] > min($counts[$p]) ? 1 : 0;
+        $lv = [];
+        foreach ($counts as $p => $c) {
+            $lv[$p] = $this->levels($c);
+        }
+        $off = fn ($p, $j) => $lv[$p][$labels[$j]] > 0 ? 1 : 0;
         $improved = true;
         while ($improved) {
             $improved = false;
@@ -860,7 +971,7 @@ class LabelPlanner
         $r = 0;
         foreach ($buckets as $j => $ps) {
             foreach ($ps as $p) {
-                if ($counts[$p][$labels[$j]] > min($counts[$p])) {
+                if ($this->levels($counts[$p])[$labels[$j]] > 0) {
                     $r++;
                 }
             }
