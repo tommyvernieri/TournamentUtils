@@ -342,6 +342,10 @@ instead. This one is for sending the first proposal alone.
 >   faster. It can optionally take this event's standings to even out
 >   opponent strength for a narrower strength of schedule.
 >
+> Together, a round's pairing and machines take 2.8 ms instead of 9.8 for
+> 16 players, and 1.5 ms instead of 649 for 256 players with 3 games per
+> round.
+>
 > I know adopting either would mean testing on your side and possibly
 > changes I can't see, so I've written up what I think it would involve,
 > what players would notice (including one trade-off), how I tested it,
