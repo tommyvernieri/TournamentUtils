@@ -600,7 +600,8 @@ evaluated side by side. A combined first message:
 > - Only the labels the caller names as groupings count (labels also hold
 >   notes and locations, and a machine can carry several). A machine
 >   belongs to the first of its labels that is a grouping. With no
->   grouping labels it plans nothing.
+>   grouping labels, the round is paired and given machines exactly as
+>   "Balanced" pairing and arenas do today (a unit test checks this).
 > - A player only plays a grouping they've played least, so counts stay
 >   within 1 after every round and are equal once games are a multiple of
 >   the number of groupings.
