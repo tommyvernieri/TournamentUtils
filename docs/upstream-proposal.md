@@ -375,7 +375,8 @@ series of two commits against upstream `cfa66a9`, arena class first (one
 per class, each with its tests and one `require_once` line in
 `tests/autoload.php`). To review it as a branch:
 `git checkout cfa66a9 && git am docs/upstream/proposal.patch`. The full
-suite passes after each commit.
+suite passes after each commit (101 tests with the arena class, 113 with
+both), and with the pairing commit alone on `cfa66a9` (97 tests).
 
 The fork's own copies are `src/BalancedGreedyArenaFair.php` and
 `src/BalancedGreedyPairingFair.php`. Background on each piece:

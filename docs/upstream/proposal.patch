@@ -1,42 +1,746 @@
-From 0b42388b33f2ac17d13acf90cb65145f548e3ddd Mon Sep 17 00:00:00 2001
+From 5ad49940964365cac1e15d109525a2ef44ea60a1 Mon Sep 17 00:00:00 2001
 From: Tommy Vernieri <330198+tommyvernieri@users.noreply.github.com>
-Date: Thu, 3 Dec 2026 02:19:36 +0000
-Subject: [PATCH 1/2] Add BalancedGreedyPairingFair: fair 3-player groups,
+Date: Thu, 3 Dec 2026 06:11:16 +0000
+Subject: [PATCH 1/2] Add BalancedGreedyArenaFair: faster, every machine used,
+ optional Label banks
+
+A new class with the same constructor arguments and return shape as
+BalancedGreedyArena (and BalancedArena). No existing file changes. It
+doesn't depend on the pairing class in the next commit.
+
+* Speed: each (group, arena) cost and each player's play total are
+  computed once per build() instead of in every iteration, and skip lists
+  are hash lookups. This alone picks the same arenas as
+  BalancedGreedyArena.
+* Among arenas with the same cost for a group, the least-played one in the
+  event wins (ties stay random), so every machine gets used. Usage is
+  summed from $arena_plays.
+* Optional 5th and 6th arguments for Label banks: each arena's labels and
+  the label for each game of the round. Every group plays the labels in
+  that order. A machine counts for a label when it has that label anywhere
+  in its list, and labels not in the 6th argument (notes, locations) are
+  ignored. When a label has fewer machines than groups, the same groups
+  share a machine for every game of the round where the machine counts
+  allow.
+
+solution(), cost_for_selection() and build() follow BalancedGreedyArena's
+code line by line, so comparing each with the parent's shows the changes.
+---
+ src/BalancedGreedyArenaFair.php       | 335 ++++++++++++++++++++++++++
+ tests/BalancedGreedyArenaFairTest.php | 309 ++++++++++++++++++++++++
+ tests/autoload.php                    |   1 +
+ 3 files changed, 645 insertions(+)
+ create mode 100644 src/BalancedGreedyArenaFair.php
+ create mode 100644 tests/BalancedGreedyArenaFairTest.php
+
+diff --git a/src/BalancedGreedyArenaFair.php b/src/BalancedGreedyArenaFair.php
+new file mode 100644
+index 0000000..01c19f3
+--- /dev/null
++++ b/src/BalancedGreedyArenaFair.php
+@@ -0,0 +1,335 @@
++<?php
++
++namespace haugstrup\TournamentUtils;
++
++require_once 'BalancedGreedyArena.php';
++
++/**
++ * BalancedGreedyArena, faster, spreading plays over every machine, and with
++ * optional Label banks.
++ *
++ * Same constructor arguments, skip_list, cost function and return shape as
++ * BalancedGreedyArena. The differences:
++ *
++ * - Speed: each (group, arena) cost and each player's total plays are
++ *   computed once per build() and reused by every iteration, and the skip
++ *   lists are hash lookups. On its own this picks the same arenas as
++ *   BalancedGreedyArena.
++ * - Every machine gets used: among arenas with the same cost for a group,
++ *   the one played least so far in the event wins (ties stay random). Usage
++ *   is summed from $arena_plays, so there is no new input.
++ * - Optional Label banks (5th and 6th arguments): give each arena's labels
++ *   and the director's label for each game of the round, and every group
++ *   plays one game per label in that order (see build_label_banks()).
++ *   Without them the class does plain arena assignment.
++ *
++ * solution(), cost_for_selection() and build() follow the parent's code line
++ * by line, so comparing each with the parent's shows only these changes.
++ */
++class BalancedGreedyArenaFair extends BalancedGreedyArena
++{
++    /**
++     * Optional, for Label banks: [arena_id => label] or
++     * [arena_id => [label, ...]]. An arena counts for a slot label when it
++     * carries it in any position; labels not named in $slot_labels (notes,
++     * locations) are ignored.
++     */
++    public $arena_labels = [];
++
++    /**
++     * Optional, for Label banks: the director's label for each game of the
++     * round, in order (for example ['NEW', 'MID', 'OLD']). When given, it
++     * replaces $amount and the skip list isn't used.
++     */
++    public $slot_labels = [];
++
++    private $cost_cache = [];
++
++    private $play_totals = [];
++
++    private $skip_set = [];
++
++    // Plays per arena so far in the event (all players), for the tie-breaker.
++    private $arena_usage = [];
++
++    public function __construct(
++        $groups,
++        $available_arenas,
++        $amount = 1,
++        $arena_plays = [],
++        $arena_labels = [],
++        $slot_labels = []
++    ) {
++        parent::__construct($groups, $available_arenas, $amount, $arena_plays);
++        $this->arena_labels = $arena_labels;
++        $this->slot_labels = array_values($slot_labels);
++    }
++
++    public function solution($input)
++    {
++        $solution = [];
++
++        // A group must not get the same arena twice in a round.
++        $group_skiplist = [];
++
++        // Plays handed out in this round's earlier game slots.
++        $round_usage = [];
++
++        for ($i = 0; $i < $this->amount; $i++) {
++            // Shuffle the list of arenas and groups to get a fresh
++            // starting point for each iteration
++            $arenas = $this->shuffle($input['available_arenas']);
++
++            // Least-played arenas first, so that among arenas with the same
++            // cost the least-played one wins and every machine gets used.
++            // The sort is stable, so equally played arenas stay in random order.
++            usort($arenas, fn ($a, $b) => (($this->arena_usage[$a] ?? 0) + ($round_usage[$a] ?? 0))
++                <=> (($this->arena_usage[$b] ?? 0) + ($round_usage[$b] ?? 0)));
++
++            $group_keys = $this->shuffle(array_keys($input['groups']));
++
++            // For each group find the lowest cost arena
++            $subsolution = [
++                'arenas' => [],
++                'cost' => 0,
++            ];
++            foreach ($group_keys as $group_index) {
++                // If there are no more arenas available, bail out early
++                if (count($arenas) < 1) {
++                    continue;
++                }
++
++                // If this entry is in the skip list, skip it
++                if (isset($this->skip_set[$group_index.','.$i])) {
++                    continue;
++                }
++
++                // Go through each of the available arenas and find the one
++                // with the lowest cost.
++                $best_cost = 0;
++                $best_cost_delta = 0;
++                $best_arena = null;
++                $best_arena_index = null;
++                foreach ($arenas as $arena_index => $arena) {
++
++                    if (isset($group_skiplist[$group_index][$arena])) {
++                        continue;
++                    }
++
++                    $current_cost = $this->cost_cache[$group_index][$arena]
++                        ??= $this->cost_for_selection($input['groups'][$group_index], $arena);
++                    $current_cost_delta = $current_cost - $subsolution['cost'];
++
++                    // Strictly better only, so the least-played of the
++                    // equal-cost arenas (the first one, after the sort) wins.
++                    if ($best_arena === null || $current_cost_delta < $best_cost_delta) {
++                        $best_arena = $arena;
++                        $best_arena_index = $arena_index;
++                        $best_cost = $current_cost;
++                        $best_cost_delta = $current_cost_delta;
++
++                        // If the current cost is zero, no need to look at more groups
++                        // No other group can do better
++                        if ($current_cost === 0) {
++                            break;
++                        }
++                    }
++                }
++
++                if ($best_arena !== null) {
++                    $group_skiplist[$group_index][$best_arena] = true;
++                    $round_usage[$best_arena] = ($round_usage[$best_arena] ?? 0) + count($input['groups'][$group_index]);
++                }
++
++                $subsolution['arenas'][$group_index] = $best_arena;
++                $subsolution['cost'] = $subsolution['cost'] + $best_cost;
++
++                // Remove the chosen arena from the list of available arenas
++                unset($arenas[$best_arena_index]);
++            }
++            $solution[] = $subsolution;
++        }
++
++        return $solution;
++    }
++
++    public function cost_for_selection($group, $arena)
++    {
++        $cost = 0;
++        foreach ($group as $player_id) {
++            if (isset($this->arena_plays[$player_id]) && isset($this->arena_plays[$player_id][$arena])) {
++                $own = $this->arena_plays[$player_id][$arena];
++                $cost = $cost + pow($own, 2);
++
++                // Add additional cost for each previously played arena
++                // that's been played more than once. This is to avoid
++                // a player getting multiple repeat arenas before other
++                // players get their first repeat. That is the player's
++                // total plays on every other arena, computed once per build.
++                $total = $this->play_totals[$player_id]
++                    ??= array_sum(array_filter($this->arena_plays[$player_id], fn ($c) => $c > 0));
++                $cost += $total - ($own > 0 ? $own : 0);
++            }
++        }
++
++        return $cost;
++    }
++
++    public function build()
++    {
++        if ($this->slot_labels) {
++            return $this->build_label_banks();
++        }
++
++        // The history does not change during a build, so each player's
++        // total plays and each (group, arena) cost are computed once and
++        // reused by every iteration.
++        $this->cost_cache = [];
++        $this->play_totals = [];
++        $this->skip_set = array_flip($this->skip_list);
++        $this->arena_usage = [];
++        foreach ($this->arena_plays as $plays) {
++            foreach ($plays as $arena => $count) {
++                if ($count > 0) {
++                    $this->arena_usage[$arena] = ($this->arena_usage[$arena] ?? 0) + $count;
++                }
++            }
++        }
++
++        $result = $this->solve([
++            'groups' => $this->groups,
++            'available_arenas' => $this->available_arenas,
++        ]);
++        $groups = [];
++
++        // We need to return an array where the index is the group index
++        // and the value is an array of selected arenas for that group
++        foreach ($this->groups as $group_index => $current_group) {
++            $groups[$group_index] = [];
++            foreach ($result['solution'] as $subsolution) {
++                if (! empty($subsolution['arenas'][$group_index])) {
++                    $groups[$group_index][] = $subsolution['arenas'][$group_index];
++                } else {
++                    $groups[$group_index][] = null;
++                }
++            }
++        }
++
++        ksort($groups);
++
++        return ['cost' => $result['cost'], 'groups' => $groups];
++    }
++
++    /**
++     * Label banks: every group plays one game per slot label, in the
++     * director's order, so in each game all groups are on the same label (as
++     * the round view shows it) and every player gets the same games per
++     * label.
++     *
++     * Within a slot, arenas come from this class's plain assignment over that
++     * label's machines, with the round's earlier slots added to the history
++     * so a group doesn't repeat a machine across slots.
++     *
++     * When a label has fewer machines than groups, groups share machines in
++     * fixed lanes: the group at position i (in one random order kept for the
++     * whole round) is in lane i mod k for every label with k machines. Groups
++     * that share a machine in one game share one in the next game too and
++     * move through the bank one behind the other, instead of queueing again
++     * at every game. Each lane's machine is picked for all its players
++     * together.
++     *
++     * Returns ['cost' => int, 'groups' => [group_index => [arena per game]],
++     * 'labels' => [group_index => [label per game]]]. An arena is null only
++     * when the slot's label has no free machine.
++     */
++    public function build_label_banks()
++    {
++        $slot_count = count($this->slot_labels);
++
++        $by_label = [];
++        foreach (array_unique($this->slot_labels) as $label) {
++            $by_label[$label] = [];
++        }
++        foreach ($this->available_arenas as $arena) {
++            foreach ($this->labels_of($arena) as $label) {
++                if (isset($by_label[$label])) {
++                    $by_label[$label][] = $arena;
++                }
++            }
++        }
++
++        $keys = array_keys($this->groups);
++        $order = $keys;
++        shuffle($order);
++        $position = array_flip($order);
++
++        $arenas = [];
++        $labels = [];
++        foreach ($keys as $group_index) {
++            $arenas[$group_index] = array_fill(0, $slot_count, null);
++            $labels[$group_index] = $this->slot_labels;
++        }
++
++        $plays = $this->arena_plays;
++        $cost = 0;
++        foreach ($this->slot_labels as $slot => $label) {
++            $groups = $this->groups;
++            $machines = $by_label[$label] ?? [];
++            if (! $machines || ! $groups) {
++                continue;
++            }
++
++            $k = count($machines);
++            $lane_of = [];
++            if ($k >= count($groups)) {
++                // A machine for every group.
++                $units = $groups;
++                foreach ($keys as $group_index) {
++                    $lane_of[$group_index] = $group_index;
++                }
++            } else {
++                $units = [];
++                foreach ($keys as $group_index) {
++                    $lane = $position[$group_index] % $k;
++                    $lane_of[$group_index] = $lane;
++                    foreach ($groups[$group_index] as $player_id) {
++                        $units[$lane][] = $player_id;
++                    }
++                }
++            }
++
++            $step = new self($units, $machines, 1, $plays);
++            $step->iterations = $this->iterations;
++            $result = $step->build();
++            $cost += $result['cost'];
++            foreach ($keys as $group_index) {
++                $arenas[$group_index][$slot] = $result['groups'][$lane_of[$group_index]][0] ?? null;
++            }
++
++            // Later slots see this slot's games in the history.
++            foreach ($groups as $group_index => $players) {
++                $arena = $arenas[$group_index][$slot];
++                if ($arena === null) {
++                    continue;
++                }
++                foreach ($players as $player_id) {
++                    $plays[$player_id][$arena] = ($plays[$player_id][$arena] ?? 0) + 1;
++                }
++            }
++        }
++
++        ksort($arenas);
++        ksort($labels);
++
++        return ['cost' => $cost, 'groups' => $arenas, 'labels' => $labels];
++    }
++
++    /** All labels of an arena, trimmed, without duplicates. */
++    public function labels_of($arena)
++    {
++        $labels = $this->arena_labels[$arena] ?? [];
++        $labels = is_array($labels) ? $labels : [$labels];
++
++        return array_values(array_unique(array_map(fn ($l) => trim((string) $l), $labels)));
++    }
++}
+diff --git a/tests/BalancedGreedyArenaFairTest.php b/tests/BalancedGreedyArenaFairTest.php
+new file mode 100644
+index 0000000..1e906d4
+--- /dev/null
++++ b/tests/BalancedGreedyArenaFairTest.php
+@@ -0,0 +1,309 @@
++<?php
++
++use haugstrup\TournamentUtils\BalancedGreedyArenaFair;
++use PHPUnit\Framework\TestCase;
++
++/**
++ * The first tests are BalancedGreedyArenaTest's, run on this class (same
++ * behavior without labels). The rest cover Label banks.
++ */
++class BalancedGreedyArenaFairTest extends TestCase
++{
++    public function test_assigns_arena_to_every_group()
++    {
++        $groups = [
++            [1, 2, 3, 4],
++            [5, 6, 7, 8],
++            [9, 10, 11, 12],
++        ];
++        $arenas = [90, 91, 92, 93, 94, 95];
++        $amount = 1;
++
++        $builder = new BalancedGreedyArenaFair($groups, $arenas, $amount, []);
++        $solution = $builder->build();
++        foreach ($solution['groups'] as $group) {
++            $this->assertEquals(count($group), $amount);
++            $this->assertContainsOnly('integer', $group);
++        }
++        $this->assertEquals(count($solution['groups']), count($groups));
++        $this->assertEquals($solution['cost'], 0);
++    }
++
++    public function test_does_not_assign_to_skip_list_entry()
++    {
++        $groups = [
++            [1, 2, 3, 4],
++            [5, 6, 7, 8],
++            [9, 10, 11, 12],
++        ];
++        $arenas = [90, 91, 92, 93, 94, 95, 96, 97, 98, 99];
++        $amount = 3;
++
++        $builder = new BalancedGreedyArenaFair($groups, $arenas, $amount, []);
++        $builder->skip_list = ['1,1'];
++        $solution = $builder->build();
++        $this->assertEquals($solution['groups'][1][1], null);
++        $this->assertEquals(count($solution['groups']), count($groups));
++        $this->assertEquals($solution['cost'], 0);
++    }
++
++    public function test_assigns_arena_only_once()
++    {
++        $groups = [
++            [1, 2, 3, 4],
++            [5, 6, 7, 8],
++            [9, 10, 11, 12],
++        ];
++        $arenas = [90, 91];
++        $amount = 1;
++
++        $builder = new BalancedGreedyArenaFair($groups, $arenas, $amount, []);
++        $solution = $builder->build();
++
++        $used_arenas = [];
++        foreach ($solution['groups'] as $group) {
++            $used_arenas[] = $group[0];
++        }
++        sort($used_arenas);
++        $this->assertEquals($used_arenas, [null, 90, 91]);
++
++        $this->assertEquals(count($solution['groups']), count($groups));
++        $this->assertEquals($solution['cost'], 0);
++    }
++
++    public function test_assigns_arena_once_per_amount()
++    {
++        $groups = [
++            [1, 2, 3, 4],
++            [5, 6, 7, 8],
++            [9, 10, 11, 12],
++        ];
++        $arenas = [90, 91];
++        $amount = 2;
++
++        $builder = new BalancedGreedyArenaFair($groups, $arenas, $amount, []);
++        $solution = $builder->build();
++
++        $first_used_arenas = [];
++        $second_used_arenas = [];
++        foreach ($solution['groups'] as $group) {
++            $first_used_arenas[] = $group[0];
++            $second_used_arenas[] = $group[1];
++        }
++        sort($first_used_arenas);
++        sort($second_used_arenas);
++        $this->assertEquals($first_used_arenas, [null, 90, 91]);
++        $this->assertEquals($second_used_arenas, [null, 90, 91]);
++
++        $this->assertEquals(count($solution['groups']), count($groups));
++        $this->assertEquals($solution['cost'], 0);
++    }
++
++    public function test_does_not_assign_same_arena_more_than_once_to_group()
++    {
++        $groups = [
++            [1, 2, 3, 4],
++        ];
++        $arenas = [90, 91, 92, 93];
++        $arena_plays = [
++            // player 1 has played everything except 93
++            1 => [90 => 1, 91 => 2, 92 => 2],
++        ];
++        $amount = 2;
++
++        $builder = new BalancedGreedyArenaFair($groups, $arenas, $amount, $arena_plays);
++        $solution = $builder->build();
++
++        $sorted = $solution['groups'][0];
++        sort($sorted);
++
++        $this->assertEquals($sorted, [90, 93]);
++        $this->assertEquals($solution['cost'], 5);
++    }
++
++    public function test_calculates_cost_with_no_previous_plays()
++    {
++        $arena_plays = [];
++        $builder = new BalancedGreedyArenaFair([], [], 1, $arena_plays);
++        $cost = $builder->cost_for_selection([1, 2, 3, 4], 90);
++        $this->assertEquals(0, $cost);
++    }
++
++    public function test_calculates_cost_with_previous_plays()
++    {
++        $arena_plays = [
++            1 => [90 => 1],
++            3 => [90 => 2],
++        ];
++        $builder = new BalancedGreedyArenaFair([], [], 1, $arena_plays);
++        $cost = $builder->cost_for_selection([1, 2, 3, 4], 90);
++        $this->assertEquals(5, $cost);
++    }
++
++    public function test_calculates_cost_with_other_previous_plays()
++    {
++        $arena_plays = [
++            1 => [90 => 1],
++            4 => [90 => 2, 91 => 2, 92 => 1],
++        ];
++        $builder = new BalancedGreedyArenaFair([], [], 1, $arena_plays);
++        $cost = $builder->cost_for_selection([1, 2, 3, 4], 90);
++        $this->assertEquals(8, $cost);
++    }
++
++    // Label banks
++
++    /** 4 machines each for NEW (100s), MID (200s) and OLD (300s). */
++    private function arenas(int $perLabel): array
++    {
++        $labels = [];
++        foreach (['NEW' => 100, 'MID' => 200, 'OLD' => 300] as $label => $base) {
++            for ($i = 1; $i <= $perLabel; $i++) {
++                $labels[$base + $i] = [$label];
++            }
++        }
++
++        return $labels;
++    }
++
++    private function groups(int $count): array
++    {
++        $groups = [];
++        for ($g = 0; $g < $count; $g++) {
++            $groups[] = [4 * $g + 1, 4 * $g + 2, 4 * $g + 3, 4 * $g + 4];
++        }
++
++        return $groups;
++    }
++
++    public function test_every_group_plays_each_label_once()
++    {
++        $labels = $this->arenas(4);
++        $result = (new BalancedGreedyArenaFair($this->groups(12), array_keys($labels), 1, [], $labels, ['NEW', 'MID', 'OLD']))->build();
++
++        $this->assertCount(12, $result['groups']);
++        foreach ($result['groups'] as $g => $arenas) {
++            $this->assertCount(3, $arenas);
++            $played = array_map(fn ($a) => $labels[$a][0], $arenas);
++            sort($played);
++            $this->assertEquals(['MID', 'NEW', 'OLD'], $played);
++            $this->assertEquals(array_map(fn ($a) => $labels[$a][0], $arenas), $result['labels'][$g]);
++        }
++    }
++
++    public function test_default_keeps_one_label_per_game_for_every_group()
++    {
++        $labels = $this->arenas(4);
++        $result = (new BalancedGreedyArenaFair($this->groups(12), array_keys($labels), 1, [], $labels, ['NEW', 'MID', 'OLD']))->build();
++
++        foreach ($result['groups'] as $g => $arenas) {
++            $this->assertEquals(['NEW', 'MID', 'OLD'], array_map(fn ($a) => $labels[$a][0], $arenas));
++            $this->assertEquals(['NEW', 'MID', 'OLD'], $result['labels'][$g]);
++        }
++    }
++
++    public function test_short_labels_are_shared_in_lanes()
++    {
++        // 12 groups, 4 machines per label: each machine takes 3 groups per
++        // game, and the groups that share a NEW machine also share their MID
++        // and OLD machines, so they move through the bank together.
++        $labels = $this->arenas(4);
++        $result = (new BalancedGreedyArenaFair($this->groups(12), array_keys($labels), 1, [], $labels, ['NEW', 'MID', 'OLD']))->build();
++
++        $lanes = [];
++        foreach ($result['groups'] as $g => $arenas) {
++            $lanes[implode(',', $arenas)][] = $g;
++        }
++        $this->assertCount(4, $lanes);
++        foreach ($lanes as $members) {
++            $this->assertCount(3, $members);
++        }
++        for ($slot = 0; $slot < 3; $slot++) {
++            $used = array_count_values(array_map(fn ($arenas) => $arenas[$slot], $result['groups']));
++            $this->assertCount(4, $used);
++            $this->assertEquals(3, max($used));
++        }
++    }
++
++    public function test_plentiful_labels_keep_the_directors_order()
++    {
++        $labels = $this->arenas(12);
++        $result = (new BalancedGreedyArenaFair($this->groups(12), array_keys($labels), 1, [], $labels, ['NEW', 'MID', 'OLD']))->build();
++
++        foreach ($result['labels'] as $order) {
++            $this->assertEquals(['NEW', 'MID', 'OLD'], $order);
++        }
++    }
++
++    public function test_shares_evenly_when_a_label_is_too_small()
++    {
++        // 9 groups; NEW and MID have 4 machines, OLD only 2.
++        $labels = $this->arenas(4);
++        unset($labels[303], $labels[304]);
++
++        foreach (['lanes'] as $mode) {
++            $result = (new BalancedGreedyArenaFair($this->groups(9), array_keys($labels), 1, [], $labels, ['NEW', 'MID', 'OLD']))->build();
++
++            foreach ($result['groups'] as $arenas) {
++                $this->assertNotContains(null, $arenas);
++            }
++            for ($slot = 0; $slot < 3; $slot++) {
++                $byLabel = [];
++                foreach ($result['groups'] as $arenas) {
++                    $a = $arenas[$slot];
++                    $byLabel[$labels[$a][0]][$a] = ($byLabel[$labels[$a][0]][$a] ?? 0) + 1;
++                }
++                foreach ($byLabel as $label => $counts) {
++                    $this->assertLessThanOrEqual(1, max($counts) - min($counts), "$mode slot $slot: $label sharing should be even");
++                }
++            }
++        }
++    }
++
++    public function test_avoids_machines_the_group_already_played()
++    {
++        $labels = $this->arenas(4);
++        $groups = [[1, 2, 3, 4]];
++        $plays = [];
++        foreach ([1, 2, 3, 4] as $p) {
++            $plays[$p] = [101 => 1, 102 => 1, 103 => 1, 201 => 1];
++        }
++        $result = (new BalancedGreedyArenaFair($groups, array_keys($labels), 1, $plays, $labels, ['NEW', 'MID', 'OLD']))->build();
++
++        $this->assertEquals(104, $result['groups'][0][0]);
++        $this->assertNotEquals(201, $result['groups'][0][1]);
++    }
++
++    public function test_accepts_plain_string_labels_and_keeps_group_keys()
++    {
++        $labels = [11 => 'A', 12 => 'A', 21 => 'B', 22 => 'B'];
++        $groups = [5 => [1, 2, 3], 7 => [4, 5, 6]];
++        $result = (new BalancedGreedyArenaFair($groups, array_keys($labels), 1, [], $labels, ['A', 'B']))->build();
++
++        $this->assertEquals([5, 7], array_keys($result['groups']));
++        foreach ($result['groups'] as $arenas) {
++            $this->assertEquals(['A', 'B'], array_map(fn ($a) => $labels[$a], $arenas));
++        }
++    }
++
++    public function test_machine_counts_for_a_slot_label_in_any_position_and_other_labels_are_ignored()
++    {
++        // "R1 Old, Old, R1": shown as "R1 Old", grouped as "Old". Notes and
++        // locations ("EB Off", "Annex") are not groupings.
++        $labels = [
++            1 => ['R1 New', 'New', 'R1'],
++            2 => ['EB Off', 'New'],
++            3 => ['R1 Old', 'Old', 'R1'],
++            4 => ['Annex', 'Old'],
++            5 => ['Annex'],
++        ];
++        $result = (new BalancedGreedyArenaFair([[11, 12, 13, 14], [21, 22, 23, 24]], [1, 2, 3, 4, 5], 1, [], $labels, ['New', 'Old']))->build();
++
++        foreach ($result['groups'] as $arenas) {
++            $this->assertContains($arenas[0], [1, 2]);
++            $this->assertContains($arenas[1], [3, 4]);
++        }
++        $this->assertNotSame($result['groups'][0][0], $result['groups'][1][0]);
++        $this->assertNotSame($result['groups'][0][1], $result['groups'][1][1]);
++    }
++}
+diff --git a/tests/autoload.php b/tests/autoload.php
+index ec0416b..987a895 100644
+--- a/tests/autoload.php
++++ b/tests/autoload.php
+@@ -16,3 +16,4 @@ require_once 'src/RoundRobinPairing.php';
+ require_once 'src/SingleEliminationBracket.php';
+ require_once 'src/SlaughterPairing.php';
+ require_once 'src/WCSGroups.php';
++require_once 'src/BalancedGreedyArenaFair.php';
+-- 
+2.43.0
+
+
+From a630ec3fdb76a118504e4c99d69f0e61a2622b4a Mon Sep 17 00:00:00 2001
+From: Tommy Vernieri <330198+tommyvernieri@users.noreply.github.com>
+Date: Thu, 3 Dec 2026 06:11:16 +0000
+Subject: [PATCH 2/2] Add BalancedGreedyPairingFair: fair 3-player groups,
  optional skill mix
 
 A new class with the same constructor arguments and return shape as
-BalancedGreedyPairing. No existing file changes, so nothing that calls
-BalancedGreedyPairing today is affected.
+BalancedGreedyPairing. No existing file changes. It doesn't depend on the
+arena class in the previous commit.
 
-* 3-player groups rotate fairly: short-group spots go to the players with
-  the fewest short groups so far, so nobody gets a second one before
-  everyone has had one. Late arrivals are compared by short groups per
-  round played, worked out from the history passed in.
+* 3-player groups rotate fairly: 3-player group spots go to the players
+  with the fewest 3-player groups so far, so nobody gets a second one
+  before everyone has had one. Late arrivals are compared by 3-player
+  groups per round played, worked out from the history passed in.
 * A swap pass after the restarts lowers repeat-opponent cost without
   breaking that rule. Opponent counts are tallied once per build; the cost
   function returns exactly the parent's values.
-* Optional 6th argument $standings (this event's scores only): a second
-  swap pass evens out how strong each player's opponents have been, never
-  at the cost of a repeat opponent or a 3-player group. Without it, no
-  skill mixing.
+* Optional 6th argument $standings (this event's points, points per game
+  or standings position only): a second swap pass evens out how strong
+  each player's opponents have been, never at the cost of a repeat
+  opponent or a 3-player group. Without it, no skill mixing.
 * Trade-off: in small, crowded fields the strict 3-player rule can cost
   extra repeat opponents; $max_spread = 2 relaxes it.
 ---
- src/BalancedGreedyPairingFair.php             | 714 ++++++++++++++++++
+ src/BalancedGreedyPairingFair.php             | 716 ++++++++++++++++++
  .../BalancedGreedyPairingFairSkillMixTest.php | 124 +++
  tests/BalancedGreedyPairingFairTest.php       | 239 ++++++
  tests/autoload.php                            |   1 +
- 4 files changed, 1078 insertions(+)
+ 4 files changed, 1080 insertions(+)
  create mode 100644 src/BalancedGreedyPairingFair.php
  create mode 100644 tests/BalancedGreedyPairingFairSkillMixTest.php
  create mode 100644 tests/BalancedGreedyPairingFairTest.php
 
 diff --git a/src/BalancedGreedyPairingFair.php b/src/BalancedGreedyPairingFair.php
 new file mode 100644
-index 0000000..d10a046
+index 0000000..ba5599e
 --- /dev/null
 +++ b/src/BalancedGreedyPairingFair.php
-@@ -0,0 +1,714 @@
+@@ -0,0 +1,716 @@
 +<?php
 +
 +namespace haugstrup\TournamentUtils;
@@ -111,12 +815,14 @@ index 0000000..d10a046
 +    public $max_spread = 1;
 +
 +    /**
-+     * Optional [player_id => score so far in this event], higher is
-+     * stronger (points, or points per game). Only the order matters. With
-+     * standings, a second swap pass evens out the strength of each player's
-+     * opponents over the event (see mix()). Never pass outside ratings
-+     * (Match Play rating, IFPA rank). Empty (round 1, or not passed): no
-+     * skill mixing.
++     * Optional [player_id => score so far in this event]: points, points
++     * per game, or standings position. Only the order is used, and either
++     * direction works equally well (higher is stronger, or 1 = first
++     * place), because the pass evens out each player's distance from the
++     * middle of the field. With standings, a second swap pass evens out the
++     * strength of each player's opponents over the event (see mix()). Never
++     * pass outside ratings (Match Play rating, IFPA rank). Empty (round 1,
++     * or not passed): no skill mixing.
 +     */
 +    public $standings = [];
 +
@@ -1127,715 +1833,14 @@ index 0000000..6eb74b8
 +    }
 +}
 diff --git a/tests/autoload.php b/tests/autoload.php
-index ec0416b..6fc26f0 100644
---- a/tests/autoload.php
-+++ b/tests/autoload.php
-@@ -16,3 +16,4 @@ require_once 'src/RoundRobinPairing.php';
- require_once 'src/SingleEliminationBracket.php';
- require_once 'src/SlaughterPairing.php';
- require_once 'src/WCSGroups.php';
-+require_once 'src/BalancedGreedyPairingFair.php';
--- 
-2.43.0
-
-
-From ebe3f3f7f74a8d274cb74df29270d88e6b48b56a Mon Sep 17 00:00:00 2001
-From: Tommy Vernieri <330198+tommyvernieri@users.noreply.github.com>
-Date: Thu, 3 Dec 2026 02:19:38 +0000
-Subject: [PATCH 2/2] Add BalancedGreedyArenaFair: faster, every machine used,
- optional Label banks
-
-A new class with the same constructor arguments and return shape as
-BalancedGreedyArena (and BalancedArena). No existing file changes, so
-nothing that calls the existing arena classes today is affected.
-
-* Speed: each (group, arena) cost and each player's play total are
-  computed once per build() instead of in every iteration, and skip lists
-  are hash lookups. This alone picks the same arenas as BalancedGreedyArena.
-* Among arenas with the same cost for a group, the least-played one in the
-  event wins (ties stay random), so every machine gets used. Usage is
-  summed from $arena_plays.
-* Optional 5th and 6th arguments for Label banks: each arena's labels and
-  the director's label for each game. Every group plays the labels in that
-  order; a machine counts for a label it carries in any position, and
-  other labels (notes, locations) are ignored. When a label has fewer
-  machines than groups, groups share machines in fixed lanes.
-
-solution(), cost_for_selection() and build() follow BalancedGreedyArena's
-code line by line, so comparing each with the parent's shows the changes.
----
- src/BalancedGreedyArenaFair.php       | 335 ++++++++++++++++++++++++++
- tests/BalancedGreedyArenaFairTest.php | 309 ++++++++++++++++++++++++
- tests/autoload.php                    |   1 +
- 3 files changed, 645 insertions(+)
- create mode 100644 src/BalancedGreedyArenaFair.php
- create mode 100644 tests/BalancedGreedyArenaFairTest.php
-
-diff --git a/src/BalancedGreedyArenaFair.php b/src/BalancedGreedyArenaFair.php
-new file mode 100644
-index 0000000..01c19f3
---- /dev/null
-+++ b/src/BalancedGreedyArenaFair.php
-@@ -0,0 +1,335 @@
-+<?php
-+
-+namespace haugstrup\TournamentUtils;
-+
-+require_once 'BalancedGreedyArena.php';
-+
-+/**
-+ * BalancedGreedyArena, faster, spreading plays over every machine, and with
-+ * optional Label banks.
-+ *
-+ * Same constructor arguments, skip_list, cost function and return shape as
-+ * BalancedGreedyArena. The differences:
-+ *
-+ * - Speed: each (group, arena) cost and each player's total plays are
-+ *   computed once per build() and reused by every iteration, and the skip
-+ *   lists are hash lookups. On its own this picks the same arenas as
-+ *   BalancedGreedyArena.
-+ * - Every machine gets used: among arenas with the same cost for a group,
-+ *   the one played least so far in the event wins (ties stay random). Usage
-+ *   is summed from $arena_plays, so there is no new input.
-+ * - Optional Label banks (5th and 6th arguments): give each arena's labels
-+ *   and the director's label for each game of the round, and every group
-+ *   plays one game per label in that order (see build_label_banks()).
-+ *   Without them the class does plain arena assignment.
-+ *
-+ * solution(), cost_for_selection() and build() follow the parent's code line
-+ * by line, so comparing each with the parent's shows only these changes.
-+ */
-+class BalancedGreedyArenaFair extends BalancedGreedyArena
-+{
-+    /**
-+     * Optional, for Label banks: [arena_id => label] or
-+     * [arena_id => [label, ...]]. An arena counts for a slot label when it
-+     * carries it in any position; labels not named in $slot_labels (notes,
-+     * locations) are ignored.
-+     */
-+    public $arena_labels = [];
-+
-+    /**
-+     * Optional, for Label banks: the director's label for each game of the
-+     * round, in order (for example ['NEW', 'MID', 'OLD']). When given, it
-+     * replaces $amount and the skip list isn't used.
-+     */
-+    public $slot_labels = [];
-+
-+    private $cost_cache = [];
-+
-+    private $play_totals = [];
-+
-+    private $skip_set = [];
-+
-+    // Plays per arena so far in the event (all players), for the tie-breaker.
-+    private $arena_usage = [];
-+
-+    public function __construct(
-+        $groups,
-+        $available_arenas,
-+        $amount = 1,
-+        $arena_plays = [],
-+        $arena_labels = [],
-+        $slot_labels = []
-+    ) {
-+        parent::__construct($groups, $available_arenas, $amount, $arena_plays);
-+        $this->arena_labels = $arena_labels;
-+        $this->slot_labels = array_values($slot_labels);
-+    }
-+
-+    public function solution($input)
-+    {
-+        $solution = [];
-+
-+        // A group must not get the same arena twice in a round.
-+        $group_skiplist = [];
-+
-+        // Plays handed out in this round's earlier game slots.
-+        $round_usage = [];
-+
-+        for ($i = 0; $i < $this->amount; $i++) {
-+            // Shuffle the list of arenas and groups to get a fresh
-+            // starting point for each iteration
-+            $arenas = $this->shuffle($input['available_arenas']);
-+
-+            // Least-played arenas first, so that among arenas with the same
-+            // cost the least-played one wins and every machine gets used.
-+            // The sort is stable, so equally played arenas stay in random order.
-+            usort($arenas, fn ($a, $b) => (($this->arena_usage[$a] ?? 0) + ($round_usage[$a] ?? 0))
-+                <=> (($this->arena_usage[$b] ?? 0) + ($round_usage[$b] ?? 0)));
-+
-+            $group_keys = $this->shuffle(array_keys($input['groups']));
-+
-+            // For each group find the lowest cost arena
-+            $subsolution = [
-+                'arenas' => [],
-+                'cost' => 0,
-+            ];
-+            foreach ($group_keys as $group_index) {
-+                // If there are no more arenas available, bail out early
-+                if (count($arenas) < 1) {
-+                    continue;
-+                }
-+
-+                // If this entry is in the skip list, skip it
-+                if (isset($this->skip_set[$group_index.','.$i])) {
-+                    continue;
-+                }
-+
-+                // Go through each of the available arenas and find the one
-+                // with the lowest cost.
-+                $best_cost = 0;
-+                $best_cost_delta = 0;
-+                $best_arena = null;
-+                $best_arena_index = null;
-+                foreach ($arenas as $arena_index => $arena) {
-+
-+                    if (isset($group_skiplist[$group_index][$arena])) {
-+                        continue;
-+                    }
-+
-+                    $current_cost = $this->cost_cache[$group_index][$arena]
-+                        ??= $this->cost_for_selection($input['groups'][$group_index], $arena);
-+                    $current_cost_delta = $current_cost - $subsolution['cost'];
-+
-+                    // Strictly better only, so the least-played of the
-+                    // equal-cost arenas (the first one, after the sort) wins.
-+                    if ($best_arena === null || $current_cost_delta < $best_cost_delta) {
-+                        $best_arena = $arena;
-+                        $best_arena_index = $arena_index;
-+                        $best_cost = $current_cost;
-+                        $best_cost_delta = $current_cost_delta;
-+
-+                        // If the current cost is zero, no need to look at more groups
-+                        // No other group can do better
-+                        if ($current_cost === 0) {
-+                            break;
-+                        }
-+                    }
-+                }
-+
-+                if ($best_arena !== null) {
-+                    $group_skiplist[$group_index][$best_arena] = true;
-+                    $round_usage[$best_arena] = ($round_usage[$best_arena] ?? 0) + count($input['groups'][$group_index]);
-+                }
-+
-+                $subsolution['arenas'][$group_index] = $best_arena;
-+                $subsolution['cost'] = $subsolution['cost'] + $best_cost;
-+
-+                // Remove the chosen arena from the list of available arenas
-+                unset($arenas[$best_arena_index]);
-+            }
-+            $solution[] = $subsolution;
-+        }
-+
-+        return $solution;
-+    }
-+
-+    public function cost_for_selection($group, $arena)
-+    {
-+        $cost = 0;
-+        foreach ($group as $player_id) {
-+            if (isset($this->arena_plays[$player_id]) && isset($this->arena_plays[$player_id][$arena])) {
-+                $own = $this->arena_plays[$player_id][$arena];
-+                $cost = $cost + pow($own, 2);
-+
-+                // Add additional cost for each previously played arena
-+                // that's been played more than once. This is to avoid
-+                // a player getting multiple repeat arenas before other
-+                // players get their first repeat. That is the player's
-+                // total plays on every other arena, computed once per build.
-+                $total = $this->play_totals[$player_id]
-+                    ??= array_sum(array_filter($this->arena_plays[$player_id], fn ($c) => $c > 0));
-+                $cost += $total - ($own > 0 ? $own : 0);
-+            }
-+        }
-+
-+        return $cost;
-+    }
-+
-+    public function build()
-+    {
-+        if ($this->slot_labels) {
-+            return $this->build_label_banks();
-+        }
-+
-+        // The history does not change during a build, so each player's
-+        // total plays and each (group, arena) cost are computed once and
-+        // reused by every iteration.
-+        $this->cost_cache = [];
-+        $this->play_totals = [];
-+        $this->skip_set = array_flip($this->skip_list);
-+        $this->arena_usage = [];
-+        foreach ($this->arena_plays as $plays) {
-+            foreach ($plays as $arena => $count) {
-+                if ($count > 0) {
-+                    $this->arena_usage[$arena] = ($this->arena_usage[$arena] ?? 0) + $count;
-+                }
-+            }
-+        }
-+
-+        $result = $this->solve([
-+            'groups' => $this->groups,
-+            'available_arenas' => $this->available_arenas,
-+        ]);
-+        $groups = [];
-+
-+        // We need to return an array where the index is the group index
-+        // and the value is an array of selected arenas for that group
-+        foreach ($this->groups as $group_index => $current_group) {
-+            $groups[$group_index] = [];
-+            foreach ($result['solution'] as $subsolution) {
-+                if (! empty($subsolution['arenas'][$group_index])) {
-+                    $groups[$group_index][] = $subsolution['arenas'][$group_index];
-+                } else {
-+                    $groups[$group_index][] = null;
-+                }
-+            }
-+        }
-+
-+        ksort($groups);
-+
-+        return ['cost' => $result['cost'], 'groups' => $groups];
-+    }
-+
-+    /**
-+     * Label banks: every group plays one game per slot label, in the
-+     * director's order, so in each game all groups are on the same label (as
-+     * the round view shows it) and every player gets the same games per
-+     * label.
-+     *
-+     * Within a slot, arenas come from this class's plain assignment over that
-+     * label's machines, with the round's earlier slots added to the history
-+     * so a group doesn't repeat a machine across slots.
-+     *
-+     * When a label has fewer machines than groups, groups share machines in
-+     * fixed lanes: the group at position i (in one random order kept for the
-+     * whole round) is in lane i mod k for every label with k machines. Groups
-+     * that share a machine in one game share one in the next game too and
-+     * move through the bank one behind the other, instead of queueing again
-+     * at every game. Each lane's machine is picked for all its players
-+     * together.
-+     *
-+     * Returns ['cost' => int, 'groups' => [group_index => [arena per game]],
-+     * 'labels' => [group_index => [label per game]]]. An arena is null only
-+     * when the slot's label has no free machine.
-+     */
-+    public function build_label_banks()
-+    {
-+        $slot_count = count($this->slot_labels);
-+
-+        $by_label = [];
-+        foreach (array_unique($this->slot_labels) as $label) {
-+            $by_label[$label] = [];
-+        }
-+        foreach ($this->available_arenas as $arena) {
-+            foreach ($this->labels_of($arena) as $label) {
-+                if (isset($by_label[$label])) {
-+                    $by_label[$label][] = $arena;
-+                }
-+            }
-+        }
-+
-+        $keys = array_keys($this->groups);
-+        $order = $keys;
-+        shuffle($order);
-+        $position = array_flip($order);
-+
-+        $arenas = [];
-+        $labels = [];
-+        foreach ($keys as $group_index) {
-+            $arenas[$group_index] = array_fill(0, $slot_count, null);
-+            $labels[$group_index] = $this->slot_labels;
-+        }
-+
-+        $plays = $this->arena_plays;
-+        $cost = 0;
-+        foreach ($this->slot_labels as $slot => $label) {
-+            $groups = $this->groups;
-+            $machines = $by_label[$label] ?? [];
-+            if (! $machines || ! $groups) {
-+                continue;
-+            }
-+
-+            $k = count($machines);
-+            $lane_of = [];
-+            if ($k >= count($groups)) {
-+                // A machine for every group.
-+                $units = $groups;
-+                foreach ($keys as $group_index) {
-+                    $lane_of[$group_index] = $group_index;
-+                }
-+            } else {
-+                $units = [];
-+                foreach ($keys as $group_index) {
-+                    $lane = $position[$group_index] % $k;
-+                    $lane_of[$group_index] = $lane;
-+                    foreach ($groups[$group_index] as $player_id) {
-+                        $units[$lane][] = $player_id;
-+                    }
-+                }
-+            }
-+
-+            $step = new self($units, $machines, 1, $plays);
-+            $step->iterations = $this->iterations;
-+            $result = $step->build();
-+            $cost += $result['cost'];
-+            foreach ($keys as $group_index) {
-+                $arenas[$group_index][$slot] = $result['groups'][$lane_of[$group_index]][0] ?? null;
-+            }
-+
-+            // Later slots see this slot's games in the history.
-+            foreach ($groups as $group_index => $players) {
-+                $arena = $arenas[$group_index][$slot];
-+                if ($arena === null) {
-+                    continue;
-+                }
-+                foreach ($players as $player_id) {
-+                    $plays[$player_id][$arena] = ($plays[$player_id][$arena] ?? 0) + 1;
-+                }
-+            }
-+        }
-+
-+        ksort($arenas);
-+        ksort($labels);
-+
-+        return ['cost' => $cost, 'groups' => $arenas, 'labels' => $labels];
-+    }
-+
-+    /** All labels of an arena, trimmed, without duplicates. */
-+    public function labels_of($arena)
-+    {
-+        $labels = $this->arena_labels[$arena] ?? [];
-+        $labels = is_array($labels) ? $labels : [$labels];
-+
-+        return array_values(array_unique(array_map(fn ($l) => trim((string) $l), $labels)));
-+    }
-+}
-diff --git a/tests/BalancedGreedyArenaFairTest.php b/tests/BalancedGreedyArenaFairTest.php
-new file mode 100644
-index 0000000..1e906d4
---- /dev/null
-+++ b/tests/BalancedGreedyArenaFairTest.php
-@@ -0,0 +1,309 @@
-+<?php
-+
-+use haugstrup\TournamentUtils\BalancedGreedyArenaFair;
-+use PHPUnit\Framework\TestCase;
-+
-+/**
-+ * The first tests are BalancedGreedyArenaTest's, run on this class (same
-+ * behavior without labels). The rest cover Label banks.
-+ */
-+class BalancedGreedyArenaFairTest extends TestCase
-+{
-+    public function test_assigns_arena_to_every_group()
-+    {
-+        $groups = [
-+            [1, 2, 3, 4],
-+            [5, 6, 7, 8],
-+            [9, 10, 11, 12],
-+        ];
-+        $arenas = [90, 91, 92, 93, 94, 95];
-+        $amount = 1;
-+
-+        $builder = new BalancedGreedyArenaFair($groups, $arenas, $amount, []);
-+        $solution = $builder->build();
-+        foreach ($solution['groups'] as $group) {
-+            $this->assertEquals(count($group), $amount);
-+            $this->assertContainsOnly('integer', $group);
-+        }
-+        $this->assertEquals(count($solution['groups']), count($groups));
-+        $this->assertEquals($solution['cost'], 0);
-+    }
-+
-+    public function test_does_not_assign_to_skip_list_entry()
-+    {
-+        $groups = [
-+            [1, 2, 3, 4],
-+            [5, 6, 7, 8],
-+            [9, 10, 11, 12],
-+        ];
-+        $arenas = [90, 91, 92, 93, 94, 95, 96, 97, 98, 99];
-+        $amount = 3;
-+
-+        $builder = new BalancedGreedyArenaFair($groups, $arenas, $amount, []);
-+        $builder->skip_list = ['1,1'];
-+        $solution = $builder->build();
-+        $this->assertEquals($solution['groups'][1][1], null);
-+        $this->assertEquals(count($solution['groups']), count($groups));
-+        $this->assertEquals($solution['cost'], 0);
-+    }
-+
-+    public function test_assigns_arena_only_once()
-+    {
-+        $groups = [
-+            [1, 2, 3, 4],
-+            [5, 6, 7, 8],
-+            [9, 10, 11, 12],
-+        ];
-+        $arenas = [90, 91];
-+        $amount = 1;
-+
-+        $builder = new BalancedGreedyArenaFair($groups, $arenas, $amount, []);
-+        $solution = $builder->build();
-+
-+        $used_arenas = [];
-+        foreach ($solution['groups'] as $group) {
-+            $used_arenas[] = $group[0];
-+        }
-+        sort($used_arenas);
-+        $this->assertEquals($used_arenas, [null, 90, 91]);
-+
-+        $this->assertEquals(count($solution['groups']), count($groups));
-+        $this->assertEquals($solution['cost'], 0);
-+    }
-+
-+    public function test_assigns_arena_once_per_amount()
-+    {
-+        $groups = [
-+            [1, 2, 3, 4],
-+            [5, 6, 7, 8],
-+            [9, 10, 11, 12],
-+        ];
-+        $arenas = [90, 91];
-+        $amount = 2;
-+
-+        $builder = new BalancedGreedyArenaFair($groups, $arenas, $amount, []);
-+        $solution = $builder->build();
-+
-+        $first_used_arenas = [];
-+        $second_used_arenas = [];
-+        foreach ($solution['groups'] as $group) {
-+            $first_used_arenas[] = $group[0];
-+            $second_used_arenas[] = $group[1];
-+        }
-+        sort($first_used_arenas);
-+        sort($second_used_arenas);
-+        $this->assertEquals($first_used_arenas, [null, 90, 91]);
-+        $this->assertEquals($second_used_arenas, [null, 90, 91]);
-+
-+        $this->assertEquals(count($solution['groups']), count($groups));
-+        $this->assertEquals($solution['cost'], 0);
-+    }
-+
-+    public function test_does_not_assign_same_arena_more_than_once_to_group()
-+    {
-+        $groups = [
-+            [1, 2, 3, 4],
-+        ];
-+        $arenas = [90, 91, 92, 93];
-+        $arena_plays = [
-+            // player 1 has played everything except 93
-+            1 => [90 => 1, 91 => 2, 92 => 2],
-+        ];
-+        $amount = 2;
-+
-+        $builder = new BalancedGreedyArenaFair($groups, $arenas, $amount, $arena_plays);
-+        $solution = $builder->build();
-+
-+        $sorted = $solution['groups'][0];
-+        sort($sorted);
-+
-+        $this->assertEquals($sorted, [90, 93]);
-+        $this->assertEquals($solution['cost'], 5);
-+    }
-+
-+    public function test_calculates_cost_with_no_previous_plays()
-+    {
-+        $arena_plays = [];
-+        $builder = new BalancedGreedyArenaFair([], [], 1, $arena_plays);
-+        $cost = $builder->cost_for_selection([1, 2, 3, 4], 90);
-+        $this->assertEquals(0, $cost);
-+    }
-+
-+    public function test_calculates_cost_with_previous_plays()
-+    {
-+        $arena_plays = [
-+            1 => [90 => 1],
-+            3 => [90 => 2],
-+        ];
-+        $builder = new BalancedGreedyArenaFair([], [], 1, $arena_plays);
-+        $cost = $builder->cost_for_selection([1, 2, 3, 4], 90);
-+        $this->assertEquals(5, $cost);
-+    }
-+
-+    public function test_calculates_cost_with_other_previous_plays()
-+    {
-+        $arena_plays = [
-+            1 => [90 => 1],
-+            4 => [90 => 2, 91 => 2, 92 => 1],
-+        ];
-+        $builder = new BalancedGreedyArenaFair([], [], 1, $arena_plays);
-+        $cost = $builder->cost_for_selection([1, 2, 3, 4], 90);
-+        $this->assertEquals(8, $cost);
-+    }
-+
-+    // Label banks
-+
-+    /** 4 machines each for NEW (100s), MID (200s) and OLD (300s). */
-+    private function arenas(int $perLabel): array
-+    {
-+        $labels = [];
-+        foreach (['NEW' => 100, 'MID' => 200, 'OLD' => 300] as $label => $base) {
-+            for ($i = 1; $i <= $perLabel; $i++) {
-+                $labels[$base + $i] = [$label];
-+            }
-+        }
-+
-+        return $labels;
-+    }
-+
-+    private function groups(int $count): array
-+    {
-+        $groups = [];
-+        for ($g = 0; $g < $count; $g++) {
-+            $groups[] = [4 * $g + 1, 4 * $g + 2, 4 * $g + 3, 4 * $g + 4];
-+        }
-+
-+        return $groups;
-+    }
-+
-+    public function test_every_group_plays_each_label_once()
-+    {
-+        $labels = $this->arenas(4);
-+        $result = (new BalancedGreedyArenaFair($this->groups(12), array_keys($labels), 1, [], $labels, ['NEW', 'MID', 'OLD']))->build();
-+
-+        $this->assertCount(12, $result['groups']);
-+        foreach ($result['groups'] as $g => $arenas) {
-+            $this->assertCount(3, $arenas);
-+            $played = array_map(fn ($a) => $labels[$a][0], $arenas);
-+            sort($played);
-+            $this->assertEquals(['MID', 'NEW', 'OLD'], $played);
-+            $this->assertEquals(array_map(fn ($a) => $labels[$a][0], $arenas), $result['labels'][$g]);
-+        }
-+    }
-+
-+    public function test_default_keeps_one_label_per_game_for_every_group()
-+    {
-+        $labels = $this->arenas(4);
-+        $result = (new BalancedGreedyArenaFair($this->groups(12), array_keys($labels), 1, [], $labels, ['NEW', 'MID', 'OLD']))->build();
-+
-+        foreach ($result['groups'] as $g => $arenas) {
-+            $this->assertEquals(['NEW', 'MID', 'OLD'], array_map(fn ($a) => $labels[$a][0], $arenas));
-+            $this->assertEquals(['NEW', 'MID', 'OLD'], $result['labels'][$g]);
-+        }
-+    }
-+
-+    public function test_short_labels_are_shared_in_lanes()
-+    {
-+        // 12 groups, 4 machines per label: each machine takes 3 groups per
-+        // game, and the groups that share a NEW machine also share their MID
-+        // and OLD machines, so they move through the bank together.
-+        $labels = $this->arenas(4);
-+        $result = (new BalancedGreedyArenaFair($this->groups(12), array_keys($labels), 1, [], $labels, ['NEW', 'MID', 'OLD']))->build();
-+
-+        $lanes = [];
-+        foreach ($result['groups'] as $g => $arenas) {
-+            $lanes[implode(',', $arenas)][] = $g;
-+        }
-+        $this->assertCount(4, $lanes);
-+        foreach ($lanes as $members) {
-+            $this->assertCount(3, $members);
-+        }
-+        for ($slot = 0; $slot < 3; $slot++) {
-+            $used = array_count_values(array_map(fn ($arenas) => $arenas[$slot], $result['groups']));
-+            $this->assertCount(4, $used);
-+            $this->assertEquals(3, max($used));
-+        }
-+    }
-+
-+    public function test_plentiful_labels_keep_the_directors_order()
-+    {
-+        $labels = $this->arenas(12);
-+        $result = (new BalancedGreedyArenaFair($this->groups(12), array_keys($labels), 1, [], $labels, ['NEW', 'MID', 'OLD']))->build();
-+
-+        foreach ($result['labels'] as $order) {
-+            $this->assertEquals(['NEW', 'MID', 'OLD'], $order);
-+        }
-+    }
-+
-+    public function test_shares_evenly_when_a_label_is_too_small()
-+    {
-+        // 9 groups; NEW and MID have 4 machines, OLD only 2.
-+        $labels = $this->arenas(4);
-+        unset($labels[303], $labels[304]);
-+
-+        foreach (['lanes'] as $mode) {
-+            $result = (new BalancedGreedyArenaFair($this->groups(9), array_keys($labels), 1, [], $labels, ['NEW', 'MID', 'OLD']))->build();
-+
-+            foreach ($result['groups'] as $arenas) {
-+                $this->assertNotContains(null, $arenas);
-+            }
-+            for ($slot = 0; $slot < 3; $slot++) {
-+                $byLabel = [];
-+                foreach ($result['groups'] as $arenas) {
-+                    $a = $arenas[$slot];
-+                    $byLabel[$labels[$a][0]][$a] = ($byLabel[$labels[$a][0]][$a] ?? 0) + 1;
-+                }
-+                foreach ($byLabel as $label => $counts) {
-+                    $this->assertLessThanOrEqual(1, max($counts) - min($counts), "$mode slot $slot: $label sharing should be even");
-+                }
-+            }
-+        }
-+    }
-+
-+    public function test_avoids_machines_the_group_already_played()
-+    {
-+        $labels = $this->arenas(4);
-+        $groups = [[1, 2, 3, 4]];
-+        $plays = [];
-+        foreach ([1, 2, 3, 4] as $p) {
-+            $plays[$p] = [101 => 1, 102 => 1, 103 => 1, 201 => 1];
-+        }
-+        $result = (new BalancedGreedyArenaFair($groups, array_keys($labels), 1, $plays, $labels, ['NEW', 'MID', 'OLD']))->build();
-+
-+        $this->assertEquals(104, $result['groups'][0][0]);
-+        $this->assertNotEquals(201, $result['groups'][0][1]);
-+    }
-+
-+    public function test_accepts_plain_string_labels_and_keeps_group_keys()
-+    {
-+        $labels = [11 => 'A', 12 => 'A', 21 => 'B', 22 => 'B'];
-+        $groups = [5 => [1, 2, 3], 7 => [4, 5, 6]];
-+        $result = (new BalancedGreedyArenaFair($groups, array_keys($labels), 1, [], $labels, ['A', 'B']))->build();
-+
-+        $this->assertEquals([5, 7], array_keys($result['groups']));
-+        foreach ($result['groups'] as $arenas) {
-+            $this->assertEquals(['A', 'B'], array_map(fn ($a) => $labels[$a], $arenas));
-+        }
-+    }
-+
-+    public function test_machine_counts_for_a_slot_label_in_any_position_and_other_labels_are_ignored()
-+    {
-+        // "R1 Old, Old, R1": shown as "R1 Old", grouped as "Old". Notes and
-+        // locations ("EB Off", "Annex") are not groupings.
-+        $labels = [
-+            1 => ['R1 New', 'New', 'R1'],
-+            2 => ['EB Off', 'New'],
-+            3 => ['R1 Old', 'Old', 'R1'],
-+            4 => ['Annex', 'Old'],
-+            5 => ['Annex'],
-+        ];
-+        $result = (new BalancedGreedyArenaFair([[11, 12, 13, 14], [21, 22, 23, 24]], [1, 2, 3, 4, 5], 1, [], $labels, ['New', 'Old']))->build();
-+
-+        foreach ($result['groups'] as $arenas) {
-+            $this->assertContains($arenas[0], [1, 2]);
-+            $this->assertContains($arenas[1], [3, 4]);
-+        }
-+        $this->assertNotSame($result['groups'][0][0], $result['groups'][1][0]);
-+        $this->assertNotSame($result['groups'][0][1], $result['groups'][1][1]);
-+    }
-+}
-diff --git a/tests/autoload.php b/tests/autoload.php
-index 6fc26f0..9085a56 100644
+index 987a895..25c6907 100644
 --- a/tests/autoload.php
 +++ b/tests/autoload.php
 @@ -17,3 +17,4 @@ require_once 'src/SingleEliminationBracket.php';
  require_once 'src/SlaughterPairing.php';
  require_once 'src/WCSGroups.php';
- require_once 'src/BalancedGreedyPairingFair.php';
-+require_once 'src/BalancedGreedyArenaFair.php';
+ require_once 'src/BalancedGreedyArenaFair.php';
++require_once 'src/BalancedGreedyPairingFair.php';
 -- 
 2.43.0
 
