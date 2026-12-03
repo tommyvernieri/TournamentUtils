@@ -222,5 +222,5 @@ or MPE prefers it.
 ## Not done
 
 - Nothing here goes upstream. If it does later, it would be a preview for
-  Tommy to review first, like [upstream-preview-greedy-arena.md](upstream-preview-greedy-arena.md).
+  Tommy to review first, like [upstream-preview-greedy-arena.md](../archive/upstream-preview-greedy-arena.md).
 - The skill-mix work (next) builds on this class.

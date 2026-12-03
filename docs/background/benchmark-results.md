@@ -1,8 +1,8 @@
 # First benchmark results
 
-The harness in `bench/` (see [bench/README.md](../bench/README.md)) simulates
+The harness in `bench/` (see [bench/README.md](../../bench/README.md)) simulates
 whole events with each algorithm configuration and scores them against the
-goals in [goals.md](goals.md). Full tables: [bench/baselines/2026-12-02.md](../bench/baselines/2026-12-02.md).
+goals in [goals.md](goals.md). Full tables: [bench/baselines/2026-12-02.md](../../bench/baselines/2026-12-02.md).
 
 Configurations:
 
@@ -136,7 +136,7 @@ players and up. The cause is bookkeeping, not the algorithm:
   although the history doesn't change during a build.
 
 The speed patch (`bench/lib/BalancedGreedyArenaFast.php`, and as a diff in
-[upstream-preview-greedy-arena-speed.diff](upstream-preview-greedy-arena-speed.diff))
+[upstream-preview-greedy-arena-speed.diff](../archive/upstream-preview-greedy-arena-speed.diff))
 fixes those three things. `bench/check-fast-arena.php` confirms it makes
 **exactly the same choices** as the original for the same random state
 (3,000 random cases, including string ids and skip lists, 0 differences), and
@@ -164,11 +164,11 @@ round (5 times on the worst round) for multi-game rounds in larger events,
 and it leaves a few more machines unplayed. With the patch, it is faster
 than the baseline in every case measured and uses machines more evenly than
 the baseline. The full patch is
-in `src/BalancedGreedyArenaFair.php` (see [upstream-proposal.md](upstream-proposal.md));
+in `src/BalancedGreedyArenaFair.php` (see [upstream-proposal.md](../upstream-proposal.md));
 `bench/check-fast-arena.php` style checks confirm the patched file makes the
 same choices as `bench/lib/BalancedGreedyArenaSpread.php` (1,000 random
 cases), and the existing `BalancedGreedyArenaTest` passes against it. A preview is in
-[upstream-preview-greedy-arena.md](upstream-preview-greedy-arena.md); nothing
+[upstream-preview-greedy-arena.md](../archive/upstream-preview-greedy-arena.md); nothing
 has been sent upstream.
 
 ## What the baseline leaves on the table

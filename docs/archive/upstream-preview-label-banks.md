@@ -1,13 +1,13 @@
 # Preview: Label banks in lanes upstream (not sent)
 
-> **Folded into [upstream-proposal.md](upstream-proposal.md).** Label banks in
+> **Folded into [upstream-proposal.md](../upstream-proposal.md).** Label banks in
 > lanes now ships inside `BalancedGreedyArenaFair`, behind its optional 5th
 > and 6th arguments (labels and slot order), without stagger mode (second
-> commit of [upstream/proposal.patch](upstream/proposal.patch)). This page
+> commit of [upstream/proposal.patch](../upstream/proposal.patch)). This page
 > keeps the detail and evidence.
 
 This is a **preview for the project owner only**. Nothing goes upstream until
-the owner has reviewed it (see [mpe-access-rules.md](mpe-access-rules.md)).
+the owner has reviewed it (see [mpe-access-rules.md](../background/mpe-access-rules.md)).
 It shows what a pull request to `haugstrup/tournamentutils` would contain if
 the owner decides to propose it.
 
@@ -112,7 +112,7 @@ not part of the diff.
 
 ## Assumptions this relies on
 
-These extend [upstream-mpe-assumptions.md](upstream-mpe-assumptions.md),
+These extend [upstream-mpe-assumptions.md](../background/upstream-mpe-assumptions.md),
 which lists how we think live MPE uses this library.
 
 1. **Label banks is private code that doesn't call an arena class from this
@@ -141,7 +141,7 @@ which lists how we think live MPE uses this library.
 
 ## Evidence and numbers
 
-From [label-arena-results.md](label-arena-results.md).
+From [label-arena-results.md](../background/label-arena-results.md).
 
 287030 replayed with a unit time per game (`bench/label-banks-queue.php`,
 10 seeds for the prototypes):
@@ -172,7 +172,7 @@ slot) players and scorekeepers see today. With 5/4/3 machines the labels have di
 lanes, so lanes can't line up across slots and the event is 3% longer in
 this model. The large time gains for scarce labels need a different round
 structure (single-game rounds with label planning,
-[label-arena-results.md](label-arena-results.md)), not a different arena
+[label-arena-results.md](../background/label-arena-results.md)), not a different arena
 choice.
 
 Speed: a few milliseconds per round in every case measured, the same order

@@ -1,16 +1,16 @@
 # Preview: fairer 3-player groups for "Balanced pairing" (not sent)
 
-> **Folded into [upstream-proposal.md](upstream-proposal.md).** The class now
+> **Folded into [upstream-proposal.md](../upstream-proposal.md).** The class now
 > also carries skill mix behind its optional 6th argument, `$standings`
-> (first commit of [upstream/proposal.patch](upstream/proposal.patch)). This
+> (first commit of [upstream/proposal.patch](../upstream/proposal.patch)). This
 > page keeps the detail and evidence for the 3-player part.
 
 This is a **preview for the project owner only**. Per
-[mpe-access-rules.md](mpe-access-rules.md), nothing goes upstream until the owner
+[mpe-access-rules.md](../background/mpe-access-rules.md), nothing goes upstream until the owner
 has reviewed it. The other previews are
 [greedy arena](upstream-preview-greedy-arena.md) and the
 [combined-algorithm fix](upstream-preview-combined-fix.md). Fork write-up and
-full benchmark tables: [three-player-groups.md](three-player-groups.md).
+full benchmark tables: [three-player-groups.md](../background/three-player-groups.md).
 
 ## The change
 
@@ -29,7 +29,7 @@ full benchmark tables: [three-player-groups.md](three-player-groups.md).
 It is meant as a **replacement with the same interface** for what "Balanced pairing" calls,
 if the MPE author agrees it's better. Shipping it as a separate class next
 to the old one (the approach in
-[algorithm-improvement-plan.md](algorithm-improvement-plan.md#phase-4-deliver-upstream-only-after-owner-review))
+[algorithm-improvement-plan.md](../background/algorithm-improvement-plan.md#phase-4-deliver-upstream-only-after-owner-review))
 means:
 
 - merging it changes no behavior until MPE's code calls it, so the author
@@ -62,7 +62,7 @@ can replace the parent's; the result is the same.
 
 ## Why
 
-From [three-player-groups.md](three-player-groups.md) (10 seeds per scenario,
+From [three-player-groups.md](../background/three-player-groups.md) (10 seeds per scenario,
 real MPE attendance for the `mpe-` fixtures):
 
 - **3-player fairness:** worst seed never has a spread above 1, down from
@@ -82,7 +82,7 @@ real MPE attendance for the `mpe-` fixtures):
 ## What this assumes about MPE
 
 The full list, with evidence, is in
-[upstream-mpe-assumptions.md](upstream-mpe-assumptions.md). The rows this
+[upstream-mpe-assumptions.md](../background/upstream-mpe-assumptions.md). The rows this
 change depends on:
 
 | What | Status | Evidence |
@@ -147,7 +147,7 @@ change depends on:
 
 ## Later: skill mix (fork PR #8, not merged yet)
 
-`BalancedGreedyPairingMix` ([skill-mix.md](skill-mix.md)) extends this class
+`BalancedGreedyPairingMix` ([skill-mix.md](../background/skill-mix.md)) extends this class
 and also evens out opponent strength using this event's standings. It needs
 **one new optional input** (standings so far), so it would be a separate,
 later proposal: MPE would have to pass the standings. Without them it
@@ -166,4 +166,4 @@ outside the event (ratings, IFPA rank) is ever passed in that argument.
   are identical to the parent's for the same random state; the cost is
   never higher with it on; worst spread 1 over 200 random events.
 - `php bench/run.php --suite=all --configs=baseline,fair3` reproduces the
-  tables in [three-player-groups.md](three-player-groups.md).
+  tables in [three-player-groups.md](../background/three-player-groups.md).
