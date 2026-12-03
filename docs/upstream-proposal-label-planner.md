@@ -127,12 +127,15 @@ asked for it.
 We can't see MPE's code, so this is our best understanding. Each item is
 real work.
 
-1. **A director setting naming the grouping labels and, optionally, their
-   shares**, off by default. Event setup, storage and validation. Open
-   questions: what to do with a grouping that has no machines, whether to
-   allow a machine with two grouping labels (the class uses the first in
-   the machine's own order; refusing it at setup may be clearer), and
-   whether the same setting should also feed Label banks' slot order.
+1. **A tournament setting naming the grouping labels and, optionally,
+   their shares**, off by default. Event setup, storage and validation.
+   It is separate from Label banks, where the director chooses the label
+   for each game round by round. Decided on the tournament side:
+   - A machine may carry two grouping labels; it belongs to the first one
+     in its own label order, so the director controls it by the order.
+   - If a grouping has no free machine in a round, the players who need it
+     play another grouping that round and catch up in later rounds, rather
+     than sitting out.
 2. **The two calls in round generation**, for single-game rounds when
    groupings are set: construct `LabelPlannedPairing` where "Balanced
    pairing" constructs `BalancedGreedyPairing`, and `LabelPlannedArena`
@@ -142,21 +145,30 @@ real work.
    which today only the arena call gets.
 3. **Groups that wait for a machine.** The planner avoids planning more
    groups for a grouping than it has free machines, but when machines are
-   short a group may still wait. When the director later gives that game a
-   machine, it has to be one of the planned grouping, or the rule breaks.
-   We know "Any <label> arena" exists in the Assign arena dialog; whether
-   "Automatically pick arena" would need to know the game's grouping, and
-   where that would be stored, we can't tell from outside.
-4. **Which formats offer it.** The class supports group play with groups
-   of 4 (and 3-player groups when the count needs them), one game per
-   round. Head-to-head, other group sizes and multi-game rounds aren't
-   covered; Label banks remains the way to keep the rule with multi-game
-   rounds.
+   short a group may still wait. When it later gets a machine, the machine
+   has to be from the group's grouping. MPE doesn't have to store the
+   grouping on the waiting game: calling `LabelPlannedArena` for just that
+   group, with the free machines, the history and the labels but no group
+   labels, works the grouping out from the players' counts (one game per
+   round, so they haven't changed) and picks a free machine from it, or
+   leaves the game waiting if none is free. In 12,413 random checks the
+   grouping it works out always kept the rule (in 2,582 it chose a
+   different grouping than the plan that the players also needed, which is
+   just as good). The director can still pick any machine by hand. This
+   would be the "Automatically pick arena" path for these events.
+4. **Which formats offer it.** Group match play with groups of 4 (and
+   3-player groups when the count needs them), one game per round.
+   Head-to-head can come later: the IFPA rule doesn't apply to it, so it
+   would only be for directors who want this style anyway. Multi-game
+   rounds aren't covered by this proposal; Label banks keeps the rule
+   there. If the setting were used with several games per round as
+   written, each group would play all its games that round on one
+   grouping, and the counts would still even out over the rounds, in steps
+   of the games per round.
 5. **Event length.** Exact counts need each player's games to be a
    multiple of the number of groupings (or, with shares, of the total
-   weight). Until then counts are within 1 of each other (or of the
-   share). MPE might want to warn when the configured rounds don't allow
-   exact counts. Optional.
+   weight). Otherwise counts end within 1 of each other (or of the share),
+   which the IFPA rule accepts, so no warning is needed.
 6. **Hand edits and late changes.** The planner works from the machines
    players actually played (`arena_plays`), not from its own earlier plans,
    so late arrivals, withdrawals and hand-moved players are planned from
@@ -177,9 +189,17 @@ real work.
    tests of the new step, test events (we can run these and report back),
    then a few events whose directors care about the rule
    before wider use.
-8. **Rollback.** Turning the setting off returns rounds to today's
-   generation. Rounds already played keep their machines, so an event
-   switched mid-way may end with unequal counts.
+8. **Turning it on or off mid-event.** No restriction is needed. Turned
+   off, rounds go back to today's generation from that round on. Turned
+   on late, the planner works from the machines players actually played,
+   so it steers each player toward their share: a player who happened to
+   play 5 Old games in a row in an Old/New event plays New until caught
+   up, then roughly alternates. If too few rounds remain, some players end
+   short of an even mix, but every round moves them closer. This is also
+   the rollback.
+9. **Group order.** Today 3-player groups come last in the round. With the
+   planner they come last within each grouping instead. Nothing depends on
+   it in the library, but players will notice and may ask.
 
 ## What players and directors would see
 
@@ -253,8 +273,8 @@ today inside.
 - **Independent code.** The two pull requests share no code and change no
   existing file. Each patch applies to upstream `cfa66a9` on its own and on
   top of the other, in either order, and the full suite passes in all
-  four states (85 tests upstream, 113 with the first, 99 with the planner,
-  127 with both).
+  four states (85 tests upstream, 113 with the first, 100 with the planner,
+  128 with both).
 - **Independent decisions.** The planned classes use
   `BalancedGreedyPairing` and `BalancedArena` inside by default; with both
   proposals, set their `pairing_class` and `arena_class` to the first
@@ -309,11 +329,11 @@ you to confirm or correct.
 
 - How MPE's round generation is structured: whether the pairing call can
   be given the arena history, labels and free machines, and whether
-  anything relies on 3-player groups being last in the round.
+  anything in MPE relies on 3-player groups being last in the round.
 - How labels are stored and passed (a list, or one comma-separated string),
   and whether every machine's labels are at hand when a round is generated.
-- How a waiting game later gets its machine, and whether that can be held
-  to its planned grouping (see item 3).
+- Whether "Automatically pick arena" for a waiting game can call
+  `LabelPlannedArena` with the labels (see item 3).
 - Whether `arena_plays` counts every game played, including games on
   machines that were later removed or deactivated. If not, counts drift.
 - Hand edits to groups or machines after a round is generated.
@@ -389,7 +409,7 @@ evaluated side by side. A combined first message:
 > [the proposal](https://github.com/tommyvernieri/TournamentUtils/blob/master/docs/upstream-proposal-label-planner.md),
 > with [what I know and assume about how MPE uses this library](https://github.com/tommyvernieri/TournamentUtils/blob/master/docs/upstream-mpe-assumptions.md).
 >
-> **Testing:** `vendor/bin/phpunit` (99 tests with this PR, no existing
+> **Testing:** `vendor/bin/phpunit` (100 tests with this PR, no existing
 > test changed). In my fork,
 > [`bench/check-labels.php`](https://github.com/tommyvernieri/TournamentUtils/blob/master/bench/check-labels.php)
 > checks 300 random events and

@@ -1,6 +1,6 @@
-From 953573b61e12fb5e2b255fed8731e1d60a72d183 Mon Sep 17 00:00:00 2001
+From ef46b09805f89d0155256b225008c922f9d58b40 Mon Sep 17 00:00:00 2001
 From: Tommy Vernieri <330198+tommyvernieri@users.noreply.github.com>
-Date: Thu, 3 Dec 2026 07:39:02 +0000
+Date: Thu, 3 Dec 2026 07:59:44 +0000
 Subject: [PATCH] Add label-planned pairing and arenas: same games per machine
  grouping
 
@@ -15,9 +15,13 @@ label) as every other player. No existing file changes.
   in one list with each group's grouping ('labels'). Without grouping
   labels it does exactly what BalancedGreedyPairing does.
 * LabelPlannedArena takes BalancedArena's arguments plus optional arena
-  labels, grouping labels and each group's grouping, and gives each group
-  a machine from its grouping with the usual arena class. Without group
-  labels it does exactly what BalancedArena does.
+  labels, grouping labels, each group's grouping and shares, and gives
+  each group a machine from its grouping with the usual arena class.
+  Without grouping labels it does exactly what BalancedArena does.
+* A game that waited for a machine needs nothing new stored: called with
+  just that group and no group labels, LabelPlannedArena works out its
+  grouping from its players' counts (the groupings every player is
+  furthest behind on) and picks a free machine there, or returns null.
 * Both inner classes are properties (pairing_class, arena_class).
 
 LabelPlanner does the planning:
@@ -49,13 +53,13 @@ LabelPlanner does the planning:
   and assigns machines within the grouping with the usual arena class.
 * Groups of 4 (with 3-player groups) only.
 ---
- src/LabelPlannedArena.php   |  108 ++++
+ src/LabelPlannedArena.php   |  173 ++++++
  src/LabelPlannedPairing.php |  118 ++++
  src/LabelPlanner.php        | 1022 +++++++++++++++++++++++++++++++++++
- tests/LabelPlannedTest.php  |  131 +++++
+ tests/LabelPlannedTest.php  |  164 ++++++
  tests/LabelPlannerTest.php  |  275 ++++++++++
  tests/autoload.php          |    3 +
- 6 files changed, 1657 insertions(+)
+ 6 files changed, 1755 insertions(+)
  create mode 100644 src/LabelPlannedArena.php
  create mode 100644 src/LabelPlannedPairing.php
  create mode 100644 src/LabelPlanner.php
@@ -64,10 +68,10 @@ LabelPlanner does the planning:
 
 diff --git a/src/LabelPlannedArena.php b/src/LabelPlannedArena.php
 new file mode 100644
-index 0000000..abd0484
+index 0000000..03b56ca
 --- /dev/null
 +++ b/src/LabelPlannedArena.php
-@@ -0,0 +1,108 @@
+@@ -0,0 +1,173 @@
 +<?php
 +
 +namespace haugstrup\TournamentUtils;
@@ -82,10 +86,20 @@ index 0000000..abd0484
 + *
 + * The first four constructor arguments are BalancedArena's. The rest are
 + * optional: each arena's labels, the grouping labels the director names,
-+ * and each group's grouping ('labels' from LabelPlannedPairing). A machine
-+ * belongs to the first of its labels that is a grouping label, as in
-+ * LabelPlanner. Without group labels it runs the usual arena class on all
-+ * groups and machines, exactly as that class would.
++ * each group's grouping ('labels' from LabelPlannedPairing) and each
++ * grouping's share. A machine belongs to the first of its labels that is a
++ * grouping label, as in LabelPlanner. Without grouping labels it runs the
++ * usual arena class on all groups and machines, exactly as that class
++ * would.
++ *
++ * A game that waited for a machine: call it later with just that group,
++ * the free machines, the arena history, the labels and the grouping labels,
++ * and no group labels. The class works out the group's grouping from its
++ * players' counts, which haven't changed since the round was planned (one
++ * game per round), so nothing new has to be stored on the game: the
++ * groupings every player in the group is furthest behind on, and among
++ * them one with a free machine. If none of those has a free machine, the
++ * group keeps waiting (null).
 + *
 + * build() returns ['cost' => int, 'groups' => [group index => [arena, ...]]],
 + * the arena class's shape. A group gets null when its grouping has no free
@@ -114,6 +128,8 @@ index 0000000..abd0484
 +
 +    public $group_labels = [];
 +
++    public $grouping_weights = [];
++
 +    public function __construct(
 +        $groups,
 +        $available_arenas,
@@ -121,7 +137,8 @@ index 0000000..abd0484
 +        $arena_plays = [],
 +        $arena_labels = [],
 +        $grouping_labels = [],
-+        $group_labels = []
++        $group_labels = [],
++        $grouping_weights = []
 +    ) {
 +        $this->groups = $groups;
 +        $this->available_arenas = $available_arenas;
@@ -130,16 +147,20 @@ index 0000000..abd0484
 +        $this->arena_labels = $arena_labels;
 +        $this->grouping_labels = $grouping_labels;
 +        $this->group_labels = $group_labels;
++        $this->grouping_weights = $grouping_weights;
 +    }
 +
 +    public function build()
 +    {
-+        if (! $this->group_labels) {
++        if (! $this->grouping_labels) {
 +            return $this->assign($this->groups, $this->available_arenas);
 +        }
 +
 +        // Same rule as the planner for which grouping a machine belongs to.
-+        $planner = new LabelPlanner([], [], $this->arena_labels, [], $this->grouping_labels);
++        $planner = new LabelPlanner([], [], $this->arena_labels, [], $this->grouping_labels, [], [], $this->grouping_weights);
++        if (! $this->group_labels) {
++            $this->group_labels = $this->inferLabels($planner);
++        }
 +
 +        $cost = 0;
 +        $out = [];
@@ -149,7 +170,7 @@ index 0000000..abd0484
 +        }
 +        foreach ($byLabel as $label => $groups) {
 +            $machines = $label === ''
-+                ? $this->available_arenas
++                ? []
 +                : array_values(array_filter($this->available_arenas, fn ($a) => $planner->groupingOf($a) === $label));
 +            if (! $machines) {
 +                foreach ($groups as $gi => $_) {
@@ -167,6 +188,54 @@ index 0000000..abd0484
 +        ksort($out);
 +
 +        return ['cost' => $cost, 'groups' => $out];
++    }
++
++    /**
++     * Each group's grouping, worked out from its players: the groupings
++     * every player is furthest behind on (fewest levels behind in total, if
++     * they don't share one), preferring one with the most free machines.
++     * '' when no grouping has a free machine.
++     */
++    protected function inferLabels(LabelPlanner $planner): array
++    {
++        $all = [];
++        foreach ($this->arena_labels as $a => $_) {
++            $l = $planner->groupingOf($a);
++            if ($l !== null) {
++                $all[$l] = true;
++            }
++        }
++        $all = array_keys($all);
++        sort($all);
++        $free = array_fill_keys($all, 0);
++        foreach ($this->available_arenas as $a) {
++            $l = $planner->groupingOf($a);
++            if ($l !== null) {
++                $free[$l]++;
++            }
++        }
++
++        $out = [];
++        foreach ($this->groups as $gi => $group) {
++            $planner->players = array_values($group);
++            $planner->arena_plays = $this->arena_plays;
++            $behind = array_fill_keys($all, 0);
++            foreach ($planner->labelCounts($all) as $c) {
++                foreach ($planner->levels($c) as $l => $level) {
++                    $behind[$l] += $level;
++                }
++            }
++            $best = min($behind);
++            $choice = '';
++            foreach ($all as $l) {
++                if ($behind[$l] === $best && $free[$l] > 0 && ($choice === '' || $free[$l] > $free[$choice])) {
++                    $choice = $l;
++                }
++            }
++            $out[$gi] = $choice;
++        }
++
++        return $out;
 +    }
 +
 +    protected function assign(array $groups, array $machines): array
@@ -1330,10 +1399,10 @@ index 0000000..3171f49
 +}
 diff --git a/tests/LabelPlannedTest.php b/tests/LabelPlannedTest.php
 new file mode 100644
-index 0000000..571c55b
+index 0000000..37eed65
 --- /dev/null
 +++ b/tests/LabelPlannedTest.php
-@@ -0,0 +1,131 @@
+@@ -0,0 +1,164 @@
 +<?php
 +
 +use haugstrup\TournamentUtils\BalancedArena;
@@ -1445,6 +1514,39 @@ index 0000000..571c55b
 +        $counts = (new LabelPlanner(array_keys($list), $plays, $labels, [], $grouping))->labelCounts(['Mid', 'New', 'Old']);
 +        foreach ($counts as $p => $c) {
 +            $this->assertEquals(['Mid' => 2, 'New' => 2, 'Old' => 2], $c, "player $p");
++        }
++    }
++
++    public function test_a_waiting_game_gets_a_machine_from_its_planned_grouping_without_storing_it()
++    {
++        mt_srand(10);
++        $grouping = ['New', 'Mid', 'Old'];
++        $labels = $this->arenas(4);
++        $list = $this->list(36);
++        $plays = [];
++        // Two rounds played, so players need different groupings.
++        for ($round = 0; $round < 2; $round++) {
++            $result = (new LabelPlannedPairing($list, [], 4, [], $plays, $labels, array_keys($labels), $grouping))->build();
++            $arenas = (new LabelPlannedArena($result['groups'], array_keys($labels), 1, $plays, $labels, $grouping, $result['labels']))->build()['groups'];
++            foreach ($result['groups'] as $gi => $group) {
++                foreach ($group as $p) {
++                    $plays[$p][$arenas[$gi][0]] = ($plays[$p][$arenas[$gi][0]] ?? 0) + 1;
++                }
++            }
++        }
++
++        // Round 3: each group waits, then gets its machine in a later call
++        // that knows only the group, the free machines and the history.
++        $result = (new LabelPlannedPairing($list, [], 4, [], $plays, $labels, array_keys($labels), $grouping))->build();
++        foreach ($result['groups'] as $gi => $group) {
++            $planned = $result['labels'][$gi];
++            $later = (new LabelPlannedArena([$group], array_keys($labels), 1, $plays, $labels, $grouping))->build()['groups'][0][0];
++            $this->assertSame($planned, $labels[$later][0], "group $gi");
++
++            // With only other groupings' machines free, it keeps waiting.
++            $others = array_keys(array_filter($labels, fn ($ls) => $ls[0] !== $planned));
++            $none = (new LabelPlannedArena([$group], $others, 1, $plays, $labels, $grouping))->build()['groups'][0][0];
++            $this->assertNull($none, "group $gi");
 +        }
 +    }
 +

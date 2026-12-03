@@ -112,6 +112,39 @@ class LabelPlannedTest extends TestCase
         }
     }
 
+    public function test_a_waiting_game_gets_a_machine_from_its_planned_grouping_without_storing_it()
+    {
+        mt_srand(10);
+        $grouping = ['New', 'Mid', 'Old'];
+        $labels = $this->arenas(4);
+        $list = $this->list(36);
+        $plays = [];
+        // Two rounds played, so players need different groupings.
+        for ($round = 0; $round < 2; $round++) {
+            $result = (new LabelPlannedPairing($list, [], 4, [], $plays, $labels, array_keys($labels), $grouping))->build();
+            $arenas = (new LabelPlannedArena($result['groups'], array_keys($labels), 1, $plays, $labels, $grouping, $result['labels']))->build()['groups'];
+            foreach ($result['groups'] as $gi => $group) {
+                foreach ($group as $p) {
+                    $plays[$p][$arenas[$gi][0]] = ($plays[$p][$arenas[$gi][0]] ?? 0) + 1;
+                }
+            }
+        }
+
+        // Round 3: each group waits, then gets its machine in a later call
+        // that knows only the group, the free machines and the history.
+        $result = (new LabelPlannedPairing($list, [], 4, [], $plays, $labels, array_keys($labels), $grouping))->build();
+        foreach ($result['groups'] as $gi => $group) {
+            $planned = $result['labels'][$gi];
+            $later = (new LabelPlannedArena([$group], array_keys($labels), 1, $plays, $labels, $grouping))->build()['groups'][0][0];
+            $this->assertSame($planned, $labels[$later][0], "group $gi");
+
+            // With only other groupings' machines free, it keeps waiting.
+            $others = array_keys(array_filter($labels, fn ($ls) => $ls[0] !== $planned));
+            $none = (new LabelPlannedArena([$group], $others, 1, $plays, $labels, $grouping))->build()['groups'][0][0];
+            $this->assertNull($none, "group $gi");
+        }
+    }
+
     public function test_a_machine_with_two_grouping_labels_serves_only_its_first()
     {
         // 201 to 204 are Mid machines that also carry New, listed Mid first.

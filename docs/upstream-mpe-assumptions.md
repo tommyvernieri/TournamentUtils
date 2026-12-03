@@ -132,11 +132,12 @@ These are the questions for the MPE author.
     Label planner proposal. The planner counts games per grouping from it,
     and in single-game rounds also uses its total as games played. A
     missing game would let a player's grouping counts drift.
-16. **A waiting game can be held to one label when it later gets a
-    machine.** Label planner proposal. The Assign arena dialog offers "Any
-    <label> arena", which suggests a label filter exists; whether
-    "Automatically pick arena" could use the game's planned grouping is
-    unknown.
+16. **"Automatically pick arena" for a waiting game can call
+    `LabelPlannedArena` with the grouping labels.** Label planner proposal.
+    Nothing new is stored on the game: the class works out the game's
+    grouping from its players' counts, which haven't changed since the
+    round was planned. Whether that code path can pass the arena labels
+    and grouping labels is unknown.
 
 ## How the owner could check some of these without the author
 
