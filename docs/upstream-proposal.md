@@ -306,6 +306,128 @@ on one cloud machine; only the ratios carry over to MPE's servers):
   scorekeeping to need changes. With labels, the arena class also returns
   each group's label per game.
 
+## Recommended documentation
+
+Suggested changes to
+[Common configuration options](https://docs.matchplay.events/configuring-a-tournament/common-configuration-options),
+in that page's layout: each setting is a collapsible section, Player
+pairing options are `####` headings, Arena assignment options are bold
+lines, and the default has "(default)" in its name. Only the options that
+change are shown. Text in *italics* is the page's current wording, kept as
+it is; the rest is new.
+
+### If the new classes replace the Balanced ones (main proposal)
+
+Under **Player pairing**, Balanced keeps its current text and gains two
+paragraphs:
+
+> #### Balanced (default)
+>
+> *A thorough attempt will be made to pair players with random opponents
+> they haven't faced before in the tournament. However, there are no
+> guarantees, and a few players may end up with repeat opponents. This
+> typically happens in small tournaments using four-player groups.*
+>
+> When a round needs three-player groups, they go to the players who have
+> played the fewest three-player groups so far, so nobody plays a second
+> three-player group before everyone has played one. Players who join the
+> tournament late are compared by three-player groups per round played, so
+> they aren't put in a three-player group round after round.
+>
+> Players are also mixed using the current tournament standings, so that
+> over the tournament each player's opponents are about as strong as
+> everyone else's. This never adds a repeat opponent or a three-player
+> group.
+
+The last paragraph applies only if MPE passes standings.
+
+Under **Arena assignment**, Balanced changes. The current text says arena
+balancing "will not be as effective as the player pairing balancing",
+which is much less true with the new class (in replays, 304 repeat arena
+plays in a 144-player, 20-round event went to 0), so we'd replace it:
+
+> **Balanced (default)**
+>
+> *Match Play will make a thorough attempt to avoid assigning the same
+> arena to the same player multiple times.* When several arenas are equally
+> good for a group, the arena that has been played the fewest times in the
+> tournament is picked, so every arena gets used. Because arenas are
+> assigned after players are paired with each other, a few repeats may
+> still happen in smaller tournaments and those with fewer arenas available.
+
+Label banks keeps its current text and gains a paragraph:
+
+> **Label banks**
+>
+> *Each group of players will be assigned arenas from a specific label for
+> each game in the round. When the round is started you choose which label
+> is used for each game. Each arena may be assigned to multiple groups.
+> Label banks only really make sense when the tournament is configured to
+> have more than one game per round.*
+>
+> An arena counts for a label when it has that label among its labels, so
+> an arena labelled both "Row 1" and "Old" is used for Old games.
+>
+> If a label doesn't have enough arenas for every group, two groups may be
+> given the same arena and take turns playing it. Where possible, the same
+> two groups share an arena in every game of the round, so the second group
+> can simply follow the first from arena to arena.
+
+**Balances across series** stays as it is unless you also use the new
+arena class there.
+
+### If the new classes go behind the checkbox (alternative)
+
+No docs page covers the **Start next round** window or the "Combined
+algorithm (experimental)" checkbox today. We'd add one paragraph at the end
+of both **Player pairing → Balanced** and **Arena assignment → Balanced**:
+
+> **Improved pairing and arena assignment (new)**: tick this box when you
+> start a round to use Match Play's improved Balanced pairing and arena
+> assignment for that round. Three-player groups are shared out evenly,
+> players are given the arenas they have played the fewest times, and every
+> arena gets used. Match Play remembers your choice for the next round.
+
+In this design, the new paragraphs in the main proposal above move under
+this heading instead of describing the default.
+
+## UI mockups
+
+Low-fidelity text mockups, laid out like the current MPE windows. `[x]` is
+a ticked box, and changed text is marked with `◀ changed`.
+
+### Main proposal
+
+No changes should be needed, but you could make the Balanced option
+descriptions more detailed if you wanted to.
+
+### Alternative: the Start next round checkbox
+
+Today the window shows "Combined algorithm (experimental): Pairs players
+and assigns arenas in a combined operation." The suggestion is a new name
+and description, and remembering the box's state between rounds.
+
+```
+┌─ Start next round ──────────────────────────────────────────────┐
+│ Limit arenas to...                                              │
+│ [ Any category                                             v ]  │
+│                                                                 │
+│ [x] Publish round immediately (recommended)                     │
+│     A round must be published to save results.                  │
+│                                                                 │
+│ [x] Improved pairing and arena assignment (new)                 │ ◀ changed
+│     Shares out 3-player groups evenly, gives players the        │
+│     arenas they have played least, and uses every arena.        │
+│     Remembered for the next round.                              │
+│                                                                 │
+│                                       [ Cancel ] [ Start round ]│
+└─────────────────────────────────────────────────────────────────┘
+```
+
+If MPE also passes the Label banks labels to the new arena class, the same
+checkbox would sit under the **Game #1**, **Game #2**, **Game #3** label
+pickers when Label banks is on.
+
 ## What we assume about MPE
 
 Full list with evidence: [upstream-mpe-assumptions.md](upstream-mpe-assumptions.md).
