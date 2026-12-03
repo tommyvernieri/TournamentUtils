@@ -33,10 +33,10 @@ class BalancedGreedyPairingFairTest extends TestCase
         }
     }
 
-    public function test_short_seats_go_to_players_with_fewest_short_groups()
+    public function test_short_spots_go_to_players_with_fewest_short_groups()
     {
-        // 13 players: 3 groups of 3 and 1 of 4, so 9 short seats. Exactly
-        // 9 players have no short group yet, so they must get the short seats,
+        // 13 players: 3 groups of 3 and 1 of 4, so 9 short spots. Exactly
+        // 9 players have no short group yet, so they must get the short spots,
         // even though they have all played each other.
         $list = $this->players(13);
         $three = [];
@@ -114,7 +114,7 @@ class BalancedGreedyPairingFairTest extends TestCase
     public function test_late_arrivals_do_not_sit_short_round_after_round()
     {
         // 17 players for 3 rounds, then 4 more join (21 players, 9 short
-        // seats per round). With rounds played given, no late arrival gets
+        // spots per round). With rounds played given, no late arrival gets
         // short groups in two consecutive rounds.
         for ($seed = 1; $seed <= 10; $seed++) {
             mt_srand($seed);

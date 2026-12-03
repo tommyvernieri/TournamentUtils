@@ -256,6 +256,6 @@ vendor/bin/phpunit
 ```
 
 All 85 tests pass at `cfa66a9`. The integration test's own output shows the
-seat-position bug described above ("Player 0 faced Player 1 20 times"). In
+group-position bug described above ("Player 0 faced Player 1 20 times"). In
 environments where Composer's normal downloads stall,
 `composer install --prefer-source` works.

@@ -49,11 +49,11 @@ Two parts, so the author can take the first without the second.
 
 - `BalancedPairingArenaIntegrationTest` and `BalancedPairingComparisonTest`
   pass `array_keys($group)` to the arena classes. Groups hold player values,
-  so those keys are seat numbers (0 to 3), not player ids, and arena history
-  ends up recorded against seats. The fix maps each value back to its
+  so those keys are positions in the group (0 to 3), not player ids, and arena
+  history ends up recorded against positions. The fix maps each value back to its
   player id.
 - With real ids, two assertions no longer hold, because they only held
-  because of the seat numbers: "combined is never worse than separate"
+  because of the position numbers: "combined is never worse than separate"
   (separate usually reaches zero repeat opponents for 16 players over 5
   rounds, combined doesn't) and "there must be some repeat opponents" (a
   schedule with none exists, and the greedy classes find it). Part 2 removes
@@ -131,7 +131,7 @@ combined rounds played the same machine for all 3 games.
 > and [my review of the class](https://github.com/tommyvernieri/TournamentUtils/blob/master/docs/existing-code.md#issues-found-during-review).
 >
 > There's a separate, optional fix for the two existing comparison tests:
-> they pass seat numbers (`array_keys($group)`) to the arena classes instead
+> they pass positions in the group (`array_keys($group)`) to the arena classes instead
 > of player ids, so their arena history and printed numbers are off. Happy
 > to send it as its own PR.
 

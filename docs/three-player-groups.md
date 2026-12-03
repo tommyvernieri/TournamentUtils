@@ -18,13 +18,13 @@ A subclass of `BalancedGreedyPairing` with the same inputs and output. It
 uses only `three_player_group_counts` and `previously_matched`, which MPE
 already passes. Three changes:
 
-1. **Hard rule for short seats.** Count the seats in short groups this
+1. **Hard rule for short spots.** Count the spots in short groups this
    round (3-player groups, plus the 2-player group at 5 players). Sort the
    players by short groups so far; the count of the player in the last short
-   seat is the cut-off. Players below the cut-off must sit in a short group,
+   spot is the cut-off. Players below the cut-off must play in a short group,
    players above it can't, and players at the cut-off compete for the
-   remaining short seats on the usual cost. The players who must sit short
-   are placed first; a seat check keeps enough full and short seats for the
+   remaining short spots on the usual cost. The players who must play in a short group
+   are placed first; a spot check keeps enough full and short spots for the
    rest. With a stable field this keeps the spread at most 1 for the whole
    event, because every round tops up the players furthest behind.
 2. **Swap pass.** After the random restarts, try swapping two players in
@@ -54,10 +54,10 @@ The class needs no inputs beyond the parent's. Two optional extras:
   random state; with it on, the cost is never higher; over 200 random whole
   events (5 to 40 players, 3 to 15 rounds) the worst spread is 1.
 - `tests/BalancedGreedyPairingFairTest.php`: group sizes match the parent
-  for 4 to 40 players (and pairs for 2 to 21), the short seats go to the
+  for 4 to 40 players (and pairs for 2 to 21), the short spots go to the
   players with fewest short groups even when they have all met, the spread
   stays at most 1 for 13 awkward player counts over 8 rounds, and the cost
-  matches the parent. It also checks that late arrivals never sit short in back-to-back rounds (with rounds played passed or inferred), that inferred rounds played match the real ones, and that the relaxed rule never lets the spread reach 3. The full suite passes (97 tests).
+  matches the parent. It also checks that late arrivals never play in a short group in back-to-back rounds (with rounds played passed or inferred), that inferred rounds played match the real ones, and that the relaxed rule never lets the spread reach 3. The full suite passes (97 tests).
 
 ## Results
 
@@ -86,7 +86,7 @@ compare times only within this run.
 | league-5, league-9, league-24-x3, labels-even-banks, mpe-236037, mpe-275183, mpe-282604, mpe-286840 | same | same | same | same | same | same | 1 to 22 | 1 to 7 |
 
 Spread counts only players who played every round; a spread of 1 is the
-best possible whenever some but not all players sit short. Extra short
+best possible whenever some but not all players play in a short group. Extra short
 groups beyond the minimum: 0 in every run for both. Invalid rounds: 0.
 
 - **3-player fairness:** the worst seed never exceeds 1 anywhere, down from
@@ -140,13 +140,13 @@ loops) dominate when all 100 restarts run.
 Counting only totals, a late arrival starts at 0 short groups and the
 strict rule sends them to short groups round after round until they reach
 the field's count. In league-21-late (17 players for 3 rounds, then 4 join,
-9 short seats in every round) a late arrival sat short 3 rounds in a row in
+9 short spots in every round) a late arrival played in a short group 3 rounds in a row in
 nearly every seed.
 
 The class now ranks players who missed rounds by rate: their
 count is scaled up to the rounds the longest-present players have played
 (`round(count * most / played)`), and a player in their first round gets
-the field's average count. A late arrival who just sat short now looks
+the field's average count. A late arrival who just played in a short group now looks
 ahead of the field and waits. Players who played every round keep their
 plain count, so the strict rule and its ties among them don't change.
 
@@ -174,7 +174,7 @@ rounds played explicitly. A caller can still pass `$rounds_played`, or set
 | mpe-272804 (real attendance) | 2.0 / 2.0 | 0.40 / 0.40 | 42.4 / 42.4 |
 | all other scenarios | same | same | same |
 
-So late arrivals never sit short twice in a row in the synthetic
+So late arrivals never play in a short group twice in a row in the synthetic
 scenarios, and nobody who played every round is affected (their spread is
 still at most 1). The cost: in league-14-late, 3 more repeat meetings over
 the event, because the late arrivals' scaled counts break up the ties the

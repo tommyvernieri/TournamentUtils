@@ -53,7 +53,7 @@ class BalancedPairingComparisonTest extends TestCase
 
         // This test used to assert that the combined approach is never worse
         // than the separate one. That only held because the separate approach
-        // was fed seat positions (0..3) instead of player ids, so its history
+        // was fed positions in the group (0..3) instead of player ids, so its history
         // was wrong. With real player ids, the separate approach usually
         // finds a schedule with no repeat opponents for 16 players over 5
         // rounds, while the combined approach does not, so neither approach
