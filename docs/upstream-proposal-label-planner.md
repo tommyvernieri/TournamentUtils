@@ -552,11 +552,11 @@ evaluated side by side. A combined first message:
 >    `BalancedGreedyPairing`, each usable without the other. Repeat machine
 >    plays nearly disappear in replays (144 players over 20 rounds: 304
 >    repeats down to 0), 3-player groups rotate fairly, and both are
->    faster: a round's pairing and machines take 2.8 ms instead of 9.8 for
->    16 players, and 1.5 ms instead of 649 for 256 players with 3 games
->    per round. Write-up: [proposal 1].
-> 2. **A more flexible way to run machine groupings (the job Label banks
->    does).** The director names the groupings once, and every player
+>    faster: round creation drops from 10 ms to 3 ms for 16 players and
+>    from 124 ms to 17 ms for 128 players with 3 games per round.
+>    Write-up: [proposal 1].
+> 2. **A more flexible way to run machine groupings (an improvement on
+>    the job Label banks does).** The director names the groupings once, and every player
 >    gets the same mix of them without the director picking a label for
 >    each game: in single-game rounds (1.5 to 2.8 times the different
 >    opponents of Label banks), in rounds of several games, and with any
