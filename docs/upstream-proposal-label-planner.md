@@ -453,22 +453,17 @@ Suggested changes to
 and [Player & arena labels](https://docs.matchplay.events/additional-features/player-and-arena-labels),
 in those pages' layout: each setting is a collapsible section, options are
 bold lines, and the default has "(default)" in its name. Text in *italics*
-is the current wording, kept as it is; the rest is new. The setting is
-called **Arena groupings** because Match Play calls machines arenas.
+is the current wording, kept as it is; the rest is new.
 
 ### Main design: a new Arena groupings setting
 
-A new section on Common configuration options, after **Arena assignment**:
+A new collapsible section on Common configuration options, titled
+**Arena groupings**, after **Arena assignment**, with this text:
 
-> <details>
->
-> <summary>Arena groupings</summary>
->
 > Arena groupings use labels to split your arenas into groups, for example
 > New, Mid and Old, and make sure every player plays the same number of
-> games on each grouping as every other player. Some rulesets, such as the
-> IFPA's grouping rule, require this. You choose which labels are
-> groupings once, and Match Play works out which grouping each player plays
+> games on each grouping as every other player. You choose which labels
+> are groupings once, and Match Play works out which grouping each player plays
 > every round. You don't choose a label when you start a round.
 >
 > Arena groupings work with **Balanced** player pairing and **Balanced**
@@ -512,8 +507,6 @@ A new section on Common configuration options, after **Arena assignment**:
 > steers the players who played it back toward their shares. To keep
 > earlier games where they are, deactivate the arena and add a new one
 > instead.
->
-> </details>
 
 Under **Arena assignment → Label banks**, after the current text:
 
@@ -530,8 +523,10 @@ and one sentence after *Starting rounds using labels*, whose current text
 is: *When you start a round in a tournament, you can limit the arenas used
 in that round to those with a specific label. ...*
 
-> If your tournament uses arena groupings, Match Play chooses the
-> grouping for each group, and you can't limit a round to one label.
+> If your tournament uses arena groupings, you can still limit a round to
+> arenas with a specific label. Players who would have played another
+> grouping that round play on the arenas that are left, and catch up on
+> the other groupings in later rounds.
 
 ### Alternative design: one new Arena assignment option
 
@@ -611,12 +606,18 @@ Balanced pairing)" and can't be changed, or is hidden.
 
 ### Start next round
 
-With arena groupings on there is nothing to choose per round. The window
-says so instead of showing **Limit arenas to…** (one game per round) or
-the **Game #1**, **Game #2** label pickers (Label banks):
+With arena groupings on, the director doesn't choose a label for each
+game, so the window has no **Game #1**, **Game #2** label pickers (those
+are for Label banks). **Limit arenas to…** stays: the planned classes treat
+the arenas left out as unavailable for that round, as if they were
+deactivated, and players catch up on the missing groupings in later
+rounds. A line says groupings are on:
 
 ```
 ┌─ Start next round ──────────────────────────────────────────────┐
+│ Limit arenas to...                                              │
+│ [ Any category                                             v ]  │
+│                                                                 │
 │ Arena groupings are on: New, Mid, Old.                          │ ◀ new
 │ Match Play picks each group's grouping to keep players even.    │
 │                                                                 │
