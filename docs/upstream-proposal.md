@@ -82,7 +82,7 @@ work, not switches:
 **`BalancedGreedyPairingFair`** (extends `BalancedGreedyPairing`, ~710 lines
 with comments):
 
-- **Fair 3-player groups.** Short-group seats go to the players with the
+- **Fair 3-player groups.** Short-group spots go to the players with the
   fewest short groups so far. Late arrivals are compared by short groups per
   round played, worked out from the history MPE already passes.
 - **A swap pass** after the random restarts lowers the repeat-opponent

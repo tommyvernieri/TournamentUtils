@@ -43,14 +43,14 @@ can replace the parent's; the result is the same.
 
 ### What the class does differently
 
-- **3-player groups rotate fairly.** The seats in short groups go to the
+- **3-player groups rotate fairly.** The spots in short groups go to the
   players with the fewest short groups so far; nobody gets a second one
   until everyone has had one (spread at most 1). The old class only
   discourages repeats through its cost, so in small leagues some players
   got 3 while others got 1.
 - **Late arrivals don't catch up all at once.** Players who missed rounds
   are compared by short groups per round played, so a late arrival doesn't
-  sit in a 3-player group round after round. Rounds played are worked out
+  play in a 3-player group round after round. Rounds played are worked out
   from `$previously_matched` and `$three_player_group_counts` (see
   assumptions 11 and 12), so MPE passes nothing new.
 - **A swap pass** after the random restarts swaps players between groups
@@ -103,7 +103,7 @@ change depends on:
 > `BalancedGreedyPairing` with the same constructor and output, so switching
 > "Balanced pairing" to it keeps the same arguments. No existing file changes.
 >
-> - **3-player groups rotate fairly:** short-group seats go to the players
+> - **3-player groups rotate fairly:** short-group spots go to the players
 >   with the fewest short groups so far, so nobody gets a second one before
 >   everyone has had one. Today, small leagues can end with some players on
 >   3 short groups and others on 1.
@@ -139,7 +139,7 @@ change depends on:
 > sometimes gives a player 3 three-player groups while another gets 1 in
 > small leagues, and late arrivals get 3-player groups several rounds in a
 > row to catch up. I have a subclass, `BalancedGreedyPairingFair`, with the
-> same constructor and output, that rotates the 3-player seats fairly,
+> same constructor and output, that rotates the 3-player spots fairly,
 > spaces out late arrivals, and is faster than the current class at every
 > size I tested. It's a new file only, with the same interface. I know
 > trying it would mean testing on your side; I'm happy to open a PR with

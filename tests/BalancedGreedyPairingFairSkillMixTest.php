@@ -65,7 +65,7 @@ class BalancedGreedyPairingFairSkillMixTest extends TestCase
             sort($ids);
             $this->assertEquals($ids, $placed, "seed $seed: everyone placed once");
 
-            // Same short-group counts sit short as in the fair solution.
+            // The same short-group counts end up in short groups as in the fair solution.
             $shortCounts = function ($groups) use ($three) {
                 $c = [];
                 foreach ($groups as $g) {

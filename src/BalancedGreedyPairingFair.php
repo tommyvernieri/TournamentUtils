@@ -8,11 +8,11 @@ require_once 'BalancedGreedyPairing.php';
  * BalancedGreedyPairing with fair 3-player groups.
  *
  * Same inputs, output and greedy search as BalancedGreedyPairing. One rule is
- * added when building groups of 4: the seats in short groups (3-player
+ * added when building groups of 4: the spots in short groups (3-player
  * groups, and the 2-player group at 5 players) go to the players with the
  * fewest short groups so far. Players below the cut-off must take a short
- * seat, players above it can't, and players exactly at the cut-off compete
- * for the remaining short seats on the usual repeat-opponent cost. With a
+ * spot, players above it can't, and players exactly at the cut-off compete
+ * for the remaining short spots on the usual repeat-opponent cost. With a
  * stable field this keeps the spread of short groups across players at most
  * 1 for the whole event: nobody gets a second 3-player group until everyone
  * has had one.
@@ -42,7 +42,7 @@ class BalancedGreedyPairingFair extends BalancedGreedyPairing
 
     /**
      * Keep the parent's 3-player cost term on top of the hard rule. It no
-     * longer decides who sits short, but turning it off measured slightly
+     * longer decides who plays in a short group, but turning it off measured slightly
      * worse for repeat opponents.
      */
     public $three_player_cost = true;
@@ -52,7 +52,7 @@ class BalancedGreedyPairingFair extends BalancedGreedyPairing
 
     /**
      * Optional [player_id => rounds played so far in this event]. Short
-     * seats go by short groups per round played instead of by total, so a
+     * spots go by short groups per round played instead of by total, so a
      * late arrival isn't pushed into short groups round after round to catch
      * up with players who have played more rounds. When it isn't given, it
      * is worked out from $previously_matched and the 3-player counts (see
@@ -87,7 +87,7 @@ class BalancedGreedyPairingFair extends BalancedGreedyPairing
     /** In larger rounds, how many partner groups each group tries swaps with. */
     public $partners = 4;
 
-    /** @var array<string|int, float> player => what decides who sits short (count or rate) */
+    /** @var array<string|int, float> player => what decides who plays in a short group (count or rate) */
     protected $short_key = [];
 
     public function __construct($list, $previously_matched = [], $group_size = 2, $three_player_group_counts = [], $rounds_played = [], $standings = [])
@@ -137,10 +137,10 @@ class BalancedGreedyPairingFair extends BalancedGreedyPairing
     }
 
     /**
-     * What decides who sits short: the short-group count. With
+     * What decides who plays in a short group: the short-group count. With
      * $rounds_played, a player who missed rounds is compared by their count
      * scaled up to the rounds the longest-present players have played
-     * (rounded), that is by rate. A late arrival who just sat short then
+     * (rounded), that is by rate. A late arrival who just played in a short group then
      * looks "ahead" and waits, instead of catching up round after round.
      * Players who played every round keep their plain count, so the strict
      * rule and the ties among them are unchanged. A player in their first
@@ -243,25 +243,25 @@ class BalancedGreedyPairingFair extends BalancedGreedyPairing
         $player_count = count($ids);
 
         $solution = [];
-        $short_seats = 0;
-        $full_seats = 0;
+        $short_spots = 0;
+        $full_spots = 0;
         foreach ($this->group_sizes($player_count) as $size) {
             $short = $this->group_size === 4 && $size < 4;
             $solution[] = ['size' => $size, 'players' => [], 'cost' => 0, 'short' => $short];
             if ($short) {
-                $short_seats += $size;
+                $short_spots += $size;
             } else {
-                $full_seats += $size;
+                $full_spots += $size;
             }
         }
         // With 1 or 2 players the parent makes one group of 3 that isn't
-        // full; only the players present take its seats.
-        $short_seats = min($short_seats, $player_count);
+        // full; only the players present take its spots.
+        $short_spots = min($short_spots, $player_count);
 
         $role = [];   // id => 'must' | 'may' | 'not'
         $may_left = 0;
         $not_left = 0;
-        if ($short_seats > 0) {
+        if ($short_spots > 0) {
             $this->short_key = $this->short_keys($ids);
             if ($this->max_spread >= 2) {
                 // Relaxed: only players already 2 ahead of the lowest are
@@ -269,7 +269,7 @@ class BalancedGreedyPairingFair extends BalancedGreedyPairing
                 // cost decides. Falls back to strict if that can't fit.
                 $low = min($this->short_key);
                 $not = array_filter($ids, fn ($id) => $this->short_key[$id] >= $low + $this->max_spread);
-                if (count($not) <= $full_seats) {
+                if (count($not) <= $full_spots) {
                     foreach ($ids as $id) {
                         if (in_array($id, $not, true)) {
                             $role[$id] = 'not';
@@ -282,11 +282,11 @@ class BalancedGreedyPairingFair extends BalancedGreedyPairing
                 }
             }
             if (! $role) {
-                // Strict: everyone below the cut-off must sit short, the
+                // Strict: everyone below the cut-off must play in a short group, the
                 // players at the cut-off may, the rest may not.
                 $sorted = array_values($this->short_key);
                 sort($sorted);
-                $cutoff = $sorted[$short_seats - 1];
+                $cutoff = $sorted[$short_spots - 1];
                 $must = [];
                 $rest = [];
                 foreach ($ids as $id) {
@@ -300,8 +300,8 @@ class BalancedGreedyPairingFair extends BalancedGreedyPairing
                         $role[$id] === 'may' ? $may_left++ : $not_left++;
                     }
                 }
-                // Place the players who must take a short seat first, so the
-                // seats are still free for them. Order within each part stays
+                // Place the players who must take a short spot first, so the
+                // spots are still free for them. Order within each part stays
                 // random.
                 $ids = array_merge($must, $rest);
             }
@@ -312,12 +312,12 @@ class BalancedGreedyPairingFair extends BalancedGreedyPairing
             $allow_short = $r !== 'not';
             $allow_full = $r !== 'must';
             if ($r === 'may') {
-                // Leave enough full seats for the players who can't go short,
-                // and enough short seats get filled by the players at the cut-off.
-                if ($full_seats - 1 < $not_left || $short_seats > $may_left - 1) {
+                // Leave enough full spots for the players who can't go short,
+                // and enough short spots get filled by the players at the cut-off.
+                if ($full_spots - 1 < $not_left || $short_spots > $may_left - 1) {
                     $allow_full = false;
                 }
-                if ($short_seats === 0) {
+                if ($short_spots === 0) {
                     $allow_short = false;
                 }
             }
@@ -353,9 +353,9 @@ class BalancedGreedyPairingFair extends BalancedGreedyPairing
             $solution[$best_group]['cost'] = $best_cost;
 
             if ($solution[$best_group]['short']) {
-                $short_seats--;
+                $short_spots--;
             } else {
-                $full_seats--;
+                $full_spots--;
             }
             if ($r === 'may') {
                 $may_left--;
@@ -371,7 +371,7 @@ class BalancedGreedyPairingFair extends BalancedGreedyPairing
     public function same_short_key($a, $b)
     {
         if ($this->max_spread >= 2) {
-            // Relaxed: either may sit short as long as neither is 2 ahead.
+            // Relaxed: either may play in a short group as long as neither is 2 ahead.
             $low = $this->short_key ? min($this->short_key) : 0;
 
             return ($this->short_key[$a] ?? 0) < $low + $this->max_spread && ($this->short_key[$b] ?? 0) < $low + $this->max_spread;
