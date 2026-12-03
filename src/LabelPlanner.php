@@ -5,13 +5,14 @@ namespace haugstrup\TournamentUtils;
 /**
  * Plans which arena label (machine grouping) each player plays in a
  * single-game round, so that over the event every player plays the same
- * number of games on each label (the IFPA grouping rule), while different
- * groups play different labels in the same round and every label's machines
- * stay in use.
+ * number of games on each grouping label (the IFPA grouping rule), while
+ * different groups play different labels in the same round and every
+ * label's machines stay in use.
  *
  * It runs before pairing. The caller then pairs each label's players with
  * the usual pairing class (one call per label, with the full opponent
- * history) and assigns machines within the label.
+ * history) and assigns machines within the label with the usual arena
+ * class, given only that label's free machines.
  *
  * The rule it keeps: a player may only play a label they have played least
  * so far (their "needs"). So after every round each player's label counts
@@ -20,11 +21,25 @@ namespace haugstrup\TournamentUtils;
  * number of labels their counts are exactly equal. If an event stops early,
  * nobody is more than one game off.
  *
- * Inputs use only what MPE already has: each player's plays per arena (for
- * label counts), the arena labels, and the machines available this round.
+ * Grouping labels: machines carry labels for many reasons (notes such as
+ * "EB Off", locations such as "Row 2", several labels on one machine such as
+ * "R1 Old, Old, R1"), so the planner only counts the labels the caller names
+ * in $grouping_labels. A machine belongs to the first of its own labels that
+ * is a grouping label; a machine with none is not used in a planned round.
+ * With no grouping labels, plan() returns [] and the caller generates the
+ * round as it does today.
  *
- *   $planner = new LabelPlanner($players, $arena_plays, $arena_labels, $available_arenas);
- *   $buckets = $planner->plan();   // [label => [player ids]]
+ * Other inputs are ones the pairing and arena classes already take: each
+ * player's plays per arena (for label counts), the arena labels, the
+ * machines available this round and, optionally, the opponent history and
+ * each player's 3-player group count. No outside ratings.
+ *
+ * Groups of 4 (with 3-player groups when the count needs them) only.
+ *
+ *   $planner = new LabelPlanner($players, $arena_plays, $arena_labels,
+ *       $available_arenas, $grouping_labels, $previously_matched,
+ *       $three_player_group_counts);
+ *   $buckets = $planner->plan();   // [label => [player ids]], or [] without grouping labels
  */
 class LabelPlanner
 {
@@ -41,11 +56,13 @@ class LabelPlanner
 
     public $arena_plays = [];
 
+    /** [arena_id => label] or [arena_id => [label, ...]], as MPE stores them. */
     public $arena_labels = [];
 
     public $available_arenas = [];
 
-    public $group_size = 4;
+    /** The labels the director names as machine groupings, for example ['New', 'Mid', 'Old']. */
+    public $grouping_labels = [];
 
     // Optional: opponent history as the pairing classes take it
     // ([player => [opponent, opponent, ...]], one entry per game). When
@@ -57,6 +74,18 @@ class LabelPlanner
     // Local search passes for that mixing step.
     public $mix_passes = 8;
 
+    // Optional: each player's 3-player groups so far, as the pairing classes
+    // take them ([player => count]). When given, players with the same label
+    // needs are swapped between labels so that each label's short spots can
+    // go to players with the fewest 3-player groups per game played, field
+    // wide, as they would without labels. Without it, labels are planned
+    // without regard to who has played short.
+    public $three_player_groups = [];
+
+    // Filled by plan(): [player => 0, 1 or 2], below, at or above the level
+    // of 3-player groups per game that this round's short spots reach.
+    protected $shortClass = [];
+
     // Filled by plan(), for reporting.
     public $relaxed = 0;
 
@@ -64,21 +93,30 @@ class LabelPlanner
 
     protected $rankMemo = [];
 
-    public function __construct($players, $arena_plays, $arena_labels, $available_arenas, $group_size = 4)
-    {
+    public function __construct(
+        $players,
+        $arena_plays,
+        $arena_labels,
+        $available_arenas,
+        $grouping_labels = [],
+        $previously_matched = [],
+        $three_player_groups = []
+    ) {
         $this->players = array_values($players);
         $this->arena_plays = $arena_plays;
         $this->arena_labels = $arena_labels;
         $this->available_arenas = array_values($available_arenas);
-        $this->group_size = $group_size;
+        $this->grouping_labels = array_values(array_unique(array_map(fn ($l) => trim((string) $l), $grouping_labels)));
+        $this->previously_matched = $previously_matched;
+        $this->three_player_groups = $three_player_groups;
     }
 
-    /** Machines available this round per label (first label of a machine). */
+    /** Machines available this round per grouping label. */
     public function capacity(): array
     {
         $cap = [];
         foreach ($this->available_arenas as $a) {
-            $l = self::labelOf($this->arena_labels, $a);
+            $l = $this->groupingOf($a);
             if ($l !== null) {
                 $cap[$l] = ($cap[$l] ?? 0) + 1;
             }
@@ -88,14 +126,21 @@ class LabelPlanner
         return $cap;
     }
 
-    public static function labelOf(array $arena_labels, $arena)
+    /**
+     * The grouping label a machine belongs to: the first of its labels, in
+     * its own order, that is a grouping label. null if it carries none.
+     */
+    public function groupingOf($arena)
     {
-        $ls = $arena_labels[$arena] ?? null;
-        if (is_array($ls)) {
-            return $ls[0] ?? null;
+        $ls = $this->arena_labels[$arena] ?? [];
+        foreach (is_array($ls) ? $ls : [$ls] as $l) {
+            $l = trim((string) $l);
+            if (in_array($l, $this->grouping_labels, true)) {
+                return $l;
+            }
         }
 
-        return $ls;
+        return null;
     }
 
     /** Each player's games per label so far (labels of the whole event). */
@@ -105,7 +150,7 @@ class LabelPlanner
         foreach ($this->players as $p) {
             $c = array_fill_keys($labels, 0);
             foreach ($this->arena_plays[$p] ?? [] as $arena => $n) {
-                $l = self::labelOf($this->arena_labels, $arena);
+                $l = $this->groupingOf($arena);
                 if ($l !== null && isset($c[$l]) && $n > 0) {
                     $c[$l] += $n;
                 }
@@ -116,9 +161,12 @@ class LabelPlanner
         return $counts;
     }
 
-    /** @return array [label => [player ids]] */
+    /** @return array [label => [player ids]], or [] when no grouping labels are given */
     public function plan(): array
     {
+        if (! $this->grouping_labels) {
+            return [];
+        }
         $cap = $this->capacity();
         $labels = array_keys($cap);
         $n = count($this->players);
@@ -134,7 +182,7 @@ class LabelPlanner
         // round still counts as a need, and its players wait for it).
         $all = [];
         foreach ($this->arena_labels as $a => $_) {
-            $l = self::labelOf($this->arena_labels, $a);
+            $l = $this->groupingOf($a);
             if ($l !== null) {
                 $all[$l] = true;
             }
@@ -377,6 +425,10 @@ class LabelPlanner
             return null;
         }
         $this->relaxed = $tier > 0 ? $this->relaxedCount($best[1], $counts, $labels) : 0;
+        $this->shortClass = [];
+        if ($this->three_player_groups) {
+            $best[1] = $this->balanceShort($best[1], $counts);
+        }
         if ($this->previously_matched) {
             $best[1] = $this->mix($best[1], $counts);
         }
@@ -392,6 +444,111 @@ class LabelPlanner
     }
 
     /**
+     * Swaps players with identical label needs between labels so that every
+     * label's short spots (3 per 3-player group its bucket size needs) can
+     * be filled by the players with the fewest 3-player groups per game
+     * played, as a pairing class would do on the whole field.
+     *
+     * Players are ranked by 3-player groups per game played (in single-game
+     * rounds, games played is the sum of their arena plays, so a late
+     * arrival isn't put short round after round). With K short spots in the
+     * round, players below the K-th player's rate must play short, players
+     * at it may, players above it should not. A bucket's cost is the number
+     * of must-players beyond its spots plus the spots left for
+     * should-not-players. Only identical players are swapped, so every
+     * count, bucket size and look-ahead check stays as planned.
+     */
+    protected function balanceShort(array $buckets, array $counts): array
+    {
+        $spots = [];
+        $K = 0;
+        foreach ($buckets as $j => $ps) {
+            $spots[$j] = 3 * self::shortGroups(count($ps));
+            $K += $spots[$j];
+        }
+        $rate = [];
+        foreach ($buckets as $ps) {
+            foreach ($ps as $p) {
+                $games = array_sum($this->arena_plays[$p] ?? []);
+                $rate[$p] = round(($this->three_player_groups[$p] ?? 0) / max(1, $games), 9);
+            }
+        }
+        if ($K === 0 || $K >= count($rate)) {
+            return $buckets;
+        }
+        $sorted = array_values($rate);
+        sort($sorted);
+        $cut = $sorted[$K - 1];
+        foreach ($rate as $p => $r) {
+            $this->shortClass[$p] = $r < $cut ? 0 : ($r == $cut ? 1 : 2);
+        }
+
+        $key = [];
+        foreach ($counts as $p => $c) {
+            $min = min($c);
+            $key[$p] = implode(',', array_map(fn ($x) => $x - $min, $c));
+        }
+        // Per bucket: players of each class.
+        $n = [];
+        $where = [];
+        foreach ($buckets as $j => $ps) {
+            $n[$j] = [0, 0, 0];
+            foreach ($ps as $i => $p) {
+                $n[$j][$this->shortClass[$p]]++;
+                $where[$p] = [$j, $i];
+            }
+        }
+        $cost = fn (array $c, int $k) => max(0, $c[0] - $k) + max(0, $k - $c[0] - $c[1]);
+        $byKey = [];
+        foreach ($where as $p => $_) {
+            $byKey[$key[$p]][] = $p;
+        }
+
+        for ($pass = 0; $pass < $this->mix_passes; $pass++) {
+            $improved = false;
+            foreach ($byKey as $ps) {
+                $m = count($ps);
+                for ($a = 0; $a < $m; $a++) {
+                    for ($b = $a + 1; $b < $m; $b++) {
+                        $p = $ps[$a];
+                        $q = $ps[$b];
+                        [$A, $ia] = $where[$p];
+                        [$B, $ib] = $where[$q];
+                        $cp = $this->shortClass[$p];
+                        $cq = $this->shortClass[$q];
+                        if ($A === $B || $cp === $cq) {
+                            continue;
+                        }
+                        $nA = $n[$A];
+                        $nB = $n[$B];
+                        $nA[$cp]--;
+                        $nA[$cq]++;
+                        $nB[$cq]--;
+                        $nB[$cp]++;
+                        $delta = $cost($nA, $spots[$A]) + $cost($nB, $spots[$B])
+                            - $cost($n[$A], $spots[$A]) - $cost($n[$B], $spots[$B]);
+                        if ($delta >= 0) {
+                            continue;
+                        }
+                        $buckets[$A][$ia] = $q;
+                        $buckets[$B][$ib] = $p;
+                        $where[$p] = [$B, $ib];
+                        $where[$q] = [$A, $ia];
+                        $n[$A] = $nA;
+                        $n[$B] = $nB;
+                        $improved = true;
+                    }
+                }
+            }
+            if (! $improved) {
+                break;
+            }
+        }
+
+        return $buckets;
+    }
+
+    /**
      * Swaps players between labels to cut how often a label's players have
      * already met. Only players with the same label counts (relative to
      * their own minimum) are swapped, so every count, size and look-ahead
@@ -404,7 +561,9 @@ class LabelPlanner
         $key = [];
         foreach ($counts as $p => $c) {
             $min = min($c);
-            $key[$p] = implode(',', array_map(fn ($x) => $x - $min, $c));
+            // Same needs and, after balanceShort(), the same short class, so
+            // a swap changes neither the plan nor who can play short.
+            $key[$p] = implode(',', array_map(fn ($x) => $x - $min, $c)).'/'.($this->shortClass[$p] ?? 0);
         }
         $where = [];
         foreach ($buckets as $j => $ps) {

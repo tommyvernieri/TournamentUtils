@@ -118,6 +118,26 @@ These are the questions for the MPE author.
     but the counts cover one event, set `$infer_rounds = false` for that
     setting.
 
+13. **Label banks is the only setting that keeps the IFPA grouping rule
+    today.** Label planner proposal. With single-game rounds and the
+    "Balanced" settings, replays and the API show no grouping logic. If MPE
+    has another way to keep the rule, the proposal's problem statement
+    needs revising.
+14. **Each machine's labels are available when a round is generated**, as a
+    list or a string the code can split. Label planner proposal. Label
+    banks and "Limit arenas to a category" use labels, so MPE has them
+    somewhere; we don't know their form.
+15. **`$arena_plays` counts every game a player has played in this event,
+    on every machine, including machines later deactivated or removed.**
+    Label planner proposal. The planner counts games per grouping from it,
+    and in single-game rounds also uses its total as games played. A
+    missing game would let a player's grouping counts drift.
+16. **A waiting game can be held to one label when it later gets a
+    machine.** Label planner proposal. The Assign arena dialog offers "Any
+    <label> arena", which suggests a label filter exists; whether
+    "Automatically pick arena" could use the game's planned grouping is
+    unknown.
+
 ## How the owner could check some of these without the author
 
 Exact setups are in [mpe-test-events.md](mpe-test-events.md).

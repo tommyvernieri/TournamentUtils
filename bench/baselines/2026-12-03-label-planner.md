@@ -1,0 +1,59 @@
+# Benchmark results
+
+PHP 8.3.6, Intel(R) Xeon(R) Processor @ 2.10GHz, 10 seeds per scenario, run 2026-12-03 05:20 UTC.
+
+## Upstream proposals alone and together (single-game rounds)
+
+today = BalancedGreedyPairing + BalancedArena, labels ignored. proposal 1 = BalancedGreedyPairingFair + BalancedGreedyArenaFair, labels ignored. planner = label planner with opponent mixing and 3-player balance, then BalancedGreedyPairing + BalancedArena per label. both = label planner with opponent mixing and 3-player balance, then BalancedGreedyPairingFair + BalancedGreedyArenaFair per label. Means over seeds, except 3p spread (worst seed). 3p spread: most minus fewest 3-player groups among players present every round. Behind 2+: players with 2 or more 3-player groups more than the fewest. ms/round: pairing (with planning) plus arena time per round.
+
+| Event | Config | Label off | Worst gap | Distinct opp | Opp repeats | Machine repeats | Unused machines | 3p spread | Behind 2+ | Waits | Time | ms/round |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| mpe-236037 | today | 58.2 | 12 | 59.3 | 333.5 | 93.2 | 1.6 | 3 | 2.9 | 0.0 | 39.4 | 164.2 |
+| mpe-236037 | proposal 1 | 57.2 | 11 | 59.1 | 340.2 | 0.0 | 0.7 | 1 | 0.0 | 0.0 | 39.4 | 21.8 |
+| mpe-236037 | planner | 0.0 | 1 | 57.7 | 384.5 | 14.5 | 0.8 | 3 | 3.3 | 0.0 | 39.4 | 55.8 |
+| mpe-236037 | both | 0.0 | 1 | 57.5 | 392.5 | 0.6 | 0.6 | 1 | 0.0 | 0.0 | 39.4 | 9.3 |
+| mpe-275183 | today | 30.8 | 6 | 28.6 | 3.0 | 4.0 | 2.8 | 2 | 0.6 | 0.0 | 15.1 | 22.5 |
+| mpe-275183 | proposal 1 | 32.3 | 8 | 28.6 | 2.9 | 0.0 | 0.1 | 1 | 0.0 | 0.0 | 15.1 | 5.3 |
+| mpe-275183 | planner | 0.0 | 1 | 28.5 | 4.6 | 0.0 | 2.3 | 3 | 1.6 | 0.0 | 14.9 | 12.3 |
+| mpe-275183 | both | 0.0 | 1 | 28.4 | 6.8 | 0.0 | 0.3 | 1 | 0.0 | 0.0 | 14.9 | 4.5 |
+| mpe-286840 | today | 38.7 | 7 | 23.2 | 0.0 | 0.0 | 27.5 | 1 | 0.0 | 0.0 | 12.2 | 2.2 |
+| mpe-286840 | proposal 1 | 40.7 | 8 | 23.2 | 0.0 | 0.0 | 0.0 | 1 | 0.0 | 0.0 | 12.2 | 0.8 |
+| mpe-286840 | planner | 0.0 | 1 | 23.2 | 0.0 | 0.0 | 28.1 | 2 | 1.1 | 0.0 | 12.0 | 2.9 |
+| mpe-286840 | both | 0.0 | 1 | 23.2 | 0.1 | 0.0 | 0.0 | 2 | 1.0 | 0.0 | 12.0 | 1.5 |
+| labels-even-banks | today | 42.6 | 10 | 44.9 | 218.1 | 70.7 | 0.0 | 0 | 0.0 | 0.0 | 28.0 | 83.2 |
+| labels-even-banks | proposal 1 | 42.6 | 9 | 44.8 | 220.2 | 0.3 | 0.0 | 0 | 0.0 | 0.0 | 28.0 | 13.3 |
+| labels-even-banks | planner | 0.0 | 1 | 43.6 | 249.4 | 16.1 | 0.0 | 0 | 0.0 | 0.0 | 28.0 | 28.1 |
+| labels-even-banks | both | 0.0 | 1 | 43.3 | 257.0 | 9.9 | 0.0 | 0 | 0.0 | 0.0 | 28.0 | 6.5 |
+| labels-scarce-banks | today | 34.9 | 10 | 38.6 | 307.2 | 154.9 | 0.0 | 0 | 0.0 | 0.0 | 27.7 | 63.0 |
+| labels-scarce-banks | proposal 1 | 32.8 | 7 | 38.6 | 308.9 | 74.7 | 0.0 | 0 | 0.0 | 0.0 | 27.7 | 11.6 |
+| labels-scarce-banks | planner | 0.0 | 1 | 37.7 | 326.9 | 139.4 | 0.0 | 0 | 0.0 | 0.0 | 27.7 | 24.6 |
+| labels-scarce-banks | both | 0.0 | 1 | 37.5 | 329.1 | 134.6 | 0.0 | 0 | 0.0 | 0.0 | 27.7 | 5.2 |
+| scarce-48-4x3 | today | 41.7 | 8 | 44.9 | 218.1 | 351.9 | 0.0 | 0 | 0.0 | 0.0 | 28.0 | 83.7 |
+| scarce-48-4x3 | proposal 1 | 39.8 | 7 | 44.8 | 220.2 | 292.5 | 0.0 | 0 | 0.0 | 0.0 | 28.0 | 13.3 |
+| scarce-48-4x3 | planner | 0.0 | 1 | 43.6 | 249.4 | 329.1 | 0.0 | 0 | 0.0 | 0.0 | 28.0 | 35.3 |
+| scarce-48-4x3 | both | 0.0 | 1 | 43.3 | 257.0 | 311.1 | 0.0 | 0 | 0.0 | 0.0 | 28.0 | 6.9 |
+| scarce-47-543 | today | 40.3 | 9 | 44.2 | 203.9 | 342.0 | 0.0 | 4 | 6.7 | 0.0 | 28.0 | 76.6 |
+| scarce-47-543 | proposal 1 | 39.4 | 6 | 43.8 | 213.5 | 286.9 | 0.0 | 1 | 0.0 | 0.0 | 28.0 | 12.0 |
+| scarce-47-543 | planner | 0.0 | 1 | 42.4 | 209.5 | 264.8 | 0.0 | 4 | 27.0 | 18.0 | 32.9 | 35.8 |
+| scarce-47-543 | both | 0.0 | 1 | 41.9 | 222.2 | 255.4 | 0.0 | 3 | 2.7 | 18.0 | 33.6 | 8.5 |
+| scarce-64-5x3 | today | 52.4 | 8 | 44.3 | 21.9 | 223.5 | 0.0 | 0 | 0.0 | 15.0 | 31.1 | 57.5 |
+| scarce-64-5x3 | proposal 1 | 50.4 | 6 | 44.6 | 13.4 | 122.6 | 0.0 | 0 | 0.0 | 15.0 | 30.1 | 7.9 |
+| scarce-64-5x3 | planner | 0.0 | 1 | 44.0 | 31.7 | 163.3 | 0.0 | 0 | 0.0 | 15.0 | 31.1 | 27.6 |
+| scarce-64-5x3 | both | 0.0 | 1 | 44.1 | 29.8 | 154.3 | 0.0 | 0 | 0.0 | 15.0 | 32.1 | 4.4 |
+| scarce-32-2labels | today | 20.9 | 7 | 29.4 | 105.2 | 149.7 | 0.0 | 0 | 0.0 | 0.0 | 17.9 | 26.4 |
+| scarce-32-2labels | proposal 1 | 19.4 | 5 | 29.3 | 107.9 | 132.8 | 0.0 | 0 | 0.0 | 0.0 | 17.9 | 7.3 |
+| scarce-32-2labels | planner | 0.0 | 1 | 28.6 | 119.0 | 144.6 | 0.0 | 0 | 0.0 | 0.0 | 17.9 | 20.9 |
+| scarce-32-2labels | both | 0.0 | 1 | 28.5 | 120.0 | 137.0 | 0.0 | 0 | 0.0 | 0.0 | 17.9 | 5.5 |
+| scarce-30-4labels | today | 26.5 | 6 | 28.9 | 237.9 | 199.4 | 0.0 | 2 | 8.5 | 0.0 | 23.3 | 43.7 |
+| scarce-30-4labels | proposal 1 | 26.0 | 5 | 28.9 | 237.9 | 180.5 | 0.0 | 1 | 0.0 | 0.0 | 23.3 | 9.5 |
+| scarce-30-4labels | planner | 0.0 | 1 | 27.6 | 257.5 | 196.2 | 0.0 | 2 | 7.7 | 0.0 | 22.0 | 19.8 |
+| scarce-30-4labels | both | 0.0 | 1 | 27.4 | 260.7 | 192.9 | 0.0 | 2 | 5.0 | 0.0 | 22.0 | 6.6 |
+| scarce-churn | today | 37.4 | 7 | 44.0 | 168.9 | 321.9 | 0.0 | 2 | 2.4 | 6.0 | 30.6 | 72.1 |
+| scarce-churn | proposal 1 | 36.7 | 7 | 43.8 | 173.5 | 262.9 | 0.0 | 1 | 0.0 | 6.0 | 31.3 | 12.1 |
+| scarce-churn | planner | 0.0 | 1 | 42.8 | 199.6 | 301.0 | 0.0 | 3 | 10.5 | 6.0 | 31.2 | 52.6 |
+| scarce-churn | both | 0.0 | 1 | 42.0 | 218.6 | 286.4 | 0.0 | 1 | 0.0 | 6.0 | 30.6 | 9.7 |
+| short-30-3labels | today | 24.6 | 6 | 27.8 | 86.7 | 80.0 | 0.0 | 3 | 12.7 | 0.0 | 17.3 | 47.9 |
+| short-30-3labels | proposal 1 | 22.8 | 6 | 27.3 | 94.5 | 53.9 | 0.0 | 1 | 0.0 | 0.0 | 17.3 | 7.4 |
+| short-30-3labels | planner | 0.0 | 1 | 25.6 | 96.4 | 67.2 | 0.0 | 2 | 4.8 | 0.0 | 16.9 | 15.9 |
+| short-30-3labels | both | 0.0 | 1 | 25.2 | 101.9 | 62.2 | 0.0 | 2 | 3.3 | 0.0 | 16.9 | 6.8 |
+

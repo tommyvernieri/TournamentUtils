@@ -10,7 +10,7 @@ require_once __DIR__.'/../../src/BalancedGreedyArena.php';
 require_once __DIR__.'/../../src/BalancedGreedyArenaFair.php';
 require_once __DIR__.'/BalancedGreedyArenaFast.php';
 require_once __DIR__.'/BalancedGreedyArenaSpread.php';
-require_once __DIR__.'/LabelPlanner.php';
+require_once __DIR__.'/../../src/LabelPlanner.php';
 require_once __DIR__.'/LabelArenas.php';
 
 use haugstrup\TournamentUtils\BalancedArena;
@@ -24,6 +24,7 @@ use haugstrup\TournamentUtils\BalancedPairing;
 use haugstrup\TournamentUtils\LabelBalancedArena;
 use haugstrup\TournamentUtils\LabelBanksArena;
 use haugstrup\TournamentUtils\LabelPlanner;
+use haugstrup\TournamentUtils\Labels;
 
 /**
  * Algorithm configurations: one pairing step and one arena step, called the
@@ -70,6 +71,14 @@ class Configs
         // each label, then pick machines within the label.
         'label_rounds_planned' => ['LabelPlanner', 'BalancedGreedyArenaSpread'],
         'label_rounds_mixed' => ['LabelPlannerMixed', 'BalancedGreedyArenaSpread'],
+        // The label planner proposal (docs/upstream-proposal-label-planner.md)
+        // on its own: planner with opponent mixing and 3-player balance, then the classes MPE's
+        // "Balanced" settings use today (BalancedGreedyPairing, BalancedArena)
+        // once per label.
+        'label_rounds_planner_only' => ['LabelPlannerProposal', 'BalancedArena'],
+        // Both proposals: planner with opponent mixing and 3-player balance, then
+        // BalancedGreedyPairingFair and BalancedGreedyArenaFair per label.
+        'label_rounds_both' => ['LabelPlannerFair', 'BalancedGreedyArenaFair'],
     ];
 
     /**
@@ -276,10 +285,9 @@ class Simulator
                 // Plan labels, then pair within each label (timed as pairing).
                 mt_srand($seed * 1000003 + $ri * 2);
                 $t0 = hrtime(true);
-                $planner = new LabelPlanner($r['players'], $plays, $scenario['arenaLabels'], $r['arenas']);
-                if ($pairingCls === 'LabelPlannerMixed') {
-                    $planner->previously_matched = $opp;
-                }
+                $planner = new LabelPlanner($r['players'], $plays, $scenario['arenaLabels'], $r['arenas'],
+                    Labels::groupings($scenario['arenaLabels']), $pairingCls === 'LabelPlanner' ? [] : $opp,
+                    in_array($pairingCls, ['LabelPlannerProposal', 'LabelPlannerFair'], true) ? $three : []);
                 $buckets = $planner->plan();
                 $groups = [];
                 $groupLabel = [];
@@ -288,7 +296,8 @@ class Simulator
                     foreach ($ps as $p) {
                         $l2[$p] = $p;
                     }
-                    foreach (Configs::pairing('BalancedGreedyPairing', $l2, $opp, $gs, $three) as $g) {
+                    $bucketPairing = $pairingCls === 'LabelPlannerFair' ? 'BalancedGreedyPairingFair' : 'BalancedGreedyPairing';
+                    foreach (Configs::pairing($bucketPairing, $l2, $opp, $gs, $three) as $g) {
                         $groups[] = array_values($g);
                         $groupLabel[] = $label;
                     }
@@ -305,7 +314,7 @@ class Simulator
                         }
                     }
                     $avail = array_values(array_filter($r['arenas'],
-                        fn ($a) => LabelPlanner::labelOf($scenario['arenaLabels'], $a) === $label));
+                        fn ($a) => Labels::first($scenario['arenaLabels'], $a) === $label));
                     $res = Configs::arenas($arenaCls, $sub, $avail, 1, $plays);
                     foreach ($sub as $gi => $_g) {
                         $assigned[$gi] = [$res[$gi][0] ?? null];
@@ -394,7 +403,7 @@ class Simulator
                 foreach ($slots as $slot => $label) {
                     $best = null;
                     foreach ($r['arenas'] as $a) {
-                        if (LabelPlanner::labelOf($scenario['arenaLabels'], $a) === $label
+                        if (Labels::first($scenario['arenaLabels'], $a) === $label
                             && ($best === null || ($roundUse[$a] ?? 0) < ($roundUse[$best] ?? 0))) {
                             $best = $a;
                         }

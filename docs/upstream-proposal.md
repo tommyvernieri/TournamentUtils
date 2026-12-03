@@ -8,6 +8,12 @@ check from outside. Nothing here has been sent: per
 [mpe-access-rules.md](mpe-access-rules.md), nothing goes upstream until the
 project owner has reviewed it.
 
+A second, separate proposal, the label planner
+([upstream-proposal-label-planner.md](upstream-proposal-label-planner.md)),
+is meant to be sent at the same time. The two share no code and each can be
+taken without the other; that page explains how they relate and has a
+combined first message for sending both.
+
 ## The proposal
 
 **One pull request that adds two classes and changes no existing file.**
@@ -128,11 +134,11 @@ comments):
 
 What's left out, and why:
 
-- **The label planner** (single-game rounds that keep the IFPA label rule;
-  see [label-arena-results.md](label-arena-results.md)). It needs a new
-  planning step in MPE's round generation, and a way for the director to
-  say which labels are groupings, since single-game rounds have no Label
-  banks slot order to tell.
+- **The label planner** (single-game rounds that keep the IFPA label rule).
+  It needs a new planning step in MPE's round generation, and a way for the
+  director to say which labels are groupings, since single-game rounds have
+  no Label banks slot order to tell. It is the separate second proposal:
+  [upstream-proposal-label-planner.md](upstream-proposal-label-planner.md).
 - **Fixing the "Combined algorithm (experimental)" checkbox.** It's rarely
   used. The fix is ready
   ([upstream-preview-combined-fix.md](upstream-preview-combined-fix.md))
@@ -239,6 +245,10 @@ The ones this proposal leans on, for him to confirm or correct:
    the machines' labels and the director's label per game.
 
 ## Draft message to the MPE author
+
+If both proposals go together, use the combined message in
+[upstream-proposal-label-planner.md](upstream-proposal-label-planner.md#sending-the-two-together)
+instead. This one is for sending the first proposal alone.
 
 > Hi, I've been benchmarking the pairing and arena classes against replays
 > of real events exported through the API, and I have a PR I'd like to

@@ -6,13 +6,17 @@ machine grouping (arena label) as every other player. Round and order don't
 matter.
 
 This doc covers three prototypes and what the benchmark says about them.
-Code is in `bench/lib/` (prototypes, not in `src/` yet). Nothing has been
-proposed upstream.
+Label banks in lanes and the label planner are in `src/`; arena-only labels
+is a prototype in `bench/lib/`. Label banks in lanes is part of the first
+upstream proposal ([upstream-proposal.md](upstream-proposal.md)) and the
+planner is the second
+([upstream-proposal-label-planner.md](upstream-proposal-label-planner.md)).
+Neither has been sent.
 
 | Prototype | What it changes | Code |
 | --- | --- | --- |
 | **Label banks in lanes** | Arena step only. Label banks as today (one game per label each round, every group on the same label in a game slot), but when a label has fewer machines than groups, the groups sharing a machine stay together for the whole round (a lane), so they move through the bank one behind the other instead of queueing again at every game. Machines within a label are chosen by the greedy arena class with the least-used tie-breaker. Optional `stagger` mode starts groups on different labels instead; MPE's round view can't show that. | `src/LabelBanksArena.php` (with `tests/LabelBanksArenaTest.php`) |
-| **Label planner** | A new step **between** pairing and arenas, for single-game rounds. It decides which label each player plays this round, pairs each label's players with the usual pairing class (`BalancedGreedyPairing`, unchanged, with the full opponent history), then picks machines within the label. | `bench/lib/LabelPlanner.php`, wired up in `bench/lib/Simulator.php` |
+| **Label planner** | A new step **between** pairing and arenas, for single-game rounds. It decides which label each player plays this round, pairs each label's players with the usual pairing class (`BalancedGreedyPairing`, unchanged, with the full opponent history), then picks machines within the label. | `src/LabelPlanner.php` (with `tests/LabelPlannerTest.php`), wired up in `bench/lib/Simulator.php` |
 | **Arena-only labels** | Arena step only, for single-game rounds. Groups come from the label-blind pairing; the arena step picks each group's label from what its members need. | `LabelBalancedArena` in `bench/lib/LabelArenas.php` |
 
 ## Results in one paragraph
@@ -338,7 +342,10 @@ All three use inputs MPE already has. The differences are where they plug in:
 - **Label planner:** needs a step between pairing and arenas, called once
   per round: plan labels, call the pairing class once per label, then the
   arena step once per label. That is a change in MPE's private round
-  generation, not in this library alone. Pairing classes don't change.
+  generation, not in this library alone. Pairing classes don't change. It
+  also needs the director to name which labels are groupings, since labels
+  also hold notes and locations. Now a separate upstream proposal:
+  [upstream-proposal-label-planner.md](upstream-proposal-label-planner.md).
 - **Event sizing warning:** exact equality needs each player's total games
   to be a multiple of the number of labels. MPE could warn when the
   configured rounds don't allow that.

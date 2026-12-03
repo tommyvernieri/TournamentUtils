@@ -16,6 +16,8 @@
  *   leagues  many small league nights back to back (CPU throughput)
  *   labels   IFPA label rule: Label banks vs staggered banks vs single-game
  *            rounds with labels (arena-only or planned)
+ *   planner  single-game rounds: today's classes, the first upstream
+ *            proposal, the label planner proposal alone, and both together
  */
 
 require_once __DIR__.'/lib/Scenario.php';
@@ -45,6 +47,9 @@ if ($suite === 'quality' || $suite === 'all') {
 }
 if ($suite === 'labels' || $suite === 'all') {
     labelsSuite($seeds, $only, $md, $csv);
+}
+if ($suite === 'planner' || $suite === 'all') {
+    plannerSuite($seeds, $only, $md, $csv);
 }
 if ($suite === 'labelspeed' || $suite === 'all') {
     labelSpeedSuite(max(3, intdiv($seeds, 4)), $md);
@@ -180,6 +185,48 @@ function labelsSuite(int $seeds, ?string $only, array &$md, array &$csv): void
         }
         $md[] = '';
     }
+}
+
+/**
+ * The two upstream proposals, alone and together, in single-game rounds on
+ * the Label banks scenarios (same games per player) plus one field with
+ * several 3-player groups per round.
+ */
+function plannerSuite(int $seeds, ?string $only, array &$md, array &$csv): void
+{
+    $md[] = '## Upstream proposals alone and together (single-game rounds)';
+    $md[] = '';
+    $md[] = 'today = BalancedGreedyPairing + BalancedArena, labels ignored. proposal 1 = BalancedGreedyPairingFair + BalancedGreedyArenaFair, labels ignored. planner = label planner with opponent mixing and 3-player balance, then BalancedGreedyPairing + BalancedArena per label. both = label planner with opponent mixing and 3-player balance, then BalancedGreedyPairingFair + BalancedGreedyArenaFair per label. Means over seeds, except 3p spread (worst seed). 3p spread: most minus fewest 3-player groups among players present every round. Behind 2+: players with 2 or more 3-player groups more than the fewest. ms/round: pairing (with planning) plus arena time per round.';
+    $md[] = '';
+    $configs = ['baseline' => 'today', 'proposed' => 'proposal 1', 'label_rounds_planner_only' => 'planner', 'label_rounds_both' => 'both'];
+    $scenarios = labelScenarios();
+    $scenarios[] = Scenario::synthetic('short-30-3labels', ['labelMode' => 'slots', 'players' => 30, 'rounds' => 4,
+        'arenas' => ['NEW' => 4, 'MID' => 4, 'OLD' => 4], 'note' => '30 players, 4 machines per label: 3-player groups every round']);
+    $md[] = '| Event | Config | Label off | Worst gap | Distinct opp | Opp repeats | Machine repeats | Unused machines | 3p spread | Behind 2+ | Waits | Time | ms/round |';
+    $md[] = '|'.str_repeat(' --- |', 13);
+    foreach ($scenarios as $banks) {
+        if ($only && ! str_contains($banks['name'], $only)) {
+            continue;
+        }
+        $sc = Scenario::asSingleGame($banks);
+        foreach ($configs as $cfg => $label) {
+            $rows = [];
+            for ($seed = 1; $seed <= $seeds; $seed++) {
+                $m = Metrics::event($sc, Simulator::run($sc, $cfg, $seed));
+                $rows[] = $m;
+                $csv[] = array_merge(['suite' => 'planner', 'scenario' => $sc['name'], 'config' => $cfg, 'seed' => $seed], $m);
+            }
+            $a = fn ($k) => Stats::mean(array_map(fn ($r) => $r[$k] ?? 0, $rows));
+            $mx = fn ($k) => max(array_map(fn ($r) => $r[$k] ?? 0, $rows));
+            $md[] = sprintf('| %s | %s | %.1f | %d | %.1f | %.1f | %.1f | %.1f | %d | %.1f | %.1f | %.1f | %.1f |',
+                $banks['name'], $label, $a('label_off_players'), $mx('label_spread_any_round'), $a('opp_distinct_mean'),
+                $a('opp_repeat_meetings'), $a('arena_repeat_plays'), $a('machines_unused'), $mx('three_spread'),
+                $a('three_gap2_players'), $a('unassigned_games'), $a('event_time'),
+                ($a('pairing_ms_total') + $a('arena_ms_total')) / max(1, count($sc['rounds'])));
+            fwrite(STDERR, sprintf("%-22s %-28s done\n", $sc['name'], $cfg));
+        }
+    }
+    $md[] = '';
 }
 
 /**
