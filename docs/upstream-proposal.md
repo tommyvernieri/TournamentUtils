@@ -78,7 +78,10 @@ We can't see MPE's code, so this is our best understanding.
   (for example `['New', 'Mid', 'Old']` for 3 games per round). Each group
   then plays one game on a machine with each of those labels, in that
   order, so every player plays the same number of games from each label.
-  The groups themselves come from the pairing step and aren't changed.
+  A label can appear more than once for an unequal mix: `['Old', 'Old',
+  'New']` gives every player 2 Old games and 1 New game per round, on
+  different machines. The groups themselves come from the pairing step
+  and aren't changed.
   Only labels named in the 6th argument count. A machine counts for a
   label when it has that label anywhere in its list, and its other labels
   are ignored, so a machine labelled "Row 1 Old EB Off, Old, Row 1" is an
