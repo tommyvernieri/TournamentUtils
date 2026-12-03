@@ -127,3 +127,95 @@ Label banks = BalancedGreedyPairing, then the director's fixed grouping order fo
 | s2-32-x2 (4 machines per grouping for 8 groups) | planned, one order | CLASSIC 6, MODERN 6 | 0.0 | 17.9 | 1.2 | 153.8 | 0.0 | 22.8 | 12.6 |
 | s2-32-x2 (4 machines per grouping for 8 groups) | planned, varied order | CLASSIC 6, MODERN 6 | 0.0 | 17.9 | 1.2 | 149.0 | 0.0 | 16.0 | 12.4 |
 
+
+## Repeat meetings per player (single-game rounds)
+
+Same events and seeds as the first table. For each player present every round, repeat meetings = games against an opponent they had already played. Fewest, typical (median) and most are means over 10 seeds; "most, any seed" is the highest in any seed. Most vs one opponent: the most times any player met the same opponent (mean over seeds). Most 3-player groups: the most any one player had (worst seed). "planner, before the 3-player changes" turns off `LabelPlanner::$cycle_cost` and `LabelPlannedPairing::$balance_three_player_groups`.
+
+| Event | Rounds | Config | Fewest | Typical | Most | Most, any seed | Most vs one opponent | Most 3-player groups |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| mpe-236037 | 24 | today | 8.0 | 11.1 | 14.8 | 16 | 3.3 | 3 |
+| mpe-236037 | 24 | proposal 1 | 8.6 | 11.5 | 15.2 | 16 | 2.5 | 1 |
+| mpe-236037 | 24 | planner, before the 3-player changes | 9.2 | 13.0 | 16.3 | 18 | 3.0 | 3 |
+| mpe-236037 | 24 | planner | 9.8 | 13.1 | 16.8 | 18 | 3.1 | 1 |
+| mpe-236037 | 24 | both | 9.9 | 13.6 | 17.5 | 19 | 2.9 | 1 |
+| mpe-275183 | 10 | today | 0.0 | 0.0 | 1.6 | 2 | 2.0 | 3 |
+| mpe-275183 | 10 | proposal 1 | 0.0 | 0.0 | 1.6 | 2 | 1.9 | 2 |
+| mpe-275183 | 10 | planner, before the 3-player changes | 0.0 | 0.0 | 1.6 | 3 | 2.0 | 3 |
+| mpe-275183 | 10 | planner | 0.0 | 0.1 | 2.6 | 4 | 2.1 | 2 |
+| mpe-275183 | 10 | both | 0.0 | 0.1 | 2.3 | 3 | 2.0 | 2 |
+| mpe-286840 | 8 | today | 0.0 | 0.0 | 0.0 | 0 | 1.0 | 1 |
+| mpe-286840 | 8 | proposal 1 | 0.0 | 0.0 | 0.0 | 0 | 1.0 | 1 |
+| mpe-286840 | 8 | planner, before the 3-player changes | 0.0 | 0.0 | 0.0 | 0 | 1.0 | 2 |
+| mpe-286840 | 8 | planner | 0.0 | 0.0 | 0.2 | 1 | 1.2 | 2 |
+| mpe-286840 | 8 | both | 0.0 | 0.0 | 0.2 | 1 | 1.2 | 2 |
+| labels-even-banks | 18 | today | 7.0 | 9.0 | 12.4 | 14 | 3.0 | 0 |
+| labels-even-banks | 18 | proposal 1 | 7.0 | 9.0 | 12.4 | 13 | 2.2 | 0 |
+| labels-even-banks | 18 | planner, before the 3-player changes | 7.7 | 10.3 | 13.3 | 15 | 3.1 | 0 |
+| labels-even-banks | 18 | planner | 7.7 | 10.3 | 13.3 | 15 | 3.1 | 0 |
+| labels-even-banks | 18 | both | 7.9 | 10.7 | 13.8 | 15 | 2.7 | 0 |
+| labels-scarce-banks | 18 | today | 15.0 | 15.0 | 17.0 | 18 | 3.3 | 0 |
+| labels-scarce-banks | 18 | proposal 1 | 15.0 | 15.0 | 17.1 | 18 | 2.6 | 0 |
+| labels-scarce-banks | 18 | planner, before the 3-player changes | 15.0 | 16.2 | 18.9 | 20 | 3.0 | 0 |
+| labels-scarce-banks | 18 | planner | 15.0 | 16.3 | 18.6 | 20 | 3.2 | 0 |
+| labels-scarce-banks | 18 | both | 15.0 | 16.6 | 19.5 | 21 | 3.0 | 0 |
+| scarce-48-4x3 | 18 | today | 7.0 | 9.0 | 12.4 | 14 | 3.0 | 0 |
+| scarce-48-4x3 | 18 | proposal 1 | 7.0 | 9.0 | 12.4 | 13 | 2.2 | 0 |
+| scarce-48-4x3 | 18 | planner, before the 3-player changes | 7.7 | 10.3 | 13.3 | 15 | 3.1 | 0 |
+| scarce-48-4x3 | 18 | planner | 7.7 | 10.3 | 13.3 | 15 | 3.1 | 0 |
+| scarce-48-4x3 | 18 | both | 7.9 | 10.7 | 13.8 | 15 | 2.7 | 0 |
+| scarce-47-543 | 18 | today | 6.6 | 8.6 | 11.4 | 13 | 3.1 | 4 |
+| scarce-47-543 | 18 | proposal 1 | 6.2 | 9.0 | 12.5 | 14 | 2.2 | 2 |
+| scarce-47-543 | 18 | planner, before the 3-player changes | 5.7 | 9.1 | 12.7 | 15 | 3.0 | 5 |
+| scarce-47-543 | 18 | planner | 7.9 | 10.7 | 13.8 | 15 | 3.1 | 2 |
+| scarce-47-543 | 18 | both | 8.0 | 11.0 | 14.3 | 16 | 3.0 | 2 |
+| scarce-64-5x3 | 15 | today | 0.0 | 0.1 | 3.9 | 6 | 2.0 | 0 |
+| scarce-64-5x3 | 15 | proposal 1 | 0.0 | 0.0 | 3.1 | 5 | 2.0 | 0 |
+| scarce-64-5x3 | 15 | planner, before the 3-player changes | 0.0 | 0.9 | 4.0 | 5 | 2.0 | 0 |
+| scarce-64-5x3 | 15 | planner | 0.0 | 0.9 | 4.0 | 5 | 2.0 | 0 |
+| scarce-64-5x3 | 15 | both | 0.0 | 0.9 | 4.1 | 5 | 2.0 | 0 |
+| scarce-32-2labels | 12 | today | 5.0 | 6.4 | 8.9 | 10 | 3.0 | 0 |
+| scarce-32-2labels | 12 | proposal 1 | 5.0 | 6.9 | 9.2 | 11 | 2.2 | 0 |
+| scarce-32-2labels | 12 | planner, before the 3-player changes | 5.2 | 7.4 | 9.6 | 10 | 3.0 | 0 |
+| scarce-32-2labels | 12 | planner | 5.2 | 7.4 | 9.6 | 10 | 3.0 | 0 |
+| scarce-32-2labels | 12 | both | 5.3 | 7.6 | 10.0 | 11 | 2.5 | 0 |
+| scarce-30-4labels | 16 | today | 15.0 | 16.0 | 17.1 | 18 | 3.6 | 4 |
+| scarce-30-4labels | 16 | proposal 1 | 15.0 | 16.0 | 16.5 | 17 | 3.0 | 4 |
+| scarce-30-4labels | 16 | planner, before the 3-player changes | 15.2 | 17.0 | 19.6 | 21 | 3.3 | 4 |
+| scarce-30-4labels | 16 | planner | 15.5 | 17.8 | 20.5 | 22 | 3.7 | 4 |
+| scarce-30-4labels | 16 | both | 15.8 | 17.9 | 20.4 | 21 | 3.6 | 4 |
+| scarce-churn | 18 | today | 4.4 | 7.1 | 10.8 | 12 | 3.2 | 3 |
+| scarce-churn | 18 | proposal 1 | 4.8 | 7.6 | 11.0 | 13 | 2.3 | 2 |
+| scarce-churn | 18 | planner, before the 3-player changes | 5.7 | 8.4 | 12.3 | 14 | 2.9 | 3 |
+| scarce-churn | 18 | planner | 5.4 | 9.3 | 12.4 | 14 | 3.1 | 2 |
+| scarce-churn | 18 | both | 6.4 | 9.5 | 13.0 | 14 | 2.9 | 2 |
+| short-30-3labels | 12 | today | 4.0 | 5.9 | 7.7 | 8 | 3.0 | 4 |
+| short-30-3labels | 12 | proposal 1 | 4.2 | 6.3 | 8.9 | 10 | 2.4 | 3 |
+| short-30-3labels | 12 | planner, before the 3-player changes | 4.2 | 6.3 | 9.1 | 10 | 2.9 | 5 |
+| short-30-3labels | 12 | planner | 5.8 | 8.6 | 11.2 | 12 | 3.0 | 3 |
+| short-30-3labels | 12 | both | 5.7 | 8.6 | 11.5 | 12 | 3.0 | 3 |
+| w112-48 | 12 | today | 0.0 | 1.0 | 3.5 | 4 | 2.1 | 0 |
+| w112-48 | 12 | proposal 1 | 0.0 | 0.4 | 3.6 | 5 | 2.0 | 0 |
+| w112-48 | 12 | planner, before the 3-player changes | 0.0 | 1.7 | 4.6 | 5 | 2.2 | 0 |
+| w112-48 | 12 | planner | 0.0 | 1.7 | 5.0 | 7 | 2.2 | 0 |
+| w112-48 | 12 | both | 0.0 | 1.7 | 4.7 | 6 | 2.0 | 0 |
+| w12-32 | 9 | today | 0.0 | 1.6 | 4.4 | 5 | 2.1 | 0 |
+| w12-32 | 9 | proposal 1 | 0.0 | 1.7 | 4.3 | 5 | 2.0 | 0 |
+| w12-32 | 9 | planner, before the 3-player changes | 0.1 | 2.1 | 4.3 | 5 | 2.4 | 0 |
+| w12-32 | 9 | planner | 0.1 | 2.2 | 4.6 | 6 | 2.3 | 0 |
+| w12-32 | 9 | both | 0.1 | 2.1 | 5.0 | 7 | 2.0 | 0 |
+| w32-40 | 10 | today | 0.0 | 1.0 | 3.4 | 4 | 2.1 | 0 |
+| w32-40 | 10 | proposal 1 | 0.0 | 0.6 | 3.0 | 4 | 2.0 | 0 |
+| w32-40 | 10 | planner, before the 3-player changes | 0.0 | 1.0 | 3.6 | 4 | 2.0 | 0 |
+| w32-40 | 10 | planner | 0.0 | 1.0 | 3.8 | 6 | 2.0 | 0 |
+| w32-40 | 10 | both | 0.0 | 1.0 | 3.3 | 5 | 2.1 | 0 |
+| w321-54 | 12 | today | 0.0 | 0.0 | 1.7 | 3 | 2.0 | 3 |
+| w321-54 | 12 | proposal 1 | 0.0 | 0.0 | 2.1 | 4 | 2.0 | 2 |
+| w321-54 | 12 | planner, before the 3-player changes | 0.0 | 0.1 | 3.0 | 4 | 2.1 | 3 |
+| w321-54 | 12 | planner | 0.0 | 1.0 | 3.4 | 4 | 2.0 | 2 |
+| w321-54 | 12 | both | 0.0 | 0.9 | 3.3 | 4 | 2.0 | 2 |
+| w211-66-churn | 8 | today | 0.0 | 0.0 | 0.0 | 0 | 1.0 | 1 |
+| w211-66-churn | 8 | proposal 1 | 0.0 | 0.0 | 0.0 | 0 | 1.0 | 1 |
+| w211-66-churn | 8 | planner, before the 3-player changes | 0.0 | 0.0 | 0.2 | 2 | 1.1 | 2 |
+| w211-66-churn | 8 | planner | 0.0 | 0.0 | 0.5 | 2 | 1.3 | 2 |
+| w211-66-churn | 8 | both | 0.0 | 0.0 | 0.5 | 2 | 1.3 | 2 |

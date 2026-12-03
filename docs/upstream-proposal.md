@@ -34,6 +34,22 @@ the existing Label banks setup. Standings need no setting either, unless
 you'd like directors to be able to turn skill mixing off, in which case
 it would be one new option.
 
+**Alternative: use the "Combined algorithm (experimental)" checkbox.** If
+you'd rather not change what "Balanced" does for everyone at once, the
+checkbox shown when starting a round could select these two classes in
+place of `BalancedPlayerArenaPairing`, which it uses today. Directors who
+tick it get the new classes; everyone else keeps today's. Two suggestions
+if you go this way:
+
+- **Rename the checkbox** so directors can tell it's new and improved
+  rather than the experimental option they may have tried before, for
+  example "Improved pairing and arena assignment (new)", with a line
+  saying what it does: fairer 3-player groups, fewer repeat machine plays
+  and every machine used.
+- **Make its state sticky**, the way the new Label banks settings are
+  remembered while the page stays open, so a director who turns it on
+  doesn't have to tick it again every round.
+
 **The two classes are independent.** The arena class works with groups
 from any pairing class, and the pairing class doesn't know how machines
 are assigned. Either can be adopted without the other. The arena class
@@ -172,8 +188,10 @@ What's left out, and why:
   director to say which labels are groupings, since single-game rounds have
   no Label banks slot order to tell. It is the separate second proposal:
   [upstream-proposal-label-planner.md](upstream-proposal-label-planner.md).
-- **Fixing the "Combined algorithm (experimental)" checkbox.** It's rarely
-  used. The fix is ready
+- **Fixing `BalancedPlayerArenaPairing`**, the class behind the "Combined
+  algorithm (experimental)" checkbox today. It's rarely used, and if the
+  checkbox selects the new classes instead (the alternative above), the
+  fix isn't needed. It is ready
   ([upstream-preview-combined-fix.md](upstream-preview-combined-fix.md))
   if wanted.
 - **Label banks stagger mode**: groups would play the labels in a different order than the director set for each game.

@@ -372,7 +372,18 @@ and 3-player counts, using the classes MPE uses today inside.
   player drop by 0 to 10% (real event 236037: 59.3 to 57.5). Repeat
   meetings: 236037 334 to 392 (+18%), a 48-player event 218 to 249
   (+14%), a 47-player event 204 to 250 (+23%), and a 30-player event 87
-  to 128 (+47%), the worst case. The optional opponent history recovers
+  to 128 (+47%), the worst case. Per player, in 236037 (24 rounds): the
+  player with the most repeat meetings has about 17, against 15 today;
+  a typical player has 13, against 11; in both, no player meets the same
+  opponent more than about 3 times. The largest per-player cost is in
+  small fields with 3-player groups every round (30 players, 3 groupings,
+  12 rounds): most 11 against 8 today, typical 9 against 6. Most of
+  that comes from spreading 3-player groups evenly (without it:
+  most 9, typical 6), so it's the price of every player getting the same
+  number of 3-player groups. In events with no 3-player groups the
+  3-player changes cost nothing
+  ([per-player table](../bench/baselines/2026-12-03-label-planner.md#repeat-meetings-per-player-single-game-rounds)).
+  The optional opponent history recovers
   60 to 100% of the gap the planner would otherwise open
   ([label-arena-results.md](label-arena-results.md#opponent-mixing-in-the-planner)).
 - **Compared with Label banks** (same games): 1.5 to 2.8 times as many
@@ -383,7 +394,7 @@ and 3-player counts, using the classes MPE uses today inside.
 - **Event length against single-game rounds today:** within 2.5% in 12 of
   17 events and 4% shorter in one (30 players, 4 groupings). Longer in
   three where a grouping is short of machines for its share, so groups
-  wait: 47 players on 5/4/3 machines, 28.0 to 35.4 game-lengths (+26%);
+  wait: 47 players with 5, 4 and 3 machines in the three groupings, 28.0 to 35.4 game-lengths (+26%);
   shares 3:2:1 (+11%) and 2:1:1 (+12%).
 - **Speed:** planning plus pairing plus arenas is faster than today's
   single-game round in 15 of 17 events (236037: 174 to 58 ms per round),
@@ -466,7 +477,7 @@ and 3-player counts, using the classes MPE uses today inside.
   machine left out of the round, then caught up over the next rounds
   without a round of only that grouping; a machine replaced mid-round
   coming from the game's own grouping; in a 47-player event over 15
-  rounds, 3-player group spots going to the players with the fewest so
+  single-game rounds (5, 4 and 3 machines in the three groupings), 3-player group spots going to the players with the fewest so
   far, so no player has more than 2 and nearly all have exactly 1.
 - **Unit tests for the planner** (`tests/LabelPlannerTest.php`, 10 tests): a whole 48-player
   event ending with equal counts, within 1 after every round; a 42-player
