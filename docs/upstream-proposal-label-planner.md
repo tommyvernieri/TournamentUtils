@@ -1,19 +1,18 @@
 # Second proposal for the MPE author: the label planner (not sent)
 
 This is a second upstream proposal, separate from the first one in
-[upstream-proposal.md](upstream-proposal.md) (`BalancedGreedyPairingFair`
-and `BalancedGreedyArenaFair`). The two are written to be read together, so
-the maintainer can weigh them side by side and take either one, both, or
-neither. Nothing here has been sent: per
+[upstream-proposal.md](upstream-proposal.md) (`BalancedGreedyArenaFair`
+and `BalancedGreedyPairingFair`). The two are written to be read together,
+and either one, both, or neither can be taken. Nothing here has been sent: per
 [mpe-access-rules.md](mpe-access-rules.md), nothing goes upstream until the
 project owner has reviewed it.
 
-The most important difference: the first proposal offers classes with the
-same interface as classes MPE already calls. This one offers a class that
-MPE has nowhere to call today. Using it needs new work in MPE's own round
-generation and a new tournament director setting. The library side is
-ready to review; the MPE side is described below as well as we can from
-outside, and it is the larger part.
+The main difference: the first proposal offers classes with the same
+interface as classes MPE already calls. This one offers a class that MPE
+has nowhere to call today. Using it needs new work in MPE's round
+generation and a new tournament director setting. The MPE side is
+described below as well as we can from outside, and it is the larger
+part.
 
 ## The problem
 
@@ -78,12 +77,11 @@ asked for it.
 
 ## What adopting it would involve
 
-We can't see MPE's code, so this is our best understanding, for the
-maintainer to correct. Each item is real work.
+We can't see MPE's code, so this is our best understanding. Each item is
+real work.
 
 1. **A director setting naming the grouping labels**, off by default.
-   Event setup, storage and validation. Questions for the maintainer: what
-   to do with a grouping that has no machines, whether to allow a machine
+   Event setup, storage and validation. Open questions: what to do with a grouping that has no machines, whether to allow a machine
    with two grouping labels (the class uses the first in the machine's own
    order; refusing it at setup may be clearer), and whether the same
    setting should also feed Label banks' slot order.
@@ -91,8 +89,8 @@ maintainer to correct. Each item is real work.
    groupings are set: call the planner, then the pairing class once per
    grouping, then the arena class once per grouping with that grouping's
    free machines, and put the round together from the results. How group
-   numbers, round records and logging work across several pairing calls is
-   for the maintainer to judge.
+   numbers, round records and logging work across several pairing calls
+   depends on code we can't see.
 3. **Groups that wait for a machine.** The planner avoids planning more
    groups for a grouping than it has free machines, but when machines are
    short a group may still wait. When the director later gives that game a
@@ -116,8 +114,8 @@ maintainer to correct. Each item is real work.
    grouping; later rounds then steer them away from it. Our random-input
    checks cover arrivals and departures, not hand edits.
 7. **Testing on MPE's side.** Beyond the library tests below: integration
-   tests of the new step, test events (the project owner can run these and
-   report back), then a few events whose directors care about the rule
+   tests of the new step, test events (we can run these and report back),
+   then a few events whose directors care about the rule
    before wider use.
 8. **Rollback.** Turning the setting off returns rounds to today's
    generation. Rounds already played keep their machines, so an event
@@ -140,9 +138,10 @@ results. "Planner" below is the planner (with the optional history and
   rounds already look.
 - **About the same opponent variety as single-game rounds today, with some
   more repeat meetings.** Distinct opponents per player drop by 0 to 8%
-  (236037: 59.3 to 57.7). Repeat meetings rise, because a player can only
-  be grouped with players who need the same grouping: 236037 334 to 385
-  (+15%), a 48-player event 218 to 249 (+14%), a 64-player event 22 to 32.
+  (236037: 59.3 to 57.7 distinct opponents). Repeat meetings rise,
+  because a player can only be grouped with players who need the same
+  grouping: 236037 goes from 334 to 385 repeat meetings (+15%), a
+  48-player event from 218 to 249 (+14%), a 64-player event from 22 to 32.
   The optional opponent history recovers 60 to 100% of the gap the planner
   would otherwise open ([label-arena-results.md](label-arena-results.md#opponent-mixing-in-the-planner)).
 - **Compared with Label banks** (same games): 1.5 to 2.8 times as many
@@ -200,14 +199,13 @@ results. "Planner" below is the planner (with the optional history and
 - **No overlap in one round.** Label banks (multi-game rounds) and the
   planner (single-game rounds) never apply to the same round. If MPE adds
   the grouping setting, it could also supply `BalancedGreedyArenaFair`'s
-  slot labels for Label banks; that's a design choice for the maintainer.
+  slot labels for Label banks.
 - **If only one is taken:** the first proposal alone leaves single-game
   rounds as they are for groupings; the planner alone works, but in fields
   with 3-player groups it spreads them less evenly than today in some
   events (above).
 - **Order, if both:** the first proposal is the smaller change to MPE, so
-  it may make sense to evaluate and test it first, but that's the
-  maintainer's call.
+  it may make sense to evaluate and test it first.
 
 ## Evidence
 
@@ -217,8 +215,8 @@ results. "Planner" below is the planner (with the optional history and
   only named groupings count, with notes, locations, several labels per
   machine, plain-string labels and stray spaces; machines without a
   grouping left out; no grouping labels means no plan; opponent mixing
-  keeps the planned sizes; short spots can go to players without a
-  3-player group (a case where unbalanced planning fails 14 of 20 seeds).
+  keeps the planned sizes; 3-player group spots can go to players without
+  a 3-player group (a case where unbalanced planning fails 14 of 20 seeds).
 - **Random-input checks** (`php bench/check-labels.php`): 300 random events
   (6 to 130 players, 2 to 4 groupings, scarce to plentiful machines, some
   with arrivals and departures, with and without the optional inputs).
@@ -234,7 +232,7 @@ results. "Planner" below is the planner (with the optional history and
 
 Numbered assumptions 13 to 16 in
 [upstream-mpe-assumptions.md](upstream-mpe-assumptions.md) cover these, for
-the maintainer to confirm or correct.
+you to confirm or correct.
 
 - How MPE's round generation is structured, and how much of it the
   planning step touches (round records, group numbering, logging).
@@ -249,20 +247,21 @@ the maintainer to confirm or correct.
 
 ## Sending the two together
 
-The owner's plan is to send both proposals at the same time so the
-maintainer can evaluate them side by side. A combined first message:
+The plan is to send both proposals at the same time so they can be
+evaluated side by side. A combined first message:
 
 > Hi, I've been benchmarking the pairing and arena classes against replays
-> of real events exported through the API, and I have two separate
-> proposals I'd like to offer for your review. They're independent: you
-> could take either, both, or neither.
+> of real events exported through the API, and I put together two
+> separate proposals that I think improve things. They're independent:
+> you could take either, both, or neither.
 >
 > 1. **Two new classes for the "Balanced" settings**,
->    `BalancedGreedyPairingFair` and `BalancedGreedyArenaFair`, with the
->    same constructors and return shapes as `BalancedGreedyPairing` and
->    `BalancedGreedyArena`. 3-player groups rotate fairly, repeat machine
->    plays nearly disappear in replays (144 players over 20 rounds: 304 to
->    0), and both are faster. Write-up: [proposal 1].
+>    `BalancedGreedyArenaFair` and `BalancedGreedyPairingFair`, with the
+>    same constructors and return shapes as `BalancedGreedyArena` and
+>    `BalancedGreedyPairing`, each usable without the other. Repeat machine
+>    plays nearly disappear in replays (144 players over 20 rounds: 304
+>    repeats down to 0), 3-player groups rotate fairly, and both are
+>    faster. Write-up: [proposal 1].
 > 2. **A label planner for the IFPA grouping rule in single-game rounds.**
 >    It decides which grouping each player plays before pairing, so every
 >    player ends with the same games per grouping (0 players off in every
@@ -275,14 +274,13 @@ maintainer can evaluate them side by side. A combined first message:
 > covers what I think adopting it involves, what players would notice
 > (including the trade-offs), how I tested it, and what I couldn't check.
 > I'm happy to run test events, replay events you choose, add tests, or
-> reshape either PR. Would you like me to open them?
+> reshape either PR. You can find the PRs here...
 
 ## Draft pull request description
 
 > **Add LabelPlanner: equal games per machine grouping in single-game rounds**
 >
-> One new class; no existing file changes, and nothing calls it until
-> round generation is changed to use it.
+> One new class and no existing file changes.
 >
 > For one single-game round, `LabelPlanner` decides which grouping (arena
 > label) each player plays, so that over the event every player plays the
@@ -317,8 +315,8 @@ maintainer can evaluate them side by side. A combined first message:
 > compares it alone and with the other proposal. Results are from
 > simulation, not real play.
 >
-> This is independent of the PR adding `BalancedGreedyPairingFair` and
-> `BalancedGreedyArenaFair`: each applies and passes on its own or on top
+> This is independent of the PR adding `BalancedGreedyArenaFair` and
+> `BalancedGreedyPairingFair`: each applies and passes on its own or on top
 > of the other. Please correct anything I've got wrong; I'm happy to run
 > test events, add tests or reshape it.
 
