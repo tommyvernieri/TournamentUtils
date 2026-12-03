@@ -1,5 +1,7 @@
 # Skill mix from in-tournament results
 
+> Skill mix now lives in `BalancedGreedyPairingFair` (optional 6th argument `$standings`); the separate `BalancedGreedyPairingMix` class was folded in. See [upstream-proposal.md](upstream-proposal.md).
+
 Goal ([goals.md](goals.md#4-play-opponents-across-a-range-of-skill-levels)):
 each player's average opponent strength (strength of schedule) should be
 close to the field average, so nobody gets an unlucky run of all top players

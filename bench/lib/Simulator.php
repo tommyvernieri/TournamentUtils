@@ -5,9 +5,9 @@ require_once __DIR__.'/../../src/RandomOptimizer.php';
 require_once __DIR__.'/../../src/BalancedPairing.php';
 require_once __DIR__.'/../../src/BalancedGreedyPairing.php';
 require_once __DIR__.'/../../src/BalancedGreedyPairingFair.php';
-require_once __DIR__.'/../../src/BalancedGreedyPairingMix.php';
 require_once __DIR__.'/../../src/BalancedArena.php';
 require_once __DIR__.'/../../src/BalancedGreedyArena.php';
+require_once __DIR__.'/../../src/BalancedGreedyArenaFair.php';
 require_once __DIR__.'/BalancedGreedyArenaFast.php';
 require_once __DIR__.'/BalancedGreedyArenaSpread.php';
 require_once __DIR__.'/LabelPlanner.php';
@@ -15,11 +15,11 @@ require_once __DIR__.'/LabelArenas.php';
 
 use haugstrup\TournamentUtils\BalancedArena;
 use haugstrup\TournamentUtils\BalancedGreedyArena;
+use haugstrup\TournamentUtils\BalancedGreedyArenaFair;
 use haugstrup\TournamentUtils\BalancedGreedyArenaFast;
 use haugstrup\TournamentUtils\BalancedGreedyArenaSpread;
 use haugstrup\TournamentUtils\BalancedGreedyPairing;
 use haugstrup\TournamentUtils\BalancedGreedyPairingFair;
-use haugstrup\TournamentUtils\BalancedGreedyPairingMix;
 use haugstrup\TournamentUtils\BalancedPairing;
 use haugstrup\TournamentUtils\LabelBalancedArena;
 use haugstrup\TournamentUtils\LabelBanksArena;
@@ -46,8 +46,13 @@ class Configs
         'fair3_rate' => ['BalancedGreedyPairingFairRate', 'BalancedArena'],
         // Relaxed: a player may fall 2 behind (never 3) when the cost prefers it.
         'fair3_gap2' => ['BalancedGreedyPairingFairGap2', 'BalancedArena'],
-        // Fair 3-player groups plus skill mix from standings so far (src/BalancedGreedyPairingMix.php).
         'mix' => ['BalancedGreedyPairingMix', 'BalancedArena'],
+        // The upstream proposal (docs/upstream-proposal.md): the two new
+        // classes with only the inputs MPE passes today. In Label banks
+        // scenarios the arena class also gets the labels and slot order.
+        'proposed' => ['BalancedGreedyPairingFair', 'BalancedGreedyArenaFair'],
+        // Same, with this event's standings passed to the pairing class (skill mix).
+        'proposed_mix' => ['BalancedGreedyPairingMix', 'BalancedGreedyArenaFair'],
         // The older random-restart pairing, for reference.
         'legacy' => ['BalancedPairing', 'BalancedArena'],
         // Floor: random groups and random machines.
@@ -76,7 +81,7 @@ class Configs
     {
         switch ($name) {
             case 'BalancedGreedyPairingMix':
-                return (new BalancedGreedyPairingMix($list, $opp, $groupSize, $three, $roundsPlayed, $standings))->build()['groups'];
+                return (new BalancedGreedyPairingFair($list, $opp, $groupSize, $three, $roundsPlayed, $standings))->build()['groups'];
             case 'BalancedGreedyPairingFairRate':
                 return (new BalancedGreedyPairingFair($list, $opp, $groupSize, $three, $roundsPlayed))->build()['groups'];
             case 'BalancedGreedyPairingFairGap2':
@@ -106,6 +111,8 @@ class Configs
                 return (new BalancedGreedyArena($groups, $available, $amount, $plays))->build()['groups'];
             case 'BalancedGreedyArenaFast':
                 return (new BalancedGreedyArenaFast($groups, $available, $amount, $plays))->build()['groups'];
+            case 'BalancedGreedyArenaFair':
+                return (new BalancedGreedyArenaFair($groups, $available, $amount, $plays))->build()['groups'];
             case 'BalancedGreedyArenaSpread':
                 return (new BalancedGreedyArenaSpread($groups, $available, $amount, $plays))->build()['groups'];
             case 'RandomArena':
@@ -307,6 +314,9 @@ class Simulator
                         }
                     }
                 }
+            } elseif ($arenaCls === 'BalancedGreedyArenaFair' && $scenario['labelMode'] === 'slots') {
+                $assigned = (new BalancedGreedyArenaFair($groups, $r['arenas'], 1, $plays, $scenario['arenaLabels'], $scenario['slotLabels']))->build()['groups'];
+                $sharing = true;
             } elseif (str_starts_with($arenaCls, 'LabelBanksArena') && $scenario['labelMode'] === 'slots') {
                 $lba = new LabelBanksArena($groups, $r['arenas'], $plays, $scenario['arenaLabels'], $scenario['slotLabels']);
                 $lba->arena_class = BalancedGreedyArenaSpread::class;

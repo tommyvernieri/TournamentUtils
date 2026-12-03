@@ -1,10 +1,10 @@
 # Preview: switching "Balanced" arena assignment to the greedy class (not sent)
 
-> **Now part of PR 1 in [upstream-proposal.md](upstream-proposal.md).** The
-> arena patch is the second commit of
-> [upstream/pr1-checkbox.patch](upstream/pr1-checkbox.patch); this page keeps
-> its evidence. Switching "Balanced" arena assignment to this class is no
-> longer the first ask: it is an optional later step for the MPE author.
+> **Folded into [upstream-proposal.md](upstream-proposal.md).** The patch
+> below now ships as the new class `BalancedGreedyArenaFair` (second commit
+> of [upstream/proposal.patch](upstream/proposal.patch)) instead of an edit
+> to `BalancedGreedyArena`, so no existing file changes. This page keeps the
+> evidence for it.
 
 This is a **preview for the project owner only**. Per
 [mpe-access-rules.md](mpe-access-rules.md), nothing goes upstream until the owner
@@ -19,7 +19,7 @@ has reviewed it. A second preview, for the combined-algorithm bug fix, is in
    (`$groups, $available_arenas, $amount, $arena_plays`), set the same
    `skip_list` property and return the same `build()` shape, so this is a
    one-line swap of the class name.
-2. Apply [upstream/pr1-checkbox.patch](upstream/pr1-checkbox.patch) (second commit)
+2. Apply the arena changes, now shipped as `src/BalancedGreedyArenaFair.php`
    to `src/BalancedGreedyArena.php` in the library. It does two things:
    - **Speed:** cheaper cost lookups. On its own
      ([upstream-preview-greedy-arena-speed.diff](upstream-preview-greedy-arena-speed.diff))

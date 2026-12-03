@@ -1,255 +1,258 @@
 # Proposal for the MPE author (not sent)
 
-This is the one place to start. It pulls together the earlier upstream
-previews into a single proposal that a busy, careful maintainer can say yes
-to. Nothing here has been sent: per [mpe-access-rules.md](mpe-access-rules.md),
+This is the one place to start. It pulls all the upstream work into a
+single pull request that a busy, careful maintainer can adopt one setting at
+a time. Nothing here has been sent: per [mpe-access-rules.md](mpe-access-rules.md),
 nothing goes upstream until the project owner has reviewed it.
 
-## The recommendation in plain words
+## The proposal in plain words
 
-1. **Lead with a bug he can see, not with a new algorithm.** The "Combined
-   algorithm (experimental)" checkbox is broken on live MPE today: test event
-   287112 left 3 of 9 players, then 2 of 5, without a game, and in 287116
-   every group played one machine for all 3 games. That is concrete,
-   reproducible and already hurting anyone who ticks the box.
-2. **Offer one small PR that fixes it by replacing what the checkbox runs.**
-   The new class, `BalancedGreedyPlayerArenaPairing`, has the same
-   constructor and output as `BalancedPlayerArenaPairing`, so the change on
-   MPE's side is one class name. Inside, it just calls his own
-   `BalancedGreedyPairing` and `BalancedGreedyArena` back to back, code he
-   wrote and already trusts. No existing setting changes and no default
-   changes, and switching back is the same one line.
-3. **Keep everything else for later, one decision at a time.** Fairer
-   3-player groups (PR 2) and Label banks in lanes (PR 3) come only after
-   PR 1 lands and has been used. Skill mix and the label planner are not
-   proposed at all for now.
-4. **Make the case checkable without trusting us.** Every claim in the PR
-   comes with a command he can run in a few minutes on a clean checkout:
-   the unit tests, a random-input check, and a benchmark against both the
-   current checkbox and the current default.
+**One pull request that adds two classes and changes no existing file.**
 
-So the first ask is small: "Your experimental checkbox drops players. Here
-is a ~120-line class built from your two greedy classes that fixes it, plus
-a speed patch to `BalancedGreedyArena`. Want to try it behind the checkbox?"
-
-## Why this shape
-
-**Opt-in behind an existing experimental switch.** The checkbox is already
-labelled experimental, is chosen per round by the director, and is rarely
-used, so it is the lowest-risk place to try new code on live events. If TDs
-like it, he can later point the default "Balanced" settings at the same
-classes (two one-line changes in MPE, no further PR) or never do so.
-
-**Compose, don't chain subclasses.** The earlier previews built a chain
-(`BalancedGreedyPairing` → `Fair` → `Mix`) plus a separate arena patch,
-which asks him to understand several classes before trying anything. The
-new class is a thin wrapper with two properties, `$pairing_class` and
-`$arena_class`, that name the steps it runs. PR 1 uses his own classes;
-PR 2 adds one subclass and changes one line to use it. The deepest chain
-anyone has to read is one level, and `Mix` stays in this fork.
-
-**One PR per decision, with commits he can review on their own.** Seven
-small PRs would cost him seven context switches, and several of them only
-matter together (the arena speed patch changes nothing users see unless
-something calls `BalancedGreedyArena`). One big PR would mix the safe part
-with the part that has a trade-off (`BalancedGreedyPairingFair` costs a few
-extra repeat meetings in small, crowded leagues). So:
-
-| PR | What he decides | Size | When |
+| New class | Replaces, for MPE | Works with what MPE sends today | Optional new input |
 | --- | --- | --- | --- |
-| **1. Fix the combined checkbox** | Point the checkbox at the new class | 2 src files (1 new, ~120 lines; 1 patched, about 70 lines changed), 1 test file. Two commits: the new class, then the arena patch. | Now |
-| 2. Fair 3-player groups | Use them in the checkbox class (and later, if he likes, in "Balanced pairing") | 1 new src file (~470 lines) + tests, 1-line change to the PR 1 class | After PR 1 has been used |
-| 3. Label banks in lanes | Call `LabelBanksArena` from Label banks | 1 new src file (~190 lines) + tests | Separately, any time after PR 1 |
+| `BalancedGreedyPairingFair` | `BalancedGreedyPairing` ("Balanced pairing") | Yes: same constructor, same output | `$standings` (6th argument): this event's scores, for a fair mix of opponent strengths |
+| `BalancedGreedyArenaFair` | `BalancedArena` ("Balanced" arena assignment) | Yes: same constructor as `BalancedGreedyArena`, which `BalancedArena` shares, and same output | `$arena_labels`, `$slot_labels` (5th and 6th): the machines' labels and the director's label for each game, for Label banks |
 
-**Not proposed for now:**
+For MPE, adopting it is a class-name swap per setting, and switching back is
+the same line:
 
-- The fix to `BalancedPlayerArenaPairing` itself
-  ([upstream-preview-combined-fix.md](upstream-preview-combined-fix.md)).
-  PR 1 makes it unnecessary for MPE. It stays ready if he'd rather keep the
-  old class and patch it.
-- The fix to two existing comparison tests (they pass seat numbers instead
-  of player ids). Mention it, don't send it.
-- Skill mix ([skill-mix.md](skill-mix.md)): needs MPE to pass standings, a
-  new input.
-- The label planner ([label-arena-results.md](label-arena-results.md)):
-  needs a new planning step in MPE's round generation.
+1. "Balanced pairing": construct `BalancedGreedyPairingFair` instead of
+   `BalancedGreedyPairing`, same arguments.
+2. "Balanced" arena assignment: construct `BalancedGreedyArenaFair` instead
+   of `BalancedArena`, same arguments.
+3. Whenever he likes, not needed for 1 and 2: pass standings as the 6th
+   pairing argument, and call the arena class from Label banks with the
+   machines' labels and the slot order.
 
-## The case for PR 1
+He can take step 1 or 2 alone, on one setting or one event first.
 
-The three questions a careful maintainer will ask, and how he can check
-each answer himself.
+## What each class does
+
+**`BalancedGreedyPairingFair`** (extends `BalancedGreedyPairing`, ~710 lines
+with comments). Three changes, all with the parent's inputs:
+
+- **Fair 3-player groups.** Short-group seats go to the players with the
+  fewest short groups so far, so nobody gets a second 3-player group before
+  everyone has had one. Today a small league can end with some players on 3
+  and others on 1. Late arrivals are compared by short groups per round
+  played (worked out from the history), so they aren't put short round
+  after round to catch up.
+- **A swap pass** after the random restarts lowers the repeat-opponent
+  cost of the best solution, within the 3-player rule.
+- **Faster:** opponent counts are tallied once per build, not in every cost
+  call. Its cost function returns exactly the parent's values.
+- **With standings (optional):** a second swap pass evens out how strong
+  each player's opponents have been, never at the cost of a repeat opponent
+  or a 3-player group. Standings must come from this event only, never
+  outside ratings. Without standings, nothing changes.
+
+**`BalancedGreedyArenaFair`** (extends `BalancedGreedyArena`, ~335 lines with
+comments). With the inputs `BalancedArena` gets today:
+
+- **Repeat machine plays nearly disappear**, because it is the greedy
+  class, not `BalancedArena` (replays of real events show MPE runs
+  `BalancedArena` for "Balanced").
+- **Faster:** costs are computed once per build instead of in every
+  iteration. On its own this picks exactly what `BalancedGreedyArena` picks.
+- **Every machine gets used:** among machines with the same cost, the
+  least-played one wins.
+- **With labels (optional), Label banks:** every group plays one game per
+  label in the director's order, so the round view stays as it is. A machine
+  counts for a label it carries in any position ("R1 Old, Old, R1" is an
+  "Old" machine), and labels that aren't in the slot order, like notes and
+  locations, are ignored. When a label has fewer machines than groups,
+  groups share machines in fixed lanes instead of queueing again at every
+  game.
+
+## Why one PR with two classes
+
+- **One switch per MPE setting.** Each class is a drop-in for one call MPE
+  already makes, so there's nothing new to wire up before trying it.
+- **Nothing changes until he flips it.** No existing file is touched, so
+  merging is safe on its own.
+- **No chain to follow.** Each class is one level below his own class.
+  The earlier fork-only classes (`BalancedGreedyPairingMix`,
+  `LabelBanksArena`, a combined-checkbox class) are folded in or left out.
+- **Two commits**, one per class, so he can review them separately or take
+  only one.
+
+What's left out, and why:
+
+- **The label planner** (single-game rounds that keep the IFPA label rule;
+  see [label-arena-results.md](label-arena-results.md)). It needs a new
+  planning step in MPE's round generation, and a way for the director to
+  say which labels are groupings, since single-game rounds have no Label
+  banks slot order to tell. A later conversation, if he's interested.
+- **Fixing the "Combined algorithm (experimental)" checkbox.** It's rarely
+  used. The fix is ready
+  ([upstream-preview-combined-fix.md](upstream-preview-combined-fix.md)) if
+  he wants it, and the live bugs make a good aside.
+- **Label banks stagger mode**: MPE's round view can't show it.
+
+## The case
+
+The three questions a careful maintainer will ask, with how he can check
+each answer himself in a few minutes.
 
 ### Is the code reliable?
 
-- **It is his code.** With its default classes the new class returns
-  exactly what calling `BalancedGreedyPairing` and then
-  `BalancedGreedyArena` by hand returns for the same random state (2,000
-  random cases, 0 differences: `php bench/check-checkbox.php`).
-- **Invariants on random inputs.** Over 2,000 random events per
-  configuration (1 to 60 players, 0 to 30 machines, 1 to 3 games per round,
-  random and even inconsistent histories): every player is placed exactly
-  once, a group never gets a machine twice, no machine goes to two groups in
-  the same game, and a group goes without a machine only when none is free.
-  Same command.
-- **The arena patch is two independent steps.** The speed part alone makes
-  exactly the same choices as today's class (`php bench/check-fast-arena.php`,
-  and [upstream-preview-greedy-arena-speed.diff](upstream-preview-greedy-arena-speed.diff)
-  shows it on its own). The tie-breaker only reorders machines that already
-  cost the same.
-- **Unit tests.** Upstream `cfa66a9` plus PR 1 passes the full suite
-  (92 tests, 15 runs in a row, no failures), with no existing test changed.
-  The new test file covers every field size from 1 to 21 plus 50, the 5, 9
-  and 13 player cases the old class gets wrong, the output shape against
-  `BalancedPlayerArenaPairing`, machines with 3 games per round, too few
-  machines, and history.
-- **Writing the checks found two edge cases.** `BalancedGreedyPairingFair`
-  warned with 1 or 2 players; that is fixed and tested (PR 2). The existing
-  greedy arena classes treat arena id `0` as "no machine"; that is
-  unchanged and harmless for MPE, whose arena ids start at 1.
+- **Same choices as code he can read.** Without labels, the arena class
+  picks exactly what the reviewed patch of `BalancedGreedyArena` picks for
+  the same random state, and its speed part alone picks exactly what his
+  `BalancedGreedyArena` picks. With labels it matches the separately tested
+  Label banks class. Without standings, the pairing class's cost function
+  returns exactly the parent's values, and with no 3-player history and its
+  swap pass off it builds the same groups as the parent.
+  (`php bench/check-proposal.php`, 2,000 random cases each, 0 differences;
+  `php bench/check-fast-arena.php`; `php bench/check-fair-pairing.php`.)
+- **Invariants on random inputs.** 2,000 random events (1 to 60 players, 0
+  to 30 machines, 1 to 3 games, random and even inconsistent histories,
+  with and without standings, labels with notes and locations mixed in):
+  every player placed exactly once with the parent's group sizes, no
+  machine twice for a group or twice in one game, no group without a
+  machine while one is free, Label banks groups always on the slot's label
+  and sharing evenly only when a label is short. Same command.
+- **Unit tests.** Upstream `cfa66a9` plus the patch passes the full suite
+  (113 tests, 10 runs in a row), with no existing test changed.
+  `BalancedGreedyArenaFairTest` also runs every test from
+  `BalancedGreedyArenaTest` against the new class.
+- **Writing these checks caught two edge cases**, both fixed and tested:
+  the pairing class warned with 1 or 2 players, and Label banks only looked
+  at a machine's first label.
 
 ### Is it fast?
 
-From [upstream/checkbox-benchmark.md](upstream/checkbox-benchmark.md)
-(`php bench/checkbox.php`), PR 1 against what the checkbox runs today:
+From [upstream/benchmark.md](upstream/benchmark.md), against the default
+"Balanced" path today:
 
-| Event | Median ms per round, today → PR 1 | Worst round, today → PR 1 |
-| --- | --- | --- |
-| 18-player league night | 72 → 7 | 149 → 10 |
-| 16 players, 3 games per round | 481 → 1.5 | 653 → 11 |
-| 32 players, 3 games per round | 64 → 5 | 4,221 → 25 |
-| 128 players, 3 games per round | 35 → 1.1 | 8,755 → 20 |
-
-It is also at least as fast as MPE's default "Balanced" path in every row
-but one (13 players: worst round 6.2 ms against 5.8 ms), and the arena patch
-is what makes that true: without it, 128 players with 3 games per round
-has a 314 ms worst round against the default's 131 ms. Earlier benchmarks
-of the patch alone ([benchmark-results.md](benchmark-results.md)): 200
-back-to-back league nights, arena CPU 6.7 s → 0.5 s.
+- **Every round size measured is faster at the median**, for pairing and
+  arenas, and the slowest rounds drop most: 256 players with 3 games per
+  round, arena step 648 → 0.8 ms median; 64 players, pairing worst round
+  95 → 13 ms.
+- **Many small events at once:** 200 league nights back to back take 2.4 CPU
+  seconds instead of 8.2 (3.4 times as many rounds per CPU second).
+- **With standings** the pairing step costs about 1 to 2 ms more per round
+  at 128 to 256 players, still far below today's total.
 
 ### Will it make users angry?
 
-- **Nothing changes until he changes the class name**, and then only for
-  rounds where a director ticks the experimental checkbox. Switching back is
-  the same one line.
-- **The users who tick it today are the ones getting hurt.** Players left
-  without a game and groups playing one machine all round are the two most
-  visible failures a pairing can have; PR 1 removes both (players left out:
-  3 and 4 per round → 0; "group got the same machine twice": up to 92 per
-  event → 0).
-- **Quality is the same or better on everything else.** Repeat opponents
-  are about the same as today's checkbox and the default (it uses the
-  default's own pairing class). Repeat machine plays drop sharply with
-  several games per round (128 players, 3 games: 432 today → 62).
-- **Output is the same shape**, so MPE's round view, printouts and
-  scorekeeping need no change. 3-player groups come last, as with
-  "Balanced pairing".
-- **Rollout he can watch.** The project owner can run the same kind of test
-  events on MPE (as 287112 and 287116 were) and a few real league nights with
-  the checkbox, and report back before anyone suggests touching defaults.
+- **Nothing changes until he swaps a class name**, and switching back is
+  the same line.
+- **The visible failures go away.** In real events replayed with their
+  real attendance and machines, repeat machine plays fall from 304 to 0
+  (144 players, 20 rounds) and 369 to 11 (140 players); in Label banks
+  events, 84 to 3, and the 26 machines that one event never used are all
+  used.
+- **One trade-off to state plainly.** In a few small, crowded leagues, fair
+  3-player groups cost some extra repeat meetings over the event (an
+  18-player, 6-round league: 12.6 to 17.4 second meetings; a 26-player,
+  11-round event on 7 machines: 39.6 to 44.0). In exchange nobody plays 3
+  three-player groups while someone else plays 1. Setting `$max_spread = 2`
+  on the class relaxes the rule to today's balance if he prefers.
+- **Label banks lanes are a modest gain in time.** With realistic game
+  lengths they shorten scarce-label rounds by only 2 to 8%, and one
+  uneven setup (5/4/3 machines) is 3% longer
+  ([label-arena-results.md](label-arena-results.md)). The clear wins in
+  Label banks are fewer repeat machine plays, every machine used, and
+  correct handling of multi-label machines.
+- **Output is the same shape**, so the round view, printouts and scorekeeping
+  need no change. In Label banks the class also returns each group's label
+  per game, which is the director's order for every group.
 
-## What MPE's own code would change
+## What we assume about MPE
 
-One line: where the "Combined algorithm (experimental)" checkbox constructs
-`BalancedPlayerArenaPairing`, construct `BalancedGreedyPlayerArenaPairing`
-with the same arguments.
+Full list with evidence: [upstream-mpe-assumptions.md](upstream-mpe-assumptions.md).
+The ones this proposal leans on, for him to confirm or correct:
 
-What we assume about that call, which he can confirm or correct (full list
-with evidence: [upstream-mpe-assumptions.md](upstream-mpe-assumptions.md)):
-
-1. The checkbox runs `BalancedPlayerArenaPairing` as it is upstream, with
-   groups of 4 and `amount` = matches per round. (Confirmed by test events
-   287112 and 287116.)
-2. It is never used with groups of 2. (With 2 and an odd field, the new
-   class gives one player a bye, as "Balanced pairing" does, where the old
-   class made a 3-player group.)
-3. MPE reads `players` and `arenas` from each returned group. The new class
-   also fills `size` and `cost` like the old one, but its `cost` is the sum
-   of the pairing and arena costs, so the numbers differ.
+1. "Balanced pairing" constructs `BalancedGreedyPairing`, and "Balanced"
+   arena assignment constructs `BalancedArena`, each in one place, with the
+   default iteration counts. (Confirmed by replaying real events.)
+2. The opponent history passed to pairing has one entry per game played
+   together, and the 3-player counts count rounds in a short group. (Only
+   matters for working out rounds played for late arrivals.)
+3. Label banks is MPE's own code today, not a library call (test event
+   287030 shares machines in a way neither library class does), and it has
+   the machines' labels and the director's label per game.
 
 ## Draft message to the MPE author
 
-> Hi, I've been testing the pairing and arena classes against real events
-> exported through the API. I found that the "Combined algorithm
-> (experimental)" checkbox leaves players out on live MPE: in test event
-> 287112, a 9-player round came back as two groups of 3 and a 5-player
-> round as one group of 3, with no error. In 287116 (3 matches per round),
-> every group played one machine for all 3 games.
+> Hi, I've been benchmarking the pairing and arena classes against replays
+> of real events exported through the API. I have one PR that adds two
+> classes and changes no existing file:
 >
-> I have a small PR that fixes it without touching any existing setting: a
-> new class, `BalancedGreedyPlayerArenaPairing`, with the same constructor
-> and output as `BalancedPlayerArenaPairing`, that just runs your
-> `BalancedGreedyPairing` and `BalancedGreedyArena` back to back. Switching
-> the checkbox to it is a class-name change. A second commit makes
-> `BalancedGreedyArena` faster with several games per round (it picks the
-> same machines) and prefers the least-played machine on ties. Tests,
-> random-input checks and a benchmark are in the PR, each one command to
-> run. Would you like me to open it?
+> - `BalancedGreedyPairingFair`, a drop-in for `BalancedGreedyPairing`:
+>   3-player groups rotate fairly, and it's faster. Optionally, pass this
+>   event's standings and it also evens out opponent strength.
+> - `BalancedGreedyArenaFair`, a drop-in for `BalancedArena`: in replays it
+>   avoids almost every repeat machine play (144 players over 20 rounds: 304
+>   to 0), uses every machine, and is faster. Optionally, pass machine labels
+>   and the slot order and it does Label banks.
+>
+> Trying either is a class-name change on your side, and you can try one
+> setting at a time. Tests, random-input checks and benchmarks are each one
+> command. Would you like me to open it?
 
-## Draft pull request description (PR 1)
+## Draft pull request description
 
-> **Fix the combined checkbox: add BalancedGreedyPlayerArenaPairing**
+> **Add BalancedGreedyPairingFair and BalancedGreedyArenaFair**
 >
-> `BalancedPlayerArenaPairing` leaves players out at 5, 9 and 13 players
-> and can give a group the same machine for every game of a round. Both
-> happen on live Match Play Events (test events 287112 and 287116).
+> Two new classes, no existing file changes. Each is a drop-in for a class
+> Match Play Events calls today, so trying one is a class-name change, and
+> each takes optional extra inputs you can start passing later.
 >
-> This PR adds a replacement with the **same constructor and output**, so
-> the "Combined algorithm (experimental)" checkbox can switch to it by
-> changing the class name. Nothing else changes until you do.
+> 1. **`BalancedGreedyPairingFair`**, same constructor and output as
+>    `BalancedGreedyPairing`. 3-player groups rotate fairly (nobody gets a
+>    second before everyone has had one; late arrivals aren't put short
+>    round after round), a swap pass lowers repeat opponents, and it's
+>    faster. Optional 6th argument `$standings` (this event's scores only)
+>    adds a fair mix of opponent strengths.
+> 2. **`BalancedGreedyArenaFair`**, same constructor and output as
+>    `BalancedGreedyArena`. Computes costs once per build (on its own, the
+>    same choices as `BalancedGreedyArena`), prefers the least-played machine
+>    among equal-cost ones, and with optional labels and slot order does
+>    Label banks: every group plays the director's label order, a machine
+>    counts for a label it carries anywhere in its list, and short labels
+>    are shared in fixed lanes.
 >
-> 1. **Add `BalancedGreedyPlayerArenaPairing`** (new file, ~120 lines): runs
->    `BalancedGreedyPairing`, then `BalancedGreedyArena` on its groups, both
->    unchanged, and returns the old class's shape. Every player is placed,
->    and a group never gets a machine twice.
-> 2. **Patch `BalancedGreedyArena`**: costs and play totals are computed once
->    per `build()` instead of in every iteration (same choices as before),
->    and among machines with the same cost the least-played one wins (ties
->    stay random). Same constructor and output. Without this, the new class
->    is slower than the default path for large events with several games
->    per round; with it, it is faster in every case I measured.
+> In replays of real events, switching "Balanced" from `BalancedArena` to
+> this class cuts repeat machine plays from 304 to 0 (144 players, 20
+> rounds), and 200 league nights take 2.4 CPU s instead of 8.2. One
+> trade-off: in small, crowded leagues the fair 3-player rule costs a few
+> extra second meetings; `$max_spread = 2` relaxes it.
 >
-> **Check it yourself** (from the repo root, PHP 8):
+> **Check it yourself:** `vendor/bin/phpunit` (113 tests, none changed), and
+> from my fork
+> [`bench/check-proposal.php`](https://github.com/tommyvernieri/TournamentUtils/blob/master/bench/check-proposal.php)
+> (same choices as the reviewed code, invariants on 2,000 random events) and
+> [the benchmark](https://github.com/tommyvernieri/TournamentUtils/blob/master/docs/upstream/benchmark.md).
 >
-> - `vendor/bin/phpunit`: 92 tests, no existing test changed.
-> - [`bench/check-checkbox.php`](https://github.com/tommyvernieri/TournamentUtils/blob/master/bench/check-checkbox.php)
->   from my fork: the new class equals the two greedy classes called by
->   hand, and holds its invariants on 2,000 random events.
-> - [`bench/checkbox.php`](https://github.com/tommyvernieri/TournamentUtils/blob/master/bench/checkbox.php):
->   quality and time per round against the current checkbox and the default
->   "Balanced" path ([results](https://github.com/tommyvernieri/TournamentUtils/blob/master/docs/upstream/checkbox-benchmark.md)).
+> **What I assumed about Match Play Events,** since I can't see that code:
+> "Balanced pairing" and "Balanced" arena assignment each construct their
+> class in one place with default iterations, and Label banks is your own
+> code with the machines' labels and the slot order at hand. Please correct
+> me if not.
 >
-> **What I assumed about Match Play Events**, since I can't see that code:
-> the checkbox constructs `BalancedPlayerArenaPairing` in one place, with
-> groups of 4 and `amount` = matches per round, and reads `players` and
-> `arenas` from each group. Please correct me if not.
->
-> More detail in my fork:
+> More detail:
 > [the proposal](https://github.com/tommyvernieri/TournamentUtils/blob/master/docs/upstream-proposal.md),
 > [what I know and assume about how MPE uses this library](https://github.com/tommyvernieri/TournamentUtils/blob/master/docs/upstream-mpe-assumptions.md),
-> and [the test events](https://github.com/tommyvernieri/TournamentUtils/blob/master/docs/mpe-replay-findings.md).
+> [the replays](https://github.com/tommyvernieri/TournamentUtils/blob/master/docs/mpe-replay-findings.md).
 
-## The patches
+## The patch
 
-Each file is a `git format-patch` series against upstream `cfa66a9`, applied
-in order with `git am`. The full suite passes after each one.
+[upstream/proposal.patch](upstream/proposal.patch) is a `git format-patch`
+series of two commits against upstream `cfa66a9` (one per class, each with
+its tests and one `require_once` line in `tests/autoload.php`). To review it
+as a branch: `git checkout cfa66a9 && git am docs/upstream/proposal.patch`.
+The full suite passes after each commit.
 
-| File | Commits | Detail |
-| --- | --- | --- |
-| [upstream/pr1-checkbox.patch](upstream/pr1-checkbox.patch) | New class; `BalancedGreedyArena` patch | This doc, [upstream-preview-greedy-arena.md](upstream-preview-greedy-arena.md) for the arena patch's evidence |
-| [upstream/pr2-fair-pairing.patch](upstream/pr2-fair-pairing.patch) | `BalancedGreedyPairingFair`, used by the PR 1 class | [upstream-preview-fair-pairing.md](upstream-preview-fair-pairing.md), [three-player-groups.md](three-player-groups.md) |
-| [upstream/pr3-label-banks.patch](upstream/pr3-label-banks.patch) | `LabelBanksArena` | [upstream-preview-label-banks.md](upstream-preview-label-banks.md), [label-arena-results.md](label-arena-results.md) |
-
-To review one as a branch: `git checkout cfa66a9 && git am docs/upstream/pr1-checkbox.patch`.
-
-## Later, if PR 1 goes well
-
-- **PR 2** changes one line in the PR 1 class to use fair 3-player groups,
-  and adds that class. He can then also try it as "Balanced pairing" (one
-  class name), or not.
-- **Defaults.** Once TDs have used the checkbox, he may point "Balanced"
-  arena assignment at `BalancedGreedyArena` (one class name; replays show it
-  cuts repeat machine plays by about 95% in large events). That's his call
-  and needs no PR.
-- **PR 3** stands alone and can go whenever Label banks queues come up. Its
-  optional `stagger` mode could be dropped from the upstream version to keep
-  it smaller, since MPE's round view can't show it.
+The fork's own copies are `src/BalancedGreedyPairingFair.php` and
+`src/BalancedGreedyArenaFair.php`. Background on each piece:
+[three-player-groups.md](three-player-groups.md),
+[skill-mix.md](skill-mix.md),
+[benchmark-results.md](benchmark-results.md) (the greedy arena class),
+[label-arena-results.md](label-arena-results.md) (Label banks), and the older
+per-piece previews
+([fair pairing](upstream-preview-fair-pairing.md),
+[greedy arena](upstream-preview-greedy-arena.md),
+[Label banks](upstream-preview-label-banks.md)).

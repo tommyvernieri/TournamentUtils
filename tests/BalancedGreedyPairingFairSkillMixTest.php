@@ -1,10 +1,9 @@
 <?php
 
 use haugstrup\TournamentUtils\BalancedGreedyPairingFair;
-use haugstrup\TournamentUtils\BalancedGreedyPairingMix;
 use PHPUnit\Framework\TestCase;
 
-class BalancedGreedyPairingMixTest extends TestCase
+class BalancedGreedyPairingFairSkillMixTest extends TestCase
 {
     private function players(int $n): array
     {
@@ -24,7 +23,7 @@ class BalancedGreedyPairingMixTest extends TestCase
             mt_srand($n);
             $a = (new BalancedGreedyPairingFair($list, $matched, 4, ['P4' => 1]))->build();
             mt_srand($n);
-            $b = (new BalancedGreedyPairingMix($list, $matched, 4, ['P4' => 1], [], []))->build();
+            $b = (new BalancedGreedyPairingFair($list, $matched, 4, ['P4' => 1], [], []))->build();
             $this->assertSame($a, $b, "$n players");
         }
     }
@@ -57,7 +56,7 @@ class BalancedGreedyPairingMixTest extends TestCase
             mt_srand($seed * 7);
             $fair = (new BalancedGreedyPairingFair($list, $matched, 4, $three))->build();
             mt_srand($seed * 7);
-            $mix = (new BalancedGreedyPairingMix($list, $matched, 4, $three, [], $standings))->build();
+            $mix = (new BalancedGreedyPairingFair($list, $matched, 4, $three, [], $standings))->build();
 
             $this->assertLessThanOrEqual($fair['cost'], $mix['cost'], "seed $seed");
 
@@ -100,7 +99,7 @@ class BalancedGreedyPairingMixTest extends TestCase
 
         $sum = 0;
         for ($k = 0; $k < 30; $k++) {
-            $groups = (new BalancedGreedyPairingMix($list, $matched, 4, [], [], $standings))->build()['groups'];
+            $groups = (new BalancedGreedyPairingFair($list, $matched, 4, [], [], $standings))->build()['groups'];
             foreach ($groups as $g) {
                 if (in_array('P1', $g, true)) {
                     foreach ($g as $p) {
@@ -118,7 +117,7 @@ class BalancedGreedyPairingMixTest extends TestCase
     public function test_standings_ties_share_strength()
     {
         $list = $this->players(8);
-        $m = new BalancedGreedyPairingMix($list, [], 4, [], [], ['P1' => 5, 'P2' => 5, 'P3' => 1, 'P4' => 9]);
+        $m = new BalancedGreedyPairingFair($list, [], 4, [], [], ['P1' => 5, 'P2' => 5, 'P3' => 1, 'P4' => 9]);
         $groups = $m->build()['groups'];
         $this->assertCount(2, $groups);
     }

@@ -1,7 +1,10 @@
 # Preview: Label banks in lanes upstream (not sent)
 
-> **Now PR 3 in [upstream-proposal.md](upstream-proposal.md)**, separate and
-> after PR 1: [upstream/pr3-label-banks.patch](upstream/pr3-label-banks.patch).
+> **Folded into [upstream-proposal.md](upstream-proposal.md).** Label banks in
+> lanes now ships inside `BalancedGreedyArenaFair`, behind its optional 5th
+> and 6th arguments (labels and slot order), without stagger mode (second
+> commit of [upstream/proposal.patch](upstream/proposal.patch)). This page
+> keeps the detail and evidence.
 
 This is a **preview for the project owner only**. Nothing goes upstream until
 the owner has reviewed it (see [mpe-access-rules.md](mpe-access-rules.md)).
@@ -50,7 +53,7 @@ slot (the three real Label banks events, 236037, 275183 and 286840).
 
 ## What the pull request would add
 
-[upstream/pr3-label-banks.patch](upstream/pr3-label-banks.patch),
+The original stand-alone version (`src/LabelBanksArena.php`, still in this fork),
 3 files, all additions. Applies cleanly to upstream `cfa66a9`; the upstream
 suite plus the new tests pass.
 

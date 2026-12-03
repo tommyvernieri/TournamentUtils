@@ -1,10 +1,9 @@
 # Preview: fairer 3-player groups for "Balanced pairing" (not sent)
 
-> **Now PR 2 in [upstream-proposal.md](upstream-proposal.md)**, proposed only
-> after PR 1 has been used:
-> [upstream/pr2-fair-pairing.patch](upstream/pr2-fair-pairing.patch). Its
-> first use is as the pairing step of the PR 1 class (a one-line change);
-> making it what "Balanced pairing" calls is optional and later.
+> **Folded into [upstream-proposal.md](upstream-proposal.md).** The class now
+> also carries skill mix behind its optional 6th argument, `$standings`
+> (first commit of [upstream/proposal.patch](upstream/proposal.patch)). This
+> page keeps the detail and evidence for the 3-player part.
 
 This is a **preview for the project owner only**. Per
 [mpe-access-rules.md](mpe-access-rules.md), nothing goes upstream until the owner
