@@ -308,84 +308,88 @@ on one cloud machine; only the ratios carry over to MPE's servers):
 
 ## Recommended documentation
 
-Suggested text for
-[Common configuration options](https://docs.matchplay.events/configuring-a-tournament/common-configuration-options).
-It follows that page's layout: each setting is a collapsible section, and
-each option is a heading (Player pairing) or a bold line (Arena
-assignment), with "(default)" in the name. Only the options that change are
-shown; the rest of each section stays as it is. The wording is ours and
-yours to change.
+Suggested changes to
+[Common configuration options](https://docs.matchplay.events/configuring-a-tournament/common-configuration-options),
+in that page's layout: each setting is a collapsible section, Player
+pairing options are `####` headings, Arena assignment options are bold
+lines, and the default has "(default)" in its name. Only the options that
+change are shown. Text in *italics* is the page's current wording, kept as
+it is; the rest is new. The new wording is ours and yours to change.
 
 ### If the new classes replace the Balanced ones (main proposal)
 
-Under **Player pairing**, replace the text for Balanced:
+Under **Player pairing**, Balanced keeps its current text and gains two
+paragraphs:
 
 > #### Balanced (default)
 >
-> A thorough attempt will be made to pair players with opponents they
-> have faced the fewest times. This works best in group match play with
-> many players. In small tournaments some repeat opponents can't be
-> avoided.
+> *A thorough attempt will be made to pair players with random opponents
+> they haven't faced before in the tournament. However, there are no
+> guarantees, and a few players may end up with repeat opponents. This
+> typically happens in small tournaments using four-player groups.*
 >
-> When a round needs 3-player groups, they go to the players who have had
-> the fewest 3-player groups so far, so nobody plays a second 3-player
-> group before everyone has played one. Players who joined late are
-> compared by 3-player groups per round played, so they aren't put in a
-> 3-player group round after round to catch up.
+> When a round needs three-player groups, they go to the players who have
+> played the fewest three-player groups so far, so nobody plays a second
+> three-player group before everyone has played one. Players who join the
+> tournament late are compared by three-player groups per round played, so
+> they aren't put in a three-player group round after round.
 >
-> Match Play also uses the standings in this tournament to mix stronger
-> and weaker players, so that over the tournament each player's opponents
-> are about as strong as everyone else's. This never adds a repeat
-> opponent or a 3-player group.
+> Players are also mixed using the current tournament standings, so that
+> over the tournament each player's opponents are about as strong as
+> everyone else's. This never adds a repeat opponent or a three-player
+> group.
 
-The last paragraph applies only if MPE passes standings. If you add a
-setting to turn skill mixing off, it would say so here ("You can turn this
-off with **Mix opponent strength**").
+The last paragraph applies only if MPE passes standings. If you add a way
+to turn skill mixing off, it would end with "You can turn this off with
+**Mix opponent strength**."
 
-Under **Arena assignment**, replace the text for Balanced:
+Under **Arena assignment**, Balanced changes. The current text says arena
+balancing "will not be as effective as the player pairing balancing",
+which is much less true with the new class (in replays, 304 repeat arena
+plays in a 144-player, 20-round event went to 0), so we'd replace it:
 
 > **Balanced (default)**
 >
-> Match Play will make a thorough attempt to avoid assigning the same arena
-> to a player more than once. When several arenas are equally good for a
-> group, the one that has been played least in this tournament is picked,
-> so every arena gets used. Arenas are assigned after players are paired,
-> so with few arenas, or when a group's players have already played most
-> of them, some repeats can't be avoided.
+> *Match Play will make a thorough attempt to avoid assigning the same
+> arena to the same player multiple times.* When several arenas are equally
+> good for a group, the arena that has been played the fewest times in the
+> tournament is picked, so every arena gets used. Because arenas are
+> assigned after players are paired with each other, a few repeats may
+> still happen in smaller tournaments and those with fewer arenas available.
 
-And add to Label banks (the existing text stays first):
+Label banks keeps its current text and gains a paragraph:
 
 > **Label banks**
 >
-> *(existing text)* An arena belongs to a label when that label is
-> anywhere in its list of labels, so an arena labelled "Row 1, Old" is
-> used for Old games and its other labels are ignored. When a label has
-> fewer arenas than there are groups, groups share arenas. Match Play
-> keeps the same groups sharing for each game of the round where it can,
-> so they move through the bank one group behind the other.
+> *Each group of players will be assigned arenas from a specific label for
+> each game in the round. When the round is started you choose which label
+> is used for each game. Each arena may be assigned to multiple groups.
+> Label banks only really make sense when the tournament is configured to
+> have more than one game per round.*
+>
+> An arena counts for a label when it has that label among its labels, so
+> an arena labelled both "Row 1" and "Old" is used for Old games. When a
+> label has fewer arenas than there are groups, the same groups share an
+> arena for each game of the round where possible, so they move through the
+> bank one behind the other.
 
 **Balances across series** stays as it is unless you also use the new
 arena class there.
 
 ### If the new classes go behind the checkbox (alternative)
 
-The checkbox is in the **Start next round** window, so its text belongs
-with the page that covers starting rounds, plus one line under Player
-pairing and Arena assignment on this page:
+No docs page covers the **Start next round** window or the "Combined
+algorithm (experimental)" checkbox today. We'd add one paragraph at the end
+of both **Player pairing → Balanced** and **Arena assignment → Balanced**:
 
-> **Improved pairing and arena assignment (new)**
->
-> Ticking this box when you start a round uses Match Play's improved
-> balanced pairing and arena assignment for that round: 3-player groups
-> are shared out evenly, players get the arenas they have played least,
-> and every arena gets used. It works with the Balanced pairing and
-> Balanced arena assignment settings. Match Play remembers your choice
-> for the next round.
+> **Improved pairing and arena assignment (new)**: tick this box when you
+> start a round to use Match Play's improved Balanced pairing and arena
+> assignment for that round. Three-player groups are shared out evenly,
+> players are given the arenas they have played the fewest times, and every
+> arena gets used. Match Play remembers your choice for the next round.
 
-Under **Player pairing → Balanced** and **Arena assignment → Balanced**:
-
-> To use the improved version, tick **Improved pairing and arena
-> assignment** when you start a round.
+In this design, the new paragraphs in the main proposal above move under
+this heading instead of describing the default.
 
 ## UI mockups
 
