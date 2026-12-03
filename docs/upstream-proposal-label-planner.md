@@ -202,10 +202,16 @@ asked for it.
   two classes also do exactly what today's classes do when no grouping
   labels are passed.
 - **Label banks stays as it is.** A director uses Label banks or the
-  grouping setting for a round, not both. MPE could decide later whether
-  to keep both.
-- MPE would decide whether the setting is offered with pairing and arena
-  options other than the Balanced ones, or hidden for them.
+  grouping setting for a round, not both.
+- **Only with the Balanced options.** Inside, the two classes call a
+  Balanced-style pairing class (`BalancedPairing`,
+  `BalancedGreedyPairing` or the first proposal's
+  `BalancedGreedyPairingFair`) and a Balanced-style arena class
+  (`BalancedArena`, `BalancedGreedyArena` or
+  `BalancedGreedyArenaFair`), which share constructor arguments. The
+  Swiss, head-to-head and other pairing options group players by
+  standings or a fixed scheme, which pairing within each grouping would
+  undo, so the grouping setting would be hidden or turned off for them.
 
 ### Alternative: no new setting, every label is a grouping
 
