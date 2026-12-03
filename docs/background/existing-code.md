@@ -173,7 +173,7 @@ are reserved as soon as a group fills. It keeps the best of `iterations`
 These were reproduced locally with small PHP scripts against `cfa66a9`.
 Bugs 1 and 2 and the test issues are fixed in this fork, with regression
 tests in `tests/BalancedPlayerArenaPairingTest.php`. A preview of sending
-them upstream is in [upstream-preview-combined-fix.md](upstream-preview-combined-fix.md);
+them upstream is in [upstream-preview-combined-fix.md](../archive/upstream-preview-combined-fix.md);
 whether to send it is the owner's call.
 
 ### Bugs in `BalancedPlayerArenaPairing`

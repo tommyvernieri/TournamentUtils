@@ -16,7 +16,7 @@ Reproduce with `php bench/run.php --suite=quality --seeds=5 --configs=baseline,p
 with the same configs. PHP 8.3.6 on one cloud machine, 2026-12-03. Times are
 only comparable within this run. `mpe-` events replay real MPE attendance,
 machines and settings; the others are synthetic. Columns are described in
-[bench/README.md](../../bench/README.md) and [goals.md](../goals.md):
+[bench/README.md](../../bench/README.md) and [goals.md](../background/goals.md):
 "Max 3-player gap" is the largest difference in 3-player groups between two
 players at the end, "Opponent strength spread" is how unequal players'
 schedules are (lower is fairer). No configuration produced an invalid

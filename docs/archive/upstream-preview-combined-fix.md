@@ -1,12 +1,11 @@
 # Preview: fixing `BalancedPlayerArenaPairing` upstream (not sent)
 
-> **Held, not part of the proposal.** [upstream-proposal.md](upstream-proposal.md)
-> leaves the "Combined algorithm (experimental)" checkbox alone, since it's
-> rarely used. This fix stays ready in case the MPE author wants it; the
-> live bug evidence below can be mentioned as an aside.
+> **Superseded by [upstream-proposal-combined-fix.md](../upstream-proposal-combined-fix.md).**
+> This older preview keeps the full detail: the draft pull request text,
+> the assumptions table and the verification steps.
 
 This is a **preview for the project owner only**. Nothing goes upstream until
-the owner has reviewed it (see [mpe-access-rules.md](mpe-access-rules.md)).
+the owner has reviewed it (see [mpe-access-rules.md](../background/mpe-access-rules.md)).
 It shows what a pull request to `haugstrup/tournamentutils` would contain if
 the owner decides the fix for the "Combined algorithm (experimental)" class is
 worth sending.
@@ -15,7 +14,7 @@ worth sending.
 
 Two parts, so the author can take the first without the second.
 
-**Part 1 (the fix):** [upstream-preview-combined-fix.diff](upstream-preview-combined-fix.diff),
+**Part 1 (the fix):** [upstream-preview-combined-fix.diff](../upstream/combined-fix.diff),
 2 files, applies cleanly to upstream `cfa66a9`.
 
 - `src/BalancedPlayerArenaPairing.php`
@@ -44,7 +43,7 @@ Two parts, so the author can take the first without the second.
   placed exactly once; every group has a machine at 5, 9 and 13 players; no
   group gets a machine twice; no machine goes to two groups in the same game.
 
-**Part 2 (test fixes, optional):** [upstream-preview-combined-tests.diff](upstream-preview-combined-tests.diff),
+**Part 2 (test fixes, optional):** [upstream-preview-combined-tests.diff](../upstream/combined-fix-tests.diff),
 2 existing test files.
 
 - `BalancedPairingArenaIntegrationTest` and `BalancedPairingComparisonTest`
@@ -72,7 +71,7 @@ count. Part 1 keeps that penalty, and the fork now does too, with a test
 
 ## What this assumes about MPE
 
-From [upstream-mpe-assumptions.md](upstream-mpe-assumptions.md), the rows
+From [upstream-mpe-assumptions.md](../background/upstream-mpe-assumptions.md), the rows
 this change depends on:
 
 | What | Status | Evidence |
@@ -84,7 +83,7 @@ this change depends on:
 | The class is only used for group match play with groups of 4, never with groups of 2 | Assumed | In head-to-head play MPE gives an odd player a bye (owner), while this class would make a 3-player group. |
 | MPE runs the class as it is upstream, not a private copy | Assumed | Can't be checked from outside. |
 
-Both bugs are live on MPE (see [mpe-replay-findings.md](mpe-replay-findings.md)).
+Both bugs are live on MPE (see [mpe-replay-findings.md](../background/mpe-replay-findings.md)).
 In test event 287112 the checkbox left 3 of 9 players, then 2 of 5, without a
 game. In test event 287116, with 3 matches per round, every group in both
 combined rounds played the same machine for all 3 games.
@@ -126,9 +125,9 @@ combined rounds played the same machine for all 3 games.
 >    player a bye instead).
 >
 > More detail is in my fork:
-> [this change and its tests](https://github.com/tommyvernieri/TournamentUtils/blob/master/docs/upstream-preview-combined-fix.md),
-> [what I know and assume about how Match Play Events uses this library](https://github.com/tommyvernieri/TournamentUtils/blob/master/docs/upstream-mpe-assumptions.md),
-> and [my review of the class](https://github.com/tommyvernieri/TournamentUtils/blob/master/docs/existing-code.md#issues-found-during-review).
+> [this change and its tests](https://github.com/tommyvernieri/TournamentUtils/blob/master/docs/archive/upstream-preview-combined-fix.md),
+> [what I know and assume about how Match Play Events uses this library](https://github.com/tommyvernieri/TournamentUtils/blob/master/docs/background/upstream-mpe-assumptions.md),
+> and [my review of the class](https://github.com/tommyvernieri/TournamentUtils/blob/master/docs/background/existing-code.md#issues-found-during-review).
 >
 > There's a separate, optional fix for the two existing comparison tests:
 > they pass positions in the group (`array_keys($group)`) to the arena classes instead

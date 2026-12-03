@@ -4,7 +4,7 @@
 rounds, games and standings from the Match Play API and writes an
 anonymized JSON file that `bench/replay.php` can read.
 
-Rules (see [docs/mpe-access-rules.md](../../docs/mpe-access-rules.md)): only the
+Rules (see [docs/background/mpe-access-rules.md](../../docs/background/mpe-access-rules.md)): only the
 owner runs it, on their own computer, with their own API token.
 
 ```powershell

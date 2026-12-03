@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Event-level quality metrics for a finished simulation (see docs/goals.md).
+ * Event-level quality metrics for a finished simulation (see docs/background/goals.md).
  * A "meeting" is two players sharing a group in a round, however many games
  * that group plays. A "play" is one player playing one game on one machine.
  */

@@ -8,9 +8,9 @@ matter.
 This doc covers three prototypes and what the benchmark says about them.
 Label banks in lanes and the label planner are in `src/`; arena-only labels
 is a prototype in `bench/lib/`. Label banks in lanes is part of the first
-upstream proposal ([upstream-proposal.md](upstream-proposal.md)) and the
+upstream proposal ([upstream-proposal.md](../upstream-proposal.md)) and the
 planner is the second
-([upstream-proposal-label-planner.md](upstream-proposal-label-planner.md)).
+([upstream-proposal-label-planner.md](../upstream-proposal-label-planner.md)).
 Neither has been sent.
 
 | Prototype | What it changes | Code |
@@ -109,7 +109,7 @@ moving 3 or 4 players each time.
 
 ## Benchmark
 
-Full tables: [bench/baselines/2026-12-02-labels.md](../bench/baselines/2026-12-02-labels.md).
+Full tables: [bench/baselines/2026-12-02-labels.md](../../bench/baselines/2026-12-02-labels.md).
 Run with `php bench/run.php --suite=labels` and `--suite=labelspeed`.
 
 Each Label banks event (the three real ones and seven synthetic ones) runs
@@ -236,7 +236,7 @@ nothing new; groups on different labels in the same round is how single-game
 rounds with the Balanced setting already look. Staggered Label banks would
 be faster still, but it departs from the director's label for each game.
 The label planner's rounds of several games now vary the order this way
-([upstream-proposal-label-planner.md](upstream-proposal-label-planner.md)).
+([upstream-proposal-label-planner.md](../upstream-proposal-label-planner.md)).
 
 ### Real Label banks events
 
@@ -340,7 +340,7 @@ All three use inputs MPE already has. The differences are where they plug in:
   the label order and the machine labels, and return a machine per game slot
   per group as today. Every group keeps the director's order, so the round
   view and scorekeeping don't change. This is the upstream proposal
-  ([upstream-preview-label-banks.md](upstream-preview-label-banks.md)).
+  ([upstream-preview-label-banks.md](../archive/upstream-preview-label-banks.md)).
 - **Stagger mode:** group A plays OLD while group B plays NEW in the same
   game, which departs from the label the director picked for each game in
   Label banks, so stagger is not proposed for Label banks. (Corrected 2026-12-03: MPE's round view lists each group's machine for each game and doesn't show labels, so it can show groups on different labels in the same game. The fixed part is Label banks' setup, where the director picks one label for each game.)
@@ -350,7 +350,7 @@ All three use inputs MPE already has. The differences are where they plug in:
   generation, not in this library alone. Pairing classes don't change. It
   also needs the director to name which labels are groupings, since labels
   also hold notes and locations. Now a separate upstream proposal:
-  [upstream-proposal-label-planner.md](upstream-proposal-label-planner.md).
+  [upstream-proposal-label-planner.md](../upstream-proposal-label-planner.md).
 - **Event sizing warning:** exact equality needs each player's total games
   to be a multiple of the number of labels. MPE could warn when the
   configured rounds don't allow that.

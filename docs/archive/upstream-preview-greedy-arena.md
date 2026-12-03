@@ -1,13 +1,13 @@
 # Preview: switching "Balanced" arena assignment to the greedy class (not sent)
 
-> **Folded into [upstream-proposal.md](upstream-proposal.md).** The patch
+> **Folded into [upstream-proposal.md](../upstream-proposal.md).** The patch
 > below now ships as the new class `BalancedGreedyArenaFair` (second commit
-> of [upstream/proposal.patch](upstream/proposal.patch)) instead of an edit
+> of [upstream/proposal.patch](../upstream/proposal.patch)) instead of an edit
 > to `BalancedGreedyArena`, so no existing file changes. This page keeps the
 > evidence for it.
 
 This is a **preview for the project owner only**. Per
-[mpe-access-rules.md](mpe-access-rules.md), nothing goes upstream until the owner
+[mpe-access-rules.md](../background/mpe-access-rules.md), nothing goes upstream until the owner
 has reviewed it. A second preview, for the combined-algorithm bug fix, is in
 [upstream-preview-combined-fix.md](upstream-preview-combined-fix.md).
 
@@ -31,7 +31,7 @@ has reviewed it. A second preview, for the combined-algorithm bug fix, is in
 
 ## Why
 
-From [benchmark-results.md](benchmark-results.md):
+From [benchmark-results.md](../background/benchmark-results.md):
 
 - Repeat machine plays drop by about 95 to 100 percent in large events
   (144 players over 20 rounds: 301 to 0; 140 players: 365 to 10).
@@ -48,7 +48,7 @@ From [benchmark-results.md](benchmark-results.md):
 ## What this assumes about MPE
 
 The full list, with evidence, is in
-[upstream-mpe-assumptions.md](upstream-mpe-assumptions.md). The rows this
+[upstream-mpe-assumptions.md](../background/upstream-mpe-assumptions.md). The rows this
 change depends on:
 
 | What | Status | Evidence |
@@ -103,10 +103,10 @@ than one call site, or may also change Label banks or series behavior.
 >    counts.
 >
 > More detail is in my fork:
-> [this change and why](https://github.com/tommyvernieri/TournamentUtils/blob/master/docs/upstream-preview-greedy-arena.md),
-> [what I know and assume about how Match Play Events uses this library](https://github.com/tommyvernieri/TournamentUtils/blob/master/docs/upstream-mpe-assumptions.md),
-> [the replays of real events](https://github.com/tommyvernieri/TournamentUtils/blob/master/docs/mpe-replay-findings.md)
-> and [the benchmark results](https://github.com/tommyvernieri/TournamentUtils/blob/master/docs/benchmark-results.md).
+> [this change and why](https://github.com/tommyvernieri/TournamentUtils/blob/master/docs/archive/upstream-preview-greedy-arena.md),
+> [what I know and assume about how Match Play Events uses this library](https://github.com/tommyvernieri/TournamentUtils/blob/master/docs/background/upstream-mpe-assumptions.md),
+> [the replays of real events](https://github.com/tommyvernieri/TournamentUtils/blob/master/docs/background/mpe-replay-findings.md)
+> and [the benchmark results](https://github.com/tommyvernieri/TournamentUtils/blob/master/docs/background/benchmark-results.md).
 
 ## Draft message to the author
 

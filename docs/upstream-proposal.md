@@ -6,7 +6,7 @@ MPE's existing method signatures into a single pull request, and covers
 what changes, what adopting each part would involve on the MPE side, what
 users would notice, how it was tested, and what we could not check from
 outside. Nothing here has been sent: per
-[mpe-access-rules.md](mpe-access-rules.md), nothing goes upstream until the
+[mpe-access-rules.md](background/mpe-access-rules.md), nothing goes upstream until the
 project owner has reviewed it.
 
 A second, separate proposal, the label planner
@@ -38,7 +38,10 @@ it would be one new option.
 you'd rather not change what "Balanced" does for everyone at once, the
 checkbox shown when starting a round could select these two classes in
 place of `BalancedPlayerArenaPairing`, which it uses today. Directors who
-tick it get the new classes; everyone else keeps today's. Two suggestions
+tick it get the new classes; everyone else keeps today's. This also takes
+care of a bug in the checkbox today, where some field sizes leave players
+without a game (see
+[upstream-proposal-combined-fix.md](upstream-proposal-combined-fix.md)). Two suggestions
 if you go this way:
 
 - **Rename the checkbox** so directors can tell it's new and improved
@@ -191,9 +194,10 @@ What's left out, and why:
 - **Fixing `BalancedPlayerArenaPairing`**, the class behind the "Combined
   algorithm (experimental)" checkbox today. It's rarely used, and if the
   checkbox selects the new classes instead (the alternative above), the
-  fix isn't needed. It is ready
-  ([upstream-preview-combined-fix.md](upstream-preview-combined-fix.md))
-  if wanted.
+  fix isn't needed. Today the checkbox leaves players without a game in
+  some field sizes (3 of 9 players in a live test event), so the fix is a
+  small separate proposal:
+  [upstream-proposal-combined-fix.md](upstream-proposal-combined-fix.md).
 - **Label banks stagger mode**: groups would play the labels in a different order than the director set for each game.
 
 ## What we could not check from outside
@@ -297,7 +301,7 @@ on one cloud machine; only the ratios carry over to MPE's servers):
 - **Label banks sharing saves a little time.** With realistic game lengths
   it shortens rounds where a label has fewer machines than groups by 2 to
   8%, and one uneven setup (5/4/3 machines) is 3% longer
-  ([label-arena-results.md](label-arena-results.md)). The clearer gains in
+  ([label-arena-results.md](background/label-arena-results.md)). The clearer gains in
   Label banks are fewer repeat machine plays, every machine used, and
   correct handling of machines with several labels. Groups sharing a
   machine would benefit from being told who starts, as TDs already do with
@@ -430,7 +434,7 @@ pickers when Label banks is on.
 
 ## What we assume about MPE
 
-Full list with evidence: [upstream-mpe-assumptions.md](upstream-mpe-assumptions.md).
+Full list with evidence: [upstream-mpe-assumptions.md](background/upstream-mpe-assumptions.md).
 The ones this proposal leans on:
 
 1. "Balanced" arena assignment constructs `BalancedArena`, and "Balanced
@@ -517,7 +521,7 @@ instead. This one is for sending the first proposal alone.
 > couldn't check** (call sites, other callers, how history is built in
 > edge cases, real play) are written up in
 > [the proposal](https://github.com/tommyvernieri/TournamentUtils/blob/master/docs/upstream-proposal.md),
-> with [what I know and assume about how MPE uses this library](https://github.com/tommyvernieri/TournamentUtils/blob/master/docs/upstream-mpe-assumptions.md).
+> with [what I know and assume about how MPE uses this library](https://github.com/tommyvernieri/TournamentUtils/blob/master/docs/background/upstream-mpe-assumptions.md).
 > Please correct anything I've got wrong. I'm happy to run test events,
 > add tests, or split the PR.
 
@@ -533,10 +537,10 @@ both), and with the pairing commit alone on `cfa66a9` (97 tests).
 
 The fork's own copies are `src/BalancedGreedyArenaFair.php` and
 `src/BalancedGreedyPairingFair.php`. Background on each piece:
-[benchmark-results.md](benchmark-results.md) (the greedy arena class),
-[label-arena-results.md](label-arena-results.md) (Label banks),
-[three-player-groups.md](three-player-groups.md),
-[skill-mix.md](skill-mix.md), and the older per-piece previews
-([greedy arena](upstream-preview-greedy-arena.md),
-[Label banks](upstream-preview-label-banks.md),
-[fair pairing](upstream-preview-fair-pairing.md)).
+[benchmark-results.md](background/benchmark-results.md) (the greedy arena class),
+[label-arena-results.md](background/label-arena-results.md) (Label banks),
+[three-player-groups.md](background/three-player-groups.md),
+[skill-mix.md](background/skill-mix.md), and the older per-piece previews
+([greedy arena](archive/upstream-preview-greedy-arena.md),
+[Label banks](archive/upstream-preview-label-banks.md),
+[fair pairing](archive/upstream-preview-fair-pairing.md)).

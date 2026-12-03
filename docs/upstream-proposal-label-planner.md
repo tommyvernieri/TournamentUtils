@@ -4,7 +4,7 @@ This is a second upstream proposal, separate from the first one in
 [upstream-proposal.md](upstream-proposal.md) (`BalancedGreedyArenaFair`
 and `BalancedGreedyPairingFair`). The two are written to be read together,
 and either one, both, or neither can be taken. Nothing here has been sent: per
-[mpe-access-rules.md](mpe-access-rules.md), nothing goes upstream until the
+[mpe-access-rules.md](background/mpe-access-rules.md), nothing goes upstream until the
 project owner has reviewed it.
 
 In short: a more flexible way to run events whose machines are split into
@@ -58,7 +58,7 @@ need: once groups are formed without looking at groupings, a group's
 members often need different ones. It helped, but 38 to 87% of players
 per event still ended up with an unbalanced number of arenas from each
 label (real event 236037: 37 of 64 players, against 58 of 64 without it;
-[label-arena-results.md](label-arena-results.md)). Who plays
+[label-arena-results.md](background/label-arena-results.md)). Who plays
 together has to depend on who needs which grouping, so the decision has
 to come before pairing.
 
@@ -400,12 +400,12 @@ and 3-player counts, using the classes MPE uses today inside.
   ([per-player table](../bench/baselines/2026-12-03-label-planner.md#repeat-meetings-per-player-single-game-rounds)).
   The optional opponent history recovers
   60 to 100% of the gap the planner would otherwise open
-  ([label-arena-results.md](label-arena-results.md#opponent-mixing-in-the-planner)).
+  ([label-arena-results.md](background/label-arena-results.md#opponent-mixing-in-the-planner)).
 - **Compared with Label banks** (same games): 1.5 to 2.8 times as many
   different opponents. In the time model, single-game rounds take longer
   than Label banks when machines are plentiful (236037: +29%), and are 21
   to 31% shorter when a grouping has fewer machines than there are groups
-  ([label-arena-results.md](label-arena-results.md)).
+  ([label-arena-results.md](background/label-arena-results.md)).
 - **Event length against single-game rounds today:** within 2.5% in 12 of
   17 events and 4% shorter in one (30 players, 4 groupings). Longer in
   three where a grouping is short of machines for its share, so groups
@@ -754,12 +754,12 @@ and error message mockups above apply the same way.
   players one game ahead, which later rounds evened out.
 - **Benchmarks:** `php bench/run.php --suite=planner` (the tables above),
   `--suite=labels` and `--suite=labelspeed`
-  ([label-arena-results.md](label-arena-results.md)).
+  ([label-arena-results.md](background/label-arena-results.md)).
 
 ## What we could not check from outside
 
 Numbered assumptions 13 to 17 in
-[upstream-mpe-assumptions.md](upstream-mpe-assumptions.md) cover these, for
+[upstream-mpe-assumptions.md](background/upstream-mpe-assumptions.md) cover these, for
 you to confirm or correct.
 
 - How MPE's round generation is structured: whether the pairing call can
@@ -865,7 +865,7 @@ evaluated side by side. A combined first message:
 > waiting game. Written up, with what
 > players would notice and the trade-offs (mainly more repeat meetings), in
 > [the proposal](https://github.com/tommyvernieri/TournamentUtils/blob/master/docs/upstream-proposal-label-planner.md),
-> with [what I know and assume about how MPE uses this library](https://github.com/tommyvernieri/TournamentUtils/blob/master/docs/upstream-mpe-assumptions.md).
+> with [what I know and assume about how MPE uses this library](https://github.com/tommyvernieri/TournamentUtils/blob/master/docs/background/upstream-mpe-assumptions.md).
 >
 > **Testing:** `vendor/bin/phpunit` (107 tests with this PR, no existing
 > test changed). In my fork,
@@ -891,6 +891,6 @@ and that patch applies after it.
 
 The fork's copies are `src/LabelPlanner.php`, `src/LabelPlannedPairing.php`
 and `src/LabelPlannedArena.php`. Background:
-[label-arena-results.md](label-arena-results.md) (why the pairing step has
+[label-arena-results.md](background/label-arena-results.md) (why the pairing step has
 to know groupings, how the planner works, Label banks comparisons, opponent
 mixing).
