@@ -217,6 +217,30 @@ class HeadToHeadStrictSwissPairingTest extends TestCase
     }
 
     /** @test */
+    public function it_does_not_give_a_lower_ranked_player_a_third_meeting_to_spare_a_higher_ranked_player_a_second()
+    {
+        $groups = [
+            ['P1'],
+            ['P2'],
+            ['P3', 'P4'],
+        ];
+        // P2 and P4 have met twice. Pairing them again would let P1 avoid a second meeting,
+        // but a third meeting is worse than any number of second meetings.
+        $previous_opponents = [
+            'P1' => ['P2' => 1, 'P4' => 1],
+            'P2' => ['P1' => 1, 'P3' => 1, 'P4' => 2],
+            'P3' => ['P2' => 1],
+            'P4' => ['P1' => 1, 'P2' => 2],
+        ];
+        $pairings = $this->getPairingData($groups, $previous_opponents)['groups'];
+        foreach ($pairings as &$pairing) {
+            sort($pairing);
+        }
+        $this->assertContains(['P1', 'P2'], $pairings);
+        $this->assertContains(['P3', 'P4'], $pairings);
+    }
+
+    /** @test */
     public function it_balances_repeat_pairings_in_knockout_tournaments()
     {
         $playerCount = 50;

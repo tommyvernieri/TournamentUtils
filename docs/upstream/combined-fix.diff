@@ -123,6 +123,39 @@ index 05df53a..477abe8 100644
      public function cost_for_players($players, $three_player_group = false)
      {
          $cost = 0;
+diff --git a/src/HeadToHeadStrictSwissPairing.php b/src/HeadToHeadStrictSwissPairing.php
+index 1a2b72b..8fb2cbb 100644
+--- a/src/HeadToHeadStrictSwissPairing.php
++++ b/src/HeadToHeadStrictSwissPairing.php
+@@ -67,6 +67,14 @@ class HeadToHeadStrictSwissPairing extends Base
+         $maxEdgeCount = ceil(count($players) / 2);
+         $maxScoreBasedPenaltySum = $maxScoreBasedPenalty * $maxEdgeCount;
+ 
++        // A repeat pairing's penalty has a base part, set by how often the players have met,
++        // and a rank based part of at most $maxPairingImportanceFactor * $maxScoreBasedPenaltySum,
++        // so higher ranked players are spared repeats first. The base part is larger than the
++        // rank based and score based parts of all edges combined, and it grows by a factor of
++        // ($maxEdgeCount + 1) per meeting, so one nth meeting always costs more than any set of
++        // (n-1)th meetings, whatever the players' ranks.
++        $repeatBasePenalty = ($maxEdgeCount * $maxPairingImportanceFactor + 1) * $maxScoreBasedPenaltySum;
++
+         // Only edge weights should have a deterministic effect on the result, so randomize player order
+         shuffle($players);
+ 
+@@ -107,9 +115,10 @@ class HeadToHeadStrictSwissPairing extends Base
+                 // penalties combined. Since avoiding repeat pairings is more important for top players,
+                 // the same rank based penalty amplification as before applies.
+                 $previousPairingCount = $previousPairingCounts[$opponent] ?? 0;
+-                $repeatPenalty = $previousPairingCount === 0 ? 0 :
+-                  $maxScoreBasedPenaltySum * pow($maxEdgeCount, $previousPairingCount - 1);
+-                $penalty += $pairingImportance * $repeatPenalty;
++                if ($previousPairingCount > 0) {
++                    $penalty += $repeatBasePenalty * pow($maxEdgeCount + 1, $previousPairingCount - 1);
++                    $penalty += $pairingImportance * $maxScoreBasedPenaltySum;
++                }
+ 
+                 // Add edge
+                 $edges[] = [$i + 1, $j + 1, -$penalty];
 diff --git a/tests/BalancedPlayerArenaPairingTest.php b/tests/BalancedPlayerArenaPairingTest.php
 new file mode 100644
 index 0000000..b1a16fa
@@ -255,3 +288,38 @@ index 0000000..b1a16fa
 +        }
 +    }
 +}
+diff --git a/tests/HeadToHeadStrictSwissPairingTest.php b/tests/HeadToHeadStrictSwissPairingTest.php
+index 5fdcc63..c12b9fb 100644
+--- a/tests/HeadToHeadStrictSwissPairingTest.php
++++ b/tests/HeadToHeadStrictSwissPairingTest.php
+@@ -216,6 +216,30 @@ class HeadToHeadStrictSwissPairingTest extends TestCase
+         $this->assertContains(['P4', 'P5'], $pairings);
+     }
+ 
++    /** @test */
++    public function it_does_not_give_a_lower_ranked_player_a_third_meeting_to_spare_a_higher_ranked_player_a_second()
++    {
++        $groups = [
++            ['P1'],
++            ['P2'],
++            ['P3', 'P4'],
++        ];
++        // P2 and P4 have met twice. Pairing them again would let P1 avoid a second meeting,
++        // but a third meeting is worse than any number of second meetings.
++        $previous_opponents = [
++            'P1' => ['P2' => 1, 'P4' => 1],
++            'P2' => ['P1' => 1, 'P3' => 1, 'P4' => 2],
++            'P3' => ['P2' => 1],
++            'P4' => ['P1' => 1, 'P2' => 2],
++        ];
++        $pairings = $this->getPairingData($groups, $previous_opponents)['groups'];
++        foreach ($pairings as &$pairing) {
++            sort($pairing);
++        }
++        $this->assertContains(['P1', 'P2'], $pairings);
++        $this->assertContains(['P3', 'P4'], $pairings);
++    }
++
+     /** @test */
+     public function it_balances_repeat_pairings_in_knockout_tournaments()
+     {

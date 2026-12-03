@@ -18,7 +18,7 @@ Read these in order. Each can be taken or declined on its own.
 | --- | --- |
 | [upstream-proposal.md](upstream-proposal.md) | **Proposal 1, start here.** One pull request that adds two classes and changes no existing file: `BalancedGreedyArenaFair` (fewer repeat machine plays, faster rounds, optional Label banks input) and `BalancedGreedyPairingFair` (fairer 3-player groups, optional standings for skill mix). Both use MPE's existing method signatures and need no new settings. |
 | [upstream-proposal-label-planner.md](upstream-proposal-label-planner.md) | **Proposal 2.** `LabelPlanner`: a faster, more flexible way to balance machine groupings, including in single-game rounds. Needs a planning step in MPE's round generation. Explains how it relates to proposal 1. |
-| [upstream-proposal-combined-fix.md](upstream-proposal-combined-fix.md) | **Small bug fix.** The "Combined algorithm (experimental)" checkbox leaves players without a game in some field sizes (3 of 9 players in a live test event) and gives a group the same machine for every game of a round. Not needed if MPE takes proposal 1's checkbox alternative. |
+| [upstream-proposal-combined-fix.md](upstream-proposal-combined-fix.md) | **Small bug fix.** The "Combined algorithm (experimental)" checkbox leaves players without a game in some field sizes (3 of 9 players in a live test event) and gives a group the same machine for every game of a round. Not needed if MPE takes proposal 1's checkbox alternative. Also fixes `HeadToHeadStrictSwissPairing` pairing two players a third time when it can be avoided, which makes an existing upstream test fail about 1 run in 230. |
 
 Patches, diffs and the proposal benchmark are in [upstream/](upstream/).
 
