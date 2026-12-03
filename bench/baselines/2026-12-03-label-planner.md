@@ -84,3 +84,11 @@ Added 2026-12-03, same machine, 10 seeds, same columns as the table above. Synth
 | w211-66-churn | proposal 1 | 50.8 | 6 | 22.6 | 0.0 | 6.6 | 0.0 | 1 | 0.0 | 3.0 | 13.4 | 1.1 |
 | w211-66-churn | planner | 2.3 | 1 | 22.5 | 0.2 | 15.4 | 0.0 | 2 | 2.1 | 6.0 | 14.8 | 8.4 |
 | w211-66-churn | both | 2.4 | 1 | 22.5 | 1.8 | 11.1 | 0.0 | 2 | 0.6 | 5.9 | 14.8 | 3.4 |
+
+## Through LabelPlannedPairing and LabelPlannedArena
+
+Added 2026-12-03. The planner and both configurations now run through the
+two wrapper classes, one pairing call and one arena call per round, as MPE
+would call them. Rerun of every event above with 10 seeds: every value
+except ms/round is identical to the tables above, which ran the planner,
+then the pairing class and the arena class once per grouping.

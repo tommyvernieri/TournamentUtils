@@ -11,6 +11,8 @@ require_once __DIR__.'/../../src/BalancedGreedyArenaFair.php';
 require_once __DIR__.'/BalancedGreedyArenaFast.php';
 require_once __DIR__.'/BalancedGreedyArenaSpread.php';
 require_once __DIR__.'/../../src/LabelPlanner.php';
+require_once __DIR__.'/../../src/LabelPlannedPairing.php';
+require_once __DIR__.'/../../src/LabelPlannedArena.php';
 require_once __DIR__.'/LabelArenas.php';
 
 use haugstrup\TournamentUtils\BalancedArena;
@@ -23,6 +25,8 @@ use haugstrup\TournamentUtils\BalancedGreedyPairingFair;
 use haugstrup\TournamentUtils\BalancedPairing;
 use haugstrup\TournamentUtils\LabelBalancedArena;
 use haugstrup\TournamentUtils\LabelBanksArena;
+use haugstrup\TournamentUtils\LabelPlannedArena;
+use haugstrup\TournamentUtils\LabelPlannedPairing;
 use haugstrup\TournamentUtils\LabelPlanner;
 use haugstrup\TournamentUtils\Labels;
 
@@ -281,7 +285,30 @@ class Simulator
             $buckets = null;
             $queued = [];   // [groupIndex][slot] => label of a game that waits for a machine
             $sharing = false; // Label banks as MPE runs it: groups may share a machine in a slot
-            if (str_starts_with($pairingCls, 'LabelPlanner')) {
+            if (in_array($pairingCls, ['LabelPlannerProposal', 'LabelPlannerFair'], true)) {
+                // The label planner proposal as MPE would call it: one
+                // pairing call and one arena call per round.
+                mt_srand($seed * 1000003 + $ri * 2);
+                $t0 = hrtime(true);
+                $lpp = new LabelPlannedPairing($list, $opp, $gs, $three, $plays, $scenario['arenaLabels'], $r['arenas'],
+                    Labels::groupings($scenario['arenaLabels']), $scenario['groupingWeights'] ?? []);
+                $lpp->pairing_class = $pairingCls === 'LabelPlannerFair' ? BalancedGreedyPairingFair::class : BalancedGreedyPairing::class;
+                $res = $lpp->build();
+                $groups = array_map('array_values', $res['groups']);
+                $buckets = array_fill_keys(array_unique($res['labels']), true);
+                $t1 = hrtime(true);
+                mt_srand($seed * 1000003 + $ri * 2 + 1);
+                $t1b = hrtime(true);
+                $lpa = new LabelPlannedArena($groups, $r['arenas'], 1, $plays, $scenario['arenaLabels'],
+                    Labels::groupings($scenario['arenaLabels']), $res['labels']);
+                $lpa->arena_class = $arenaCls === 'BalancedGreedyArenaFair' ? BalancedGreedyArenaFair::class : BalancedArena::class;
+                $assigned = $lpa->build()['groups'];
+                foreach ($assigned as $gi => $a) {
+                    if ($a[0] === null) {
+                        $queued[$gi][0] = $res['labels'][$gi];
+                    }
+                }
+            } elseif (str_starts_with($pairingCls, 'LabelPlanner')) {
                 // Plan labels, then pair within each label (timed as pairing).
                 mt_srand($seed * 1000003 + $ri * 2);
                 $t0 = hrtime(true);

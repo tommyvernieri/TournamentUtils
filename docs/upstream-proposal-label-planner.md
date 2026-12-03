@@ -39,14 +39,27 @@ come before pairing.
 
 ## The proposal
 
-**One pull request that adds one class, `LabelPlanner`, and changes no
-existing file.** ~1,020 lines with comments, plus tests.
+**One pull request that adds three classes and changes no existing file.**
+MPE keeps making one pairing call and one arena call per round. When the
+director has named grouping labels, it calls two new classes in those
+places instead, passing a few more inputs:
 
-For one single-game round, it decides which grouping each player plays.
-MPE would then pair each grouping's players with the pairing class it uses
-today (one call per grouping, with the full history) and choose machines
-within each grouping with the arena class it uses today (one call per
-grouping, given only that grouping's free machines).
+| New class | Used in place of | Interface | What it does |
+| --- | --- | --- | --- |
+| `LabelPlannedPairing` | `BalancedGreedyPairing` ("Balanced pairing") | `BalancedGreedyPairing`'s 4 arguments, then optional `$arena_plays`, `$arena_labels`, `$available_arenas`, `$grouping_labels`, `$grouping_weights` | Plans which grouping each player plays this round, pairs each grouping's players with `BalancedGreedyPairing`, and returns all groups in one list, plus `'labels'`: each group's grouping |
+| `LabelPlannedArena` | `BalancedArena` ("Balanced" arena assignment) | `BalancedArena`'s 4 arguments, then optional `$arena_labels`, `$grouping_labels`, `$group_labels` (the `'labels'` from the pairing call) | Gives each group a machine from its own grouping, chosen by `BalancedArena` among that grouping's free machines |
+| `LabelPlanner` | Nothing; the pairing class calls it | See below | The planning itself (~1,020 lines with comments) |
+
+Both wrappers are about 100 lines. Without grouping labels they do
+exactly what `BalancedGreedyPairing` and `BalancedArena` do (tested with
+the same random state). Each wrapper's inner class is a property, so the
+first proposal's classes can be used inside them instead.
+
+The pairing class returns groups grouping by grouping. Within a grouping
+they come in `BalancedGreedyPairing`'s order, with 3-player groups last,
+so 3-player groups are not all at the end of the round as they are today.
+
+`LabelPlanner`'s inputs, all passed through by `LabelPlannedPairing`:
 
 | Input | What it is | Does MPE pass it to a library class today? |
 | --- | --- | --- |
@@ -59,8 +72,20 @@ grouping, given only that grouping's free machines).
 | `$three_player_group_counts` (optional) | 3-player groups so far, as the pairing classes take them | Yes (pairing) |
 | `$grouping_weights` (optional) | **New.** Each grouping's share, in whole numbers, for example `['New' => 1, 'Old' => 2]` for one New game per two Old. Default: equal shares | No: part of the new setting |
 
-It returns `[grouping => [player ids]]`, or `[]` when no grouping labels
-are given, in which case MPE would generate the round as it does today.
+The planner returns `[grouping => [player ids]]`, or `[]` when no grouping
+labels are given, in which case the pairing class pairs the whole round as
+today.
+
+### Alternative design: MPE loops over the groupings
+
+An earlier version of this proposal had only `LabelPlanner`, and MPE would
+call it, then call the pairing class once per grouping and the arena class
+once per grouping, and put the round together. That keeps the library
+smaller but puts a new loop into MPE's round generation, along with
+questions about group numbering, round records and logging across several
+pairing calls. The wrappers do the same work in the same order (our
+benchmark gives identical rounds either way), so MPE can use whichever
+fits its code better.
 
 ### Why the director has to name the groupings
 
@@ -108,12 +133,13 @@ real work.
    allow a machine with two grouping labels (the class uses the first in
    the machine's own order; refusing it at setup may be clearer), and
    whether the same setting should also feed Label banks' slot order.
-2. **A planning step in round generation**, for single-game rounds when
-   groupings are set: call the planner, then the pairing class once per
-   grouping, then the arena class once per grouping with that grouping's
-   free machines, and put the round together from the results. How group
-   numbers, round records and logging work across several pairing calls
-   depends on code we can't see.
+2. **The two calls in round generation**, for single-game rounds when
+   groupings are set: construct `LabelPlannedPairing` where "Balanced
+   pairing" constructs `BalancedGreedyPairing`, and `LabelPlannedArena`
+   where "Balanced" arena assignment constructs `BalancedArena`, passing
+   the extra inputs and handing the pairing result's `'labels'` to the
+   arena call. Pairing needs the arena history, labels and free machines,
+   which today only the arena call gets.
 3. **Groups that wait for a machine.** The planner avoids planning more
    groups for a grouping than it has free machines, but when machines are
    short a group may still wait. When the director later gives that game a
@@ -160,8 +186,9 @@ real work.
 From [bench/baselines/2026-12-03-label-planner.md](../bench/baselines/2026-12-03-label-planner.md):
 the three real Label banks events and nine synthetic ones, each run as
 single-game rounds with the same games per player, 10 seeds, simulated
-results. "Planner" below is the planner (with the optional history and
-3-player counts) followed by the classes MPE uses today, once per grouping.
+results. "Planner" below is `LabelPlannedPairing` and `LabelPlannedArena`
+with the optional history and 3-player counts, using the classes MPE uses
+today inside.
 
 - **The rule is met.** 0 players off in all 12 events, and after every
   round each player's counts are within 1 of each other, so an event that
@@ -218,7 +245,7 @@ results. "Planner" below is the planner (with the optional history and
 
 | | First proposal only | Label planner only | Both |
 | --- | --- | --- | --- |
-| What MPE changes | Which class it constructs for "Balanced pairing" and "Balanced" arenas, after its own testing | A grouping setting and a planning step in round generation | Both of those |
+| What MPE changes | Which class it constructs for "Balanced pairing" and "Balanced" arenas, after its own testing | A grouping setting, and the two planned classes with extra inputs when it is on | Both of those |
 | Single-game rounds with groupings | Groupings ignored, as today | Rule met; today's classes per grouping | Rule met; the new classes per grouping |
 | Label banks | Optionally through `BalancedGreedyArenaFair` with labels and slot order | Unchanged | Optionally through `BalancedGreedyArenaFair` |
 | Events without groupings | The new classes | Unchanged | The new classes |
@@ -226,11 +253,12 @@ results. "Planner" below is the planner (with the optional history and
 - **Independent code.** The two pull requests share no code and change no
   existing file. Each patch applies to upstream `cfa66a9` on its own and on
   top of the other, in either order, and the full suite passes in all
-  four states (85 tests upstream, 113 with the first, 95 with the planner,
-  123 with both).
-- **Independent decisions.** The planner calls no new class: it works with
-  `BalancedGreedyPairing` and `BalancedArena` as they are. The first
-  proposal doesn't need the planner.
+  four states (85 tests upstream, 113 with the first, 99 with the planner,
+  127 with both).
+- **Independent decisions.** The planned classes use
+  `BalancedGreedyPairing` and `BalancedArena` inside by default; with both
+  proposals, set their `pairing_class` and `arena_class` to the first
+  proposal's classes. The first proposal doesn't need the planner.
 - **Better together, in our simulations.** With both, repeat machine plays
   in planned rounds fall the way they do without groupings (236037: 14.5
   to 0.6), unused machines go to 0 (286840: 28 to 0), 3-player groups are
@@ -279,8 +307,9 @@ Numbered assumptions 13 to 16 in
 [upstream-mpe-assumptions.md](upstream-mpe-assumptions.md) cover these, for
 you to confirm or correct.
 
-- How MPE's round generation is structured, and how much of it the
-  planning step touches (round records, group numbering, logging).
+- How MPE's round generation is structured: whether the pairing call can
+  be given the arena history, labels and free machines, and whether
+  anything relies on 3-player groups being last in the round.
 - How labels are stored and passed (a list, or one comma-separated string),
   and whether every machine's labels are at hand when a round is generated.
 - How a waiting game later gets its machine, and whether that can be held
@@ -311,9 +340,9 @@ evaluated side by side. A combined first message:
 >    It decides which grouping each player plays before pairing, so every
 >    player ends with the same games per grouping (0 players off in every
 >    event I tried, against 21 to 58 today). This one is bigger on your
->    side: it needs a new director setting naming the grouping labels and
->    a planning step in round generation, which I can only describe from
->    outside. Write-up: [proposal 2].
+>    side: it needs a new director setting naming the grouping labels, and
+>    the pairing and arena calls switch to two new classes with a few more
+>    inputs when it's on. Write-up: [proposal 2].
 >
 > I know either would mean testing and work on your side, so each write-up
 > covers what I think adopting it involves, what players would notice
@@ -323,16 +352,19 @@ evaluated side by side. A combined first message:
 
 ## Draft pull request description
 
-> **Add LabelPlanner: same games per machine grouping in single-game rounds**
+> **Add label-planned pairing and arenas: same games per machine grouping in single-game rounds**
 >
-> One new class and no existing file changes.
+> Three new classes and no existing file changes.
 >
-> For one single-game round, `LabelPlanner` decides which grouping (arena
-> label) each player plays, so that over the event every player plays the
-> same number of games on each grouping as every other player, as the
-> IFPA rule asks. The caller
-> then pairs each grouping's players with the usual pairing class and
-> picks machines within the grouping with the usual arena class.
+> For single-game rounds, `LabelPlannedPairing` decides which grouping
+> (arena label) each player plays, so that over the event every player
+> plays the same number of games on each grouping as every other player,
+> as the IFPA rule asks. It pairs each grouping's players with the usual
+> pairing class and returns all groups with each group's grouping.
+> `LabelPlannedArena` then picks each group's machine within its grouping
+> with the usual arena class. Each takes the arguments of the class it
+> stands in for, plus optional label inputs; without them it does exactly
+> what that class does. The planning itself is in `LabelPlanner`.
 >
 > - Only the labels the caller names as groupings count (labels also hold
 >   notes and locations, and a machine can carry several). A machine
@@ -350,14 +382,14 @@ evaluated side by side. A combined first message:
 > - Groups of 4 (with 3-player groups), one game per round.
 >
 > **What it would need from MPE**, as far as I can tell: a director setting
-> naming the grouping labels, a planning step in round generation, and a
-> way to keep a waiting game on its planned grouping. Written up, with what
+> naming the grouping labels, the extra inputs on the pairing and arena
+> calls, and a way to keep a waiting game on its planned grouping. Written up, with what
 > players would notice and the trade-offs (more repeat meetings, less even
 > 3-player groups), in
 > [the proposal](https://github.com/tommyvernieri/TournamentUtils/blob/master/docs/upstream-proposal-label-planner.md),
 > with [what I know and assume about how MPE uses this library](https://github.com/tommyvernieri/TournamentUtils/blob/master/docs/upstream-mpe-assumptions.md).
 >
-> **Testing:** `vendor/bin/phpunit` (95 tests with this PR, no existing
+> **Testing:** `vendor/bin/phpunit` (99 tests with this PR, no existing
 > test changed). In my fork,
 > [`bench/check-labels.php`](https://github.com/tommyvernieri/TournamentUtils/blob/master/bench/check-labels.php)
 > checks 300 random events and
@@ -373,13 +405,14 @@ evaluated side by side. A combined first message:
 ## The patch
 
 [upstream/label-planner.patch](upstream/label-planner.patch) is one
-`git format-patch` commit against upstream `cfa66a9` (the class, its tests,
-and one `require_once` line in `tests/autoload.php`). To review it as a
+`git format-patch` commit against upstream `cfa66a9` (the three classes,
+their tests, and three `require_once` lines in `tests/autoload.php`). To review it as a
 branch: `git checkout cfa66a9 && git am docs/upstream/label-planner.patch`.
 It also applies after [upstream/proposal.patch](upstream/proposal.patch),
 and that patch applies after it.
 
-The fork's copy is `src/LabelPlanner.php`. Background:
+The fork's copies are `src/LabelPlanner.php`, `src/LabelPlannedPairing.php`
+and `src/LabelPlannedArena.php`. Background:
 [label-arena-results.md](label-arena-results.md) (why the pairing step has
 to know groupings, how the planner works, Label banks comparisons, opponent
 mixing).

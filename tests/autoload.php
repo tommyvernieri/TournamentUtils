@@ -13,6 +13,8 @@ require_once 'src/HeadToHeadSwissPairing.php';
 require_once 'src/HeadToHeadStrictSwissPairing.php';
 require_once 'src/LabelBanksArena.php';
 require_once 'src/LabelPlanner.php';
+require_once 'src/LabelPlannedPairing.php';
+require_once 'src/LabelPlannedArena.php';
 require_once 'src/RandomOptimizer.php';
 require_once 'src/RoundRobinPairing.php';
 require_once 'src/SingleEliminationBracket.php';

@@ -1,0 +1,131 @@
+<?php
+
+use haugstrup\TournamentUtils\BalancedArena;
+use haugstrup\TournamentUtils\BalancedGreedyPairing;
+use haugstrup\TournamentUtils\LabelPlannedArena;
+use haugstrup\TournamentUtils\LabelPlannedPairing;
+use haugstrup\TournamentUtils\LabelPlanner;
+use PHPUnit\Framework\TestCase;
+
+class LabelPlannedTest extends TestCase
+{
+    /** $perLabel machines each for New (100s), Mid (200s) and Old (300s). */
+    private function arenas(int $perLabel): array
+    {
+        $labels = [];
+        foreach (['New' => 100, 'Mid' => 200, 'Old' => 300] as $label => $base) {
+            for ($i = 1; $i <= $perLabel; $i++) {
+                $labels[$base + $i] = [$label];
+            }
+        }
+
+        return $labels;
+    }
+
+    private function list(int $count): array
+    {
+        $ids = range(1, $count);
+
+        return array_combine($ids, $ids);
+    }
+
+    public function test_without_grouping_labels_both_calls_match_the_usual_classes()
+    {
+        $list = $this->list(22);
+        $machines = array_keys($this->arenas(3));
+
+        mt_srand(5);
+        $a = (new LabelPlannedPairing($list, [], 4, []))->build();
+        mt_srand(5);
+        $b = (new BalancedGreedyPairing($list, [], 4, []))->build();
+        $this->assertSame($b['groups'], $a['groups']);
+        $this->assertSame([], $a['labels']);
+
+        mt_srand(6);
+        $c = (new LabelPlannedArena($a['groups'], $machines, 1, []))->build();
+        mt_srand(6);
+        $d = (new BalancedArena($a['groups'], $machines, 1, []))->build();
+        $this->assertSame($d, $c);
+    }
+
+    public function test_every_group_plays_one_grouping_on_a_machine_of_that_grouping()
+    {
+        mt_srand(7);
+        $labels = $this->arenas(4);
+        $list = $this->list(45);
+        $grouping = ['New', 'Mid', 'Old'];
+        $result = (new LabelPlannedPairing($list, [], 4, [], [], $labels, array_keys($labels), $grouping))->build();
+
+        $this->assertCount(count($result['groups']), $result['labels']);
+        $seen = [];
+        foreach ($result['groups'] as $gi => $group) {
+            $this->assertContains(count($group), [3, 4]);
+            $this->assertContains($result['labels'][$gi], $grouping);
+            foreach ($group as $p) {
+                $this->assertArrayNotHasKey($p, $seen);
+                $seen[$p] = true;
+            }
+        }
+        $this->assertCount(45, $seen);
+
+        $arenas = (new LabelPlannedArena($result['groups'], array_keys($labels), 1, [], $labels, $grouping, $result['labels']))->build()['groups'];
+        $used = [];
+        foreach ($arenas as $gi => [$arena]) {
+            $this->assertNotNull($arena);
+            $this->assertSame($result['labels'][$gi], $labels[$arena][0]);
+            $this->assertArrayNotHasKey($arena, $used);
+            $used[$arena] = true;
+        }
+    }
+
+    public function test_a_whole_event_through_the_two_calls_ends_with_equal_games_per_grouping()
+    {
+        mt_srand(8);
+        $grouping = ['New', 'Mid', 'Old'];
+        $labels = $this->arenas(4);
+        $list = $this->list(48);
+        $plays = [];
+        $opponents = [];
+        $three = [];
+
+        for ($round = 0; $round < 6; $round++) {
+            $result = (new LabelPlannedPairing($list, $opponents, 4, $three, $plays, $labels, array_keys($labels), $grouping))->build();
+            $arenas = (new LabelPlannedArena($result['groups'], array_keys($labels), 1, $plays, $labels, $grouping, $result['labels']))->build()['groups'];
+            foreach ($result['groups'] as $gi => $group) {
+                foreach ($group as $p) {
+                    $plays[$p][$arenas[$gi][0]] = ($plays[$p][$arenas[$gi][0]] ?? 0) + 1;
+                    if (count($group) === 3) {
+                        $three[$p] = ($three[$p] ?? 0) + 1;
+                    }
+                    foreach ($group as $q) {
+                        if ($q !== $p) {
+                            $opponents[$p][] = $q;
+                        }
+                    }
+                }
+            }
+        }
+
+        $counts = (new LabelPlanner(array_keys($list), $plays, $labels, [], $grouping))->labelCounts(['Mid', 'New', 'Old']);
+        foreach ($counts as $p => $c) {
+            $this->assertEquals(['Mid' => 2, 'New' => 2, 'Old' => 2], $c, "player $p");
+        }
+    }
+
+    public function test_a_machine_with_two_grouping_labels_serves_only_its_first()
+    {
+        // 201 to 204 are Mid machines that also carry New, listed Mid first.
+        $labels = [101 => ['New'], 102 => ['New'], 201 => ['Mid', 'New'], 202 => ['Mid', 'New'], 203 => ['Mid'], 204 => ['Mid'], 301 => ['R1 Old', 'Old'], 302 => ['Old', 'EB Off']];
+        $groups = [[1, 2, 3, 4], [5, 6, 7, 8], [9, 10, 11, 12], [13, 14, 15, 16], [17, 18, 19, 20]];
+        $groupLabels = [0 => 'New', 1 => 'New', 2 => 'New', 3 => 'Old', 4 => 'Mid'];
+        mt_srand(9);
+        $arenas = (new LabelPlannedArena($groups, array_keys($labels), 1, [], $labels, ['New', 'Mid', 'Old'], $groupLabels))->build()['groups'];
+
+        $newMachines = array_filter([$arenas[0][0], $arenas[1][0], $arenas[2][0]]);
+        sort($newMachines);
+        // Only 2 New machines: one New group waits rather than taking a Mid machine.
+        $this->assertSame([101, 102], array_values($newMachines));
+        $this->assertContains($arenas[3][0], [301, 302]);
+        $this->assertContains($arenas[4][0], [201, 202, 203, 204]);
+    }
+}
