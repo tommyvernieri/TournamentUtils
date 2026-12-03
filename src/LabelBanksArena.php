@@ -45,8 +45,8 @@ class LabelBanksArena
     // Number of times each player has played each arena previously.
     public $arena_plays = [];
 
-    // Label of each arena: [arena_id => label] or [arena_id => [label, ...]]
-    // (the first label is used).
+    // Labels of each arena: [arena_id => label] or [arena_id => [label, ...]].
+    // An arena counts for every slot label it carries, in any position.
     public $arena_labels = [];
 
     // The director's label order, one label per game in the round.
@@ -79,19 +79,34 @@ class LabelBanksArena
         $this->slot_labels = array_values($slot_labels);
     }
 
-    public static function labelOf($arena_labels, $arena)
+    /** All labels of an arena, trimmed, without duplicates. */
+    public static function labelsOf($arena_labels, $arena)
     {
-        $l = $arena_labels[$arena] ?? null;
+        $l = $arena_labels[$arena] ?? [];
+        $l = is_array($l) ? $l : [$l];
 
-        return is_array($l) ? ($l[0] ?? null) : $l;
+        return array_values(array_unique(array_map(fn ($x) => trim((string) $x), $l)));
     }
 
     public function build()
     {
         $label_count = count($this->slot_labels);
+        // A machine counts for a slot's label when it carries that label in
+        // any position. Directors also use labels for notes ("EB Off") and
+        // locations ("Row 2"), and a machine labelled "R1 Old, Old, R1"
+        // shows "R1 Old" first but belongs to the "Old" grouping. Only the
+        // labels named in $slot_labels decide where groups play; every other
+        // label is ignored.
         $by_label = [];
+        foreach (array_unique($this->slot_labels) as $label) {
+            $by_label[$label] = [];
+        }
         foreach ($this->available_arenas as $arena) {
-            $by_label[self::labelOf($this->arena_labels, $arena)][] = $arena;
+            foreach (self::labelsOf($this->arena_labels, $arena) as $label) {
+                if (isset($by_label[$label])) {
+                    $by_label[$label][] = $arena;
+                }
+            }
         }
         $keys = array_keys($this->groups);
 
@@ -132,6 +147,7 @@ class LabelBanksArena
             }
 
             foreach ($by_slot_label as $label => $groups) {
+                $label = (string) $label;
                 $machines = $by_label[$label] ?? [];
                 if (! $machines) {
                     continue;

@@ -14,6 +14,7 @@ Plain PHP 8.3, no dependencies. Run from the repository root.
 | `php bench/label-banks-queue.php <fixture>` | Replays a real Label banks event through a queue model (machines shared within a slot make groups wait) and runs the label prototypes on the same field. |
 | `php bench/check-fast-arena.php` | Checks that the speed-patched greedy arena class makes exactly the same choices as `src/BalancedGreedyArena.php`. |
 | `php bench/check-fair-pairing.php` | Checks `src/BalancedGreedyPairingFair.php`: same cost as the parent, same groups when the new rule can't apply, and a 3-player spread of at most 1 over random events. |
+| `php bench/check-proposal.php [--cases=2000]` | Checks the two classes in the upstream proposal (`src/BalancedGreedyPairingFair.php`, `src/BalancedGreedyArenaFair.php`): same choices as the reviewed arena patch and `LabelBanksArena`, and invariants on random events with labels, notes and standings. |
 | `php bench/replay.php fixtures/mpe/tournament-<id>.json` | Replays a real event and compares MPE's actual choices with each class ([docs/mpe-replay-findings.md](../docs/mpe-replay-findings.md)). |
 
 `--configs=baseline,greedy_arena,greedy_arena_fast,greedy_arena_spread,fair3,legacy,random` (label configurations: `label_banks_lanes`, `label_banks_staggered`, `label_rounds_arena`, `label_rounds_planned`, `label_rounds_mixed`) picks the
@@ -21,7 +22,7 @@ configurations (defined in `lib/Simulator.php`). `baseline` is MPE's current
 "Balanced" setup: `BalancedGreedyPairing` + `BalancedArena`. `fair3` is
 `BalancedGreedyPairingFair` + `BalancedArena` ([docs/three-player-groups.md](../docs/three-player-groups.md));
 `fair3_rate` passes rounds played explicitly (same results as `fair3`, which infers them), `fair3_gap2` uses the relaxed rule.
-`mix` is `BalancedGreedyPairingMix` ([docs/skill-mix.md](../docs/skill-mix.md)), which also gets
+`proposed` is the upstream proposal (`BalancedGreedyPairingFair` + `BalancedGreedyArenaFair`, with labels in Label banks events) and `proposed_mix` adds standings ([docs/upstream/benchmark.md](../docs/upstream/benchmark.md)). `mix` is `BalancedGreedyPairingFair` with standings ([docs/skill-mix.md](../docs/skill-mix.md)), which also gets
 the simulated standings. The simulator plays every game (hidden skill plus noise, 7/5/3/1
 points); pairing classes see only points per round played, never the hidden skill.
 

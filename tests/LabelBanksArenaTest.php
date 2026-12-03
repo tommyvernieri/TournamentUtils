@@ -157,4 +157,25 @@ class LabelBanksArenaTest extends TestCase
             $this->assertEquals(['A', 'B'], array_map(fn ($a) => $labels[$a], $arenas));
         }
     }
+
+    public function test_machine_counts_for_a_slot_label_in_any_position_and_other_labels_are_ignored()
+    {
+        // "R1 Old, Old, R1": shown as "R1 Old", grouped as "Old". Notes and
+        // locations ("EB Off", "Annex") are not groupings.
+        $labels = [
+            1 => ['R1 New', 'New', 'R1'],
+            2 => ['EB Off', 'New'],
+            3 => ['R1 Old', 'Old', 'R1'],
+            4 => ['Annex', 'Old'],
+            5 => ['Annex'],
+        ];
+        $result = (new LabelBanksArena([[11, 12, 13, 14], [21, 22, 23, 24]], [1, 2, 3, 4, 5], [], $labels, ['New', 'Old']))->build();
+
+        foreach ($result['groups'] as $arenas) {
+            $this->assertContains($arenas[0], [1, 2]);
+            $this->assertContains($arenas[1], [3, 4]);
+        }
+        $this->assertNotSame($result['groups'][0][0], $result['groups'][1][0]);
+        $this->assertNotSame($result['groups'][0][1], $result['groups'][1][1]);
+    }
 }

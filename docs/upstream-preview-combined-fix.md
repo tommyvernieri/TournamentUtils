@@ -1,5 +1,10 @@
 # Preview: fixing `BalancedPlayerArenaPairing` upstream (not sent)
 
+> **Held, not part of the proposal.** [upstream-proposal.md](upstream-proposal.md)
+> leaves the "Combined algorithm (experimental)" checkbox alone, since it's
+> rarely used. This fix stays ready in case the MPE author wants it; the
+> live bug evidence below can be mentioned as an aside.
+
 This is a **preview for the project owner only**. Nothing goes upstream until
 the owner has reviewed it (see [mpe-access-rules.md](mpe-access-rules.md)).
 It shows what a pull request to `haugstrup/tournamentutils` would contain if

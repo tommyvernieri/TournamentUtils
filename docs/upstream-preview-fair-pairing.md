@@ -1,5 +1,10 @@
 # Preview: fairer 3-player groups for "Balanced pairing" (not sent)
 
+> **Folded into [upstream-proposal.md](upstream-proposal.md).** The class now
+> also carries skill mix behind its optional 6th argument, `$standings`
+> (first commit of [upstream/proposal.patch](upstream/proposal.patch)). This
+> page keeps the detail and evidence for the 3-player part.
+
 This is a **preview for the project owner only**. Per
 [mpe-access-rules.md](mpe-access-rules.md), nothing goes upstream until the owner
 has reviewed it. The other previews are
@@ -17,19 +22,19 @@ full benchmark tables: [three-player-groups.md](three-player-groups.md).
    returns the **same `build()` shape**, and needs **no new input**.
 2. **MPE's own code** (private): where "Balanced pairing" constructs
    `BalancedGreedyPairing`, construct `BalancedGreedyPairingFair` instead.
-   Same arguments, so it's a class-name change.
+   Same arguments; MPE's testing would decide whether anything else is needed.
 
 ### Why a new class and not an edit to `BalancedGreedyPairing`
 
-It is meant as a **drop-in replacement** for what "Balanced pairing" calls,
+It is meant as a **replacement with the same interface** for what "Balanced pairing" calls,
 if the MPE author agrees it's better. Shipping it as a separate class next
 to the old one (the approach in
 [algorithm-improvement-plan.md](algorithm-improvement-plan.md#phase-4-deliver-upstream-only-after-owner-review))
 means:
 
-- nothing changes for anyone until MPE switches the class name, so the
-  author can try it on one setting or one event first;
-- switching back is one line;
+- merging it changes no behavior until MPE's code calls it, so the author
+  can test it on one setting or a few events first;
+- switching back means restoring the original class at the call site;
 - the old class stays available for comparison and for other callers.
 
 If the author would rather fold the changes into `BalancedGreedyPairing`
@@ -96,7 +101,7 @@ change depends on:
 >
 > This PR adds `src/BalancedGreedyPairingFair.php` (and a test). It extends
 > `BalancedGreedyPairing` with the same constructor and output, so switching
-> "Balanced pairing" to it is a class-name change. No existing file changes.
+> "Balanced pairing" to it keeps the same arguments. No existing file changes.
 >
 > - **3-player groups rotate fairly:** short-group seats go to the players
 >   with the fewest short groups so far, so nobody gets a second one before
@@ -130,15 +135,15 @@ change depends on:
 
 ## Draft message to the author
 
-> Hi Andreas, another one from the benchmarking: `BalancedGreedyPairing`
+> Hi, another one from the benchmarking: `BalancedGreedyPairing`
 > sometimes gives a player 3 three-player groups while another gets 1 in
 > small leagues, and late arrivals get 3-player groups several rounds in a
 > row to catch up. I have a subclass, `BalancedGreedyPairingFair`, with the
 > same constructor and output, that rotates the 3-player seats fairly,
 > spaces out late arrivals, and is faster than the current class at every
-> size I tested. It's a new file only, so trying it would be a class-name
-> change on your side. Happy to open a PR with the class, tests and the
-> benchmark.
+> size I tested. It's a new file only, with the same interface. I know
+> trying it would mean testing on your side; I'm happy to open a PR with
+> the class, tests and the benchmark, and to help with test events.
 
 ## Later: skill mix (fork PR #8, not merged yet)
 

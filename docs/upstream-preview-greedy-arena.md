@@ -1,5 +1,11 @@
 # Preview: switching "Balanced" arena assignment to the greedy class (not sent)
 
+> **Folded into [upstream-proposal.md](upstream-proposal.md).** The patch
+> below now ships as the new class `BalancedGreedyArenaFair` (second commit
+> of [upstream/proposal.patch](upstream/proposal.patch)) instead of an edit
+> to `BalancedGreedyArena`, so no existing file changes. This page keeps the
+> evidence for it.
+
 This is a **preview for the project owner only**. Per
 [mpe-access-rules.md](mpe-access-rules.md), nothing goes upstream until the owner
 has reviewed it. A second preview, for the combined-algorithm bug fix, is in
@@ -11,10 +17,11 @@ has reviewed it. A second preview, for the combined-algorithm bug fix, is in
    `BalancedGreedyArena` instead of `BalancedArena` for the "Balanced" arena
    assignment setting. Both classes take the same constructor arguments
    (`$groups, $available_arenas, $amount, $arena_plays`), set the same
-   `skip_list` property and return the same `build()` shape, so this is a
-   one-line swap of the class name.
-2. Apply [upstream-preview-greedy-arena.diff](upstream-preview-greedy-arena.diff)
-   to `src/BalancedGreedyArena.php` in the library. It does two things:
+   `skip_list` property and return the same `build()` shape, so the call
+   site keeps its arguments. MPE's own testing would decide what else is
+   needed.
+2. Apply the arena changes (now shipped as `src/BalancedGreedyArenaFair.php`
+   instead of an edit to `src/BalancedGreedyArena.php`). It does two things:
    - **Speed:** cheaper cost lookups. On its own
      ([upstream-preview-greedy-arena-speed.diff](upstream-preview-greedy-arena-speed.diff))
      this part doesn't change which machines are chosen.
@@ -51,7 +58,7 @@ change depends on:
 | A group never gets the same machine twice in a round | Confirmed by test events | 287023 and 287025, 0 of 40 group-rounds. Both classes already guarantee it, so the switch keeps it. |
 | Starting a round early gives machines only to some groups; the rest wait | Confirmed by test event | 287025, round 6. The greedy class does the same when there are more groups than free machines (it leaves `null`). |
 | A waiting game gets its machine later, when the director clicks its Arena button and picks "Automatically pick arena", from `ArenaSelector` | Owner (the button), Assumed (the class) | One automatic pick in test event 287112 fits `ArenaSelector`. If that path calls `BalancedArena` instead, it would switch too and still work. |
-| `BalancedArena` is constructed in one place, so the switch is one line | Assumed | Can't see MPE's code. |
+| `BalancedArena` is constructed in one place | Assumed | Can't see MPE's code. |
 | Label banks, arena banks and "across series" don't go through the same `BalancedArena` call | Assumed | Label banks shares machines within a game slot, which neither class here does, so it's private code. No export used the other two. |
 | MPE runs these files as they are upstream, with default iteration counts | Assumed | Replays are consistent with that. |
 
@@ -86,7 +93,7 @@ than one call site, or may also change Label banks or series behavior.
 > Please correct any of these:
 >
 > 1. "Balanced" arena assignment calls `BalancedArena` in one place, and
->    switching it to `BalancedGreedyArena` is a class-name change.
+>    switching it to `BalancedGreedyArena` keeps the same arguments.
 > 2. Label banks, arena banks and the "across series" options don't share
 >    that call, so they'd be unaffected unless you choose to switch them too.
 > 3. When a game waits for a machine (round started early) and the director

@@ -1,5 +1,11 @@
 # Preview: Label banks in lanes upstream (not sent)
 
+> **Folded into [upstream-proposal.md](upstream-proposal.md).** Label banks in
+> lanes now ships inside `BalancedGreedyArenaFair`, behind its optional 5th
+> and 6th arguments (labels and slot order), without stagger mode (second
+> commit of [upstream/proposal.patch](upstream/proposal.patch)). This page
+> keeps the detail and evidence.
+
 This is a **preview for the project owner only**. Nothing goes upstream until
 the owner has reviewed it (see [mpe-access-rules.md](mpe-access-rules.md)).
 It shows what a pull request to `haugstrup/tournamentutils` would contain if
@@ -47,15 +53,21 @@ slot (the three real Label banks events, 236037, 275183 and 286840).
 
 ## What the pull request would add
 
-[upstream-preview-label-banks.diff](upstream-preview-label-banks.diff),
+The original stand-alone version (`src/LabelBanksArena.php`, still in this fork),
 3 files, all additions. Applies cleanly to upstream `cfa66a9`; the upstream
 suite plus the new tests pass.
 
 - `src/LabelBanksArena.php` (new): arena assignment for Label banks.
   - **Input:** the round's groups, available arenas, `arena_plays` (as the
-    balanced classes take it), each arena's label (`[arena_id => label]`,
-    or a list whose first entry is used), and the director's label order
-    (one label per game). All of these are things MPE already has.
+    balanced classes take it), each arena's labels (`[arena_id => label]`
+    or `[arena_id => [label, ...]]`), and the director's label order (one
+    label per game). All of these are things MPE already has.
+  - **Which labels count:** only the labels named in the director's label
+    order. A machine counts for one of them when it carries it in any
+    position, so "R1 Old, Old, R1" (shown as "R1 Old") is an "Old" machine.
+    Labels used for notes or locations ("EB Off", "Row 2", "Annex") are
+    ignored. The director already names the grouping labels when choosing
+    the order, so no new input is needed.
   - **Machines within a label:** `BalancedGreedyArena` with one game,
     called once per slot with that label's machines, with the round's
     earlier slots added to the history so a group doesn't repeat a machine
@@ -154,10 +166,10 @@ Simulated over 10 seeds, groups identical in each row:
 | 32 players, 2 labels, 4/4 | 23.1 | 21.3 | 153 / 149 |
 | 30 players, 4 labels, 3/3/2/2 | 32.3 | 31.4 | 208 / 208 |
 
-Event time in average game lengths. So lanes are a modest, safe
+Event time in average game lengths. So lanes are a modest
 improvement: usually a few percent shorter, even sharing, fewer repeat
-machine plays, equal label counts, and no change to anything a player or
-scorekeeper sees. With 5/4/3 machines the labels have different numbers of
+machine plays, equal label counts, and the same round layout (one label per game
+slot) players and scorekeepers see today. With 5/4/3 machines the labels have different numbers of
 lanes, so lanes can't line up across slots and the event is 3% longer in
 this model. The large time gains for scarce labels need a different round
 structure (single-game rounds with label planning,
