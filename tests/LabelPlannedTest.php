@@ -161,4 +161,79 @@ class LabelPlannedTest extends TestCase
         $this->assertContains($arenas[3][0], [301, 302]);
         $this->assertContains($arenas[4][0], [201, 202, 203, 204]);
     }
+
+    /** Runs an event of several games per round through both calls; returns each player's games per grouping. */
+    private function severalGamesEvent(array $labels, array $grouping, array $weights, int $players, int $games, int $rounds): array
+    {
+        $list = $this->list($players);
+        $machines = array_keys($labels);
+        $plays = [];
+        $previous = [];
+        $planner = new LabelPlanner([], [], $labels, [], $grouping);
+        for ($r = 0; $r < $rounds; $r++) {
+            mt_srand(100 + $r);
+            $pairing = (new LabelPlannedPairing($list, $previous, 4, [], $plays, $labels, $machines, $grouping, $weights, $games))->build();
+            $this->assertSame([], $pairing['labels']);
+            mt_srand(100 + $r);
+            $usual = (new BalancedGreedyPairing($list, $previous, 4, []))->build();
+            $this->assertSame($usual['groups'], $pairing['groups']);
+
+            $result = (new LabelPlannedArena($pairing['groups'], $machines, $games, $plays, $labels, $grouping, [], $weights))->build();
+            $this->assertCount($games, $result['slot_labels']);
+            foreach ($pairing['groups'] as $gi => $group) {
+                $assigned = $result['groups'][$gi];
+                $this->assertCount($games, $assigned);
+                foreach ($assigned as $slot => $arena) {
+                    $this->assertNotNull($arena);
+                    $this->assertSame($result['slot_labels'][$slot], $planner->groupingOf($arena));
+                }
+                foreach ($group as $p) {
+                    foreach ($assigned as $arena) {
+                        $plays[$p][$arena] = ($plays[$p][$arena] ?? 0) + 1;
+                    }
+                    foreach ($group as $q) {
+                        if ($p !== $q) {
+                            $previous[$p][] = $q;
+                        }
+                    }
+                }
+            }
+        }
+        $planner->players = array_keys($list);
+        $planner->arena_plays = $plays;
+
+        return $planner->labelCounts($grouping);
+    }
+
+    public function test_several_games_per_round_give_every_group_the_same_groupings()
+    {
+        // 2 New machines for 7 groups: groups share them, as with Label banks.
+        $labels = [];
+        foreach ([101, 102] as $a) {
+            $labels[$a] = ['New'];
+        }
+        foreach (range(301, 306) as $a) {
+            $labels[$a] = ['Old'];
+        }
+        $counts = $this->severalGamesEvent($labels, ['New', 'Old'], [], 26, 3, 6);
+        foreach ($counts as $c) {
+            $this->assertSame(['New' => 9, 'Old' => 9], $c);
+        }
+    }
+
+    public function test_several_games_per_round_follow_the_directors_shares()
+    {
+        $counts = $this->severalGamesEvent($this->arenas(4), ['New', 'Mid', 'Old'], ['New' => 3, 'Mid' => 2, 'Old' => 1], 24, 2, 6);
+        foreach ($counts as $c) {
+            $this->assertSame(['New' => 6, 'Mid' => 4, 'Old' => 2], $c);
+        }
+    }
+
+    public function test_a_round_of_several_games_skips_a_grouping_with_no_free_machine()
+    {
+        $labels = $this->arenas(3);
+        $free = array_keys(array_filter($labels, fn ($l) => $l[0] !== 'Mid'));
+        $planner = new LabelPlanner(range(1, 8), [], $labels, $free, ['New', 'Mid', 'Old']);
+        $this->assertSame(['New', 'Old', 'New'], $planner->roundSlots(3));
+    }
 }

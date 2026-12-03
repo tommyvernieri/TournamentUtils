@@ -6,17 +6,20 @@ require_once 'BalancedGreedyPairing.php';
 require_once 'LabelPlanner.php';
 
 /**
- * Pairing for single-game rounds that keeps the IFPA grouping rule, in one
- * call: plans which grouping each player plays (LabelPlanner), pairs each
- * grouping's players with the usual pairing class, and returns all the
- * groups in one list, with each group's grouping.
+ * Pairing that keeps the IFPA grouping rule, in one call. In single-game
+ * rounds it plans which grouping each player plays (LabelPlanner), pairs
+ * each grouping's players with the usual pairing class, and returns all the
+ * groups in one list, with each group's grouping. In rounds of several
+ * games every group plays the same groupings (LabelPlannedArena picks
+ * them), so it pairs the whole list with the usual pairing class.
  *
  * The first four constructor arguments are BalancedGreedyPairing's. The
  * rest are optional: each player's plays per arena, each arena's labels,
- * the arenas available this round, the grouping labels the director names
- * and, optionally, each grouping's share (see LabelPlanner). Without
- * grouping labels, or with a group size other than 4, it pairs the whole
- * list with the usual pairing class, exactly as that class would.
+ * the arenas available this round, the grouping labels the director names,
+ * each grouping's share (see LabelPlanner) and the number of games per
+ * round (default 1). Without grouping labels, with a group size other than
+ * 4, or with more than one game per round, it pairs the whole list with the
+ * usual pairing class, exactly as that class would.
  *
  * build() returns ['cost' => int, 'groups' => [[player, ...], ...],
  * 'labels' => [group index => grouping label]]. 'labels' is empty when no
@@ -27,7 +30,7 @@ require_once 'LabelPlanner.php';
  *
  *   $pairing = new LabelPlannedPairing($list, $previously_matched, 4,
  *       $three_player_group_counts, $arena_plays, $arena_labels,
- *       $available_arenas, $grouping_labels, $grouping_weights);
+ *       $available_arenas, $grouping_labels, $grouping_weights, $games_per_round);
  *   $result = $pairing->build();   // ['cost', 'groups', 'labels']
  */
 class LabelPlannedPairing
@@ -53,6 +56,8 @@ class LabelPlannedPairing
 
     public $grouping_weights = [];
 
+    public $games_per_round = 1;
+
     public function __construct(
         $list,
         $previously_matched = [],
@@ -62,7 +67,8 @@ class LabelPlannedPairing
         $arena_labels = [],
         $available_arenas = [],
         $grouping_labels = [],
-        $grouping_weights = []
+        $grouping_weights = [],
+        $games_per_round = 1
     ) {
         $this->list = $list;
         $this->previously_matched = $previously_matched;
@@ -73,12 +79,13 @@ class LabelPlannedPairing
         $this->available_arenas = $available_arenas;
         $this->grouping_labels = $grouping_labels;
         $this->grouping_weights = $grouping_weights;
+        $this->games_per_round = $games_per_round;
     }
 
     public function build()
     {
         $buckets = [];
-        if ($this->grouping_labels && (int) $this->group_size === 4) {
+        if ($this->grouping_labels && (int) $this->group_size === 4 && (int) $this->games_per_round === 1) {
             $planner = new LabelPlanner(array_keys($this->list), $this->arena_plays, $this->arena_labels,
                 $this->available_arenas, $this->grouping_labels, $this->previously_matched,
                 $this->three_player_group_counts, $this->grouping_weights);

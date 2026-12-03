@@ -6,9 +6,13 @@ require_once 'BalancedArena.php';
 require_once 'LabelPlanner.php';
 
 /**
- * Arena assignment for rounds paired by LabelPlannedPairing, in one call:
- * each group gets a machine from its planned grouping only, chosen by the
- * usual arena class among that grouping's available machines.
+ * Arena assignment for rounds paired by LabelPlannedPairing, in one call.
+ * In single-game rounds each group gets a machine from its planned grouping
+ * only, chosen by the usual arena class among that grouping's available
+ * machines. In rounds of several games ($amount above 1) every group plays
+ * the same groupings in the same order, chosen for the round from the
+ * players' counts and the shares (see LabelPlanner::roundSlots), and gets a
+ * machine of that grouping for each game.
  *
  * The first four constructor arguments are BalancedArena's. The rest are
  * optional: each arena's labels, the grouping labels the director names,
@@ -28,8 +32,13 @@ require_once 'LabelPlanner.php';
  * group keeps waiting (null).
  *
  * build() returns ['cost' => int, 'groups' => [group index => [arena, ...]]],
- * the arena class's shape. A group gets null when its grouping has no free
- * machine; the director then assigns it one later, from that grouping.
+ * the arena class's shape. In single-game rounds a group gets null when its
+ * grouping has no free machine; the director then assigns it one later,
+ * from that grouping. In rounds of several games it also returns
+ * 'slot_labels' => [grouping of game 1, grouping of game 2, ...]; when a
+ * grouping has fewer free machines than groups, groups share its machines
+ * in that game, as Label banks does, and a game is null only when its
+ * grouping has no free machine at all. Group labels are not used then.
  *
  *   $arenas = new LabelPlannedArena($result['groups'], $available_arenas, 1,
  *       $arena_plays, $arena_labels, $grouping_labels, $result['labels']);
@@ -84,6 +93,9 @@ class LabelPlannedArena
 
         // Same rule as the planner for which grouping a machine belongs to.
         $planner = new LabelPlanner([], [], $this->arena_labels, [], $this->grouping_labels, [], [], $this->grouping_weights);
+        if ((int) $this->amount > 1) {
+            return $this->buildSeveralGames($planner);
+        }
         if (! $this->group_labels) {
             $this->group_labels = $this->inferLabels($planner);
         }
@@ -164,10 +176,80 @@ class LabelPlannedArena
         return $out;
     }
 
-    protected function assign(array $groups, array $machines): array
+    /**
+     * A round of several games: every group plays the same groupings in the
+     * same order (LabelPlanner::roundSlots). For each grouping, the arena
+     * class picks the machines for that grouping's games, so a group gets
+     * different machines for its games on one grouping where it can. When a
+     * grouping has fewer free machines than groups, groups share its
+     * machines in that game, least-shared machine first, as Label banks
+     * does; a game is null only when its grouping has no free machine.
+     */
+    protected function buildSeveralGames(LabelPlanner $planner): array
+    {
+        $amount = (int) $this->amount;
+        $players = [];
+        foreach ($this->groups as $group) {
+            foreach ($group as $p) {
+                $players[] = $p;
+            }
+        }
+        $planner->players = $players;
+        $planner->arena_plays = $this->arena_plays;
+        $planner->available_arenas = array_values($this->available_arenas);
+        $slots = $planner->roundSlots($amount);
+
+        $out = array_fill_keys(array_keys($this->groups), array_fill(0, $amount, null));
+        $cost = 0;
+        $positions = [];
+        foreach ($slots as $i => $label) {
+            $positions[$label][] = $i;
+        }
+        foreach ($positions as $label => $where) {
+            $machines = array_values(array_filter($this->available_arenas, fn ($a) => $planner->groupingOf($a) === $label));
+            if (! $machines) {
+                continue;
+            }
+            $result = $this->assign($this->groups, $machines, count($where));
+            $cost += $result['cost'];
+            $load = [];
+            foreach ($this->groups as $gi => $_) {
+                foreach ($where as $k => $slot) {
+                    $a = $result['groups'][$gi][$k] ?? null;
+                    $out[$gi][$slot] = $a;
+                    if ($a !== null) {
+                        $load[$slot][$a] = ($load[$slot][$a] ?? 0) + 1;
+                    }
+                }
+            }
+            // Groups left without a machine share one in that game.
+            foreach ($this->groups as $gi => $_) {
+                foreach ($where as $slot) {
+                    if ($out[$gi][$slot] !== null) {
+                        continue;
+                    }
+                    $best = null;
+                    foreach ($machines as $a) {
+                        $mine = in_array($a, $out[$gi], true) ? 1 : 0;
+                        $key = [$mine, $load[$slot][$a] ?? 0];
+                        if ($best === null || $key < $bestKey) {
+                            $best = $a;
+                            $bestKey = $key;
+                        }
+                    }
+                    $out[$gi][$slot] = $best;
+                    $load[$slot][$best] = ($load[$slot][$best] ?? 0) + 1;
+                }
+            }
+        }
+
+        return ['cost' => $cost, 'groups' => $out, 'slot_labels' => $slots];
+    }
+
+    protected function assign(array $groups, array $machines, ?int $amount = null): array
     {
         $class = $this->arena_class;
 
-        return (new $class($groups, $machines, $this->amount, $this->arena_plays))->build();
+        return (new $class($groups, $machines, $amount ?? $this->amount, $this->arena_plays))->build();
     }
 }

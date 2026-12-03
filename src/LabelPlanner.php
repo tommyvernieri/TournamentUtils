@@ -45,6 +45,9 @@ namespace haugstrup\TournamentUtils;
  *
  * Groups of 4 (with 3-player groups when the count needs them) only.
  *
+ * Rounds of several games: roundSlots() picks one list of groupings for the
+ * round, the same for every group, instead of a plan per player.
+ *
  *   $planner = new LabelPlanner($players, $arena_plays, $arena_labels,
  *       $available_arenas, $grouping_labels, $previously_matched,
  *       $three_player_group_counts, $grouping_weights);
@@ -206,6 +209,97 @@ class LabelPlanner
         }
 
         return $counts;
+    }
+
+    /**
+     * The groupings for a round of several games, one per game in playing
+     * order, the same for every group (for example ['New', 'Old', 'New']).
+     * Every player in the round plays the same mix, so no group spends the
+     * round on long games while another plays short ones.
+     *
+     * The mix is the one that brings the players in this round closest to
+     * their shares after the round (least squared distance, summed over
+     * players), using only groupings with a free machine when there are
+     * any. Players who have played every round so far all have the same
+     * counts, so their counts stay exactly the same as each other's, and are
+     * in the shares whenever their games are a multiple of the total weight.
+     * A player who missed a round stays off by what they missed. Ties go to
+     * the mix whose busiest grouping has the most free machines per game,
+     * then to groupings earlier in the director's order. The games of each
+     * grouping are spread through the round (New, Old, New rather than New,
+     * New, Old).
+     *
+     * @return array [label, ...] with $games entries, or [] without grouping labels
+     */
+    public function roundSlots(int $games): array
+    {
+        $labels = $this->grouping_labels;
+        if (! $labels || $games < 1) {
+            return [];
+        }
+        $cap = $this->capacity();
+        $usable = array_values(array_filter($labels, fn ($l) => ($cap[$l] ?? 0) > 0)) ?: $labels;
+        $W = 0;
+        foreach ($labels as $l) {
+            $W += $this->grouping_weights[$l] ?? 1;
+        }
+        $counts = $this->labelCounts($labels);
+
+        $best = null;
+        $bestKey = null;
+        foreach ($this->compositions($games, count($usable)) as $parts) {
+            $m = array_fill_keys($labels, 0);
+            foreach ($usable as $i => $l) {
+                $m[$l] = $parts[$i];
+            }
+            $dist = 0.0;
+            foreach ($counts as $c) {
+                $t = array_sum($c) + $games;
+                foreach ($labels as $l) {
+                    $x = $c[$l] + $m[$l] - ($this->grouping_weights[$l] ?? 1) * $t / $W;
+                    $dist += $x * $x;
+                }
+            }
+            $room = INF;
+            foreach ($labels as $l) {
+                if ($m[$l] > 0) {
+                    $room = min($room, ($cap[$l] ?? 0) / $m[$l]);
+                }
+            }
+            // Smaller is better: distance, then less room, then later groupings.
+            $key = [round($dist, 6), -$room, array_map(fn ($l) => -$m[$l], $labels)];
+            if ($bestKey === null || $key < $bestKey) {
+                $best = $m;
+                $bestKey = $key;
+            }
+        }
+
+        // Spread each grouping's games through the round.
+        $slots = [];
+        foreach ($labels as $order => $l) {
+            for ($j = 0; $j < $best[$l]; $j++) {
+                $slots[] = [($j + 0.5) / $best[$l], $order, $l];
+            }
+        }
+        sort($slots);
+
+        return array_map(fn ($s) => $s[2], $slots);
+    }
+
+    /** Every way to split $n into $k parts of 0 or more, in a fixed order. */
+    protected function compositions(int $n, int $k): array
+    {
+        if ($k === 1) {
+            return [[$n]];
+        }
+        $out = [];
+        for ($first = $n; $first >= 0; $first--) {
+            foreach ($this->compositions($n - $first, $k - 1) as $rest) {
+                $out[] = array_merge([$first], $rest);
+            }
+        }
+
+        return $out;
     }
 
     /** @return array [label => [player ids]], or [] when no grouping labels are given */

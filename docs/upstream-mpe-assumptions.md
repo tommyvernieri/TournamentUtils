@@ -138,6 +138,11 @@ These are the questions for the MPE author.
     grouping from its players' counts, which haven't changed since the
     round was planned. Whether that code path can pass the arena labels
     and grouping labels is unknown.
+17. **MPE accepts the same machine for two groups in one game of a
+    multi-game round from a library call.** Label planner proposal, rounds
+    of several games. Label banks does this in MPE's own code when a label
+    has fewer machines than groups (test event 287030); whether MPE handles
+    it when an arena class returns it is unknown.
 
 ## How the owner could check some of these without the author
 

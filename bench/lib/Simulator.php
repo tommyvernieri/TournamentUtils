@@ -291,7 +291,7 @@ class Simulator
                 mt_srand($seed * 1000003 + $ri * 2);
                 $t0 = hrtime(true);
                 $lpp = new LabelPlannedPairing($list, $opp, $gs, $three, $plays, $scenario['arenaLabels'], $r['arenas'],
-                    Labels::groupings($scenario['arenaLabels']), $scenario['groupingWeights'] ?? []);
+                    Labels::groupings($scenario['arenaLabels']), $scenario['groupingWeights'] ?? [], $amount);
                 $lpp->pairing_class = $pairingCls === 'LabelPlannerFair' ? BalancedGreedyPairingFair::class : BalancedGreedyPairing::class;
                 $res = $lpp->build();
                 $groups = array_map('array_values', $res['groups']);
@@ -299,14 +299,20 @@ class Simulator
                 $t1 = hrtime(true);
                 mt_srand($seed * 1000003 + $ri * 2 + 1);
                 $t1b = hrtime(true);
-                $lpa = new LabelPlannedArena($groups, $r['arenas'], 1, $plays, $scenario['arenaLabels'],
-                    Labels::groupings($scenario['arenaLabels']), $res['labels']);
+                $lpa = new LabelPlannedArena($groups, $r['arenas'], $amount, $plays, $scenario['arenaLabels'],
+                    Labels::groupings($scenario['arenaLabels']), $res['labels'], $scenario['groupingWeights'] ?? []);
                 $lpa->arena_class = $arenaCls === 'BalancedGreedyArenaFair' ? BalancedGreedyArenaFair::class : BalancedArena::class;
-                $assigned = $lpa->build()['groups'];
+                $built = $lpa->build();
+                $assigned = $built['groups'];
                 foreach ($assigned as $gi => $a) {
-                    if ($a[0] === null) {
-                        $queued[$gi][0] = $res['labels'][$gi];
+                    foreach ($a as $slot => $arena) {
+                        if ($arena === null) {
+                            $queued[$gi][$slot] = $amount > 1 ? $built['slot_labels'][$slot] : $res['labels'][$gi];
+                        }
                     }
+                }
+                if ($amount > 1) {
+                    $sharing = true;
                 }
             } elseif (str_starts_with($pairingCls, 'LabelPlanner')) {
                 // Plan labels, then pair within each label (timed as pairing).

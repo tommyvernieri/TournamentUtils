@@ -92,3 +92,27 @@ two wrapper classes, one pairing call and one arena call per round, as MPE
 would call them. Rerun of every event above with 10 seeds: every value
 except ms/round is identical to the tables above, which ran the planner,
 then the pairing class and the arena class once per grouping.
+
+## Rounds of several games
+
+Added 2026-12-03, same machine, 20 seeds, `php bench/run.php --suite=planner --only=-x`. Single-game results above are unchanged (w32-40 rerun with 10 seeds: identical apart from ms/round). Time is the same queue model as above; it gives every game the same random length distribution whatever its grouping, so it doesn't show New games being longer. Every group plays the same groupings in each round in both configurations, so longer games don't make one group's round longer than another's.
+
+Label banks = BalancedGreedyPairing, then the director's fixed grouping order for every round (shown per event), groups sharing a machine when a grouping is short, as MPE does. planned = LabelPlannedPairing + LabelPlannedArena with the same machines: each round's groupings are chosen from the players' counts and the shares, the same for every group. Mix: games per grouping of the players present every round (all of them have the same mix in every row). Means over seeds.
+
+| Event | Config | Mix | Label off | Distinct opp | Opp repeats | Machine repeats | Unused machines | Time | ms/round |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| g2-32-x3 (2 groupings, 3 games per round) | Label banks NEW/OLD/NEW | NEW 12, OLD 6 | 0.0 | 17.9 | 1.2 | 338.2 | 0.0 | 31.5 | 19.9 |
+| g2-32-x3 (2 groupings, 3 games per round) | planned | NEW 9, OLD 9 | 0.0 | 17.9 | 1.2 | 325.1 | 0.0 | 32.3 | 16.0 |
+| g2-40-x2-scarce (3 New machines for 10 groups) | Label banks NEW/OLD | NEW 6, OLD 6 | 0.0 | 18.0 | 0.1 | 181.6 | 0.0 | 29.6 | 10.6 |
+| g2-40-x2-scarce (3 New machines for 10 groups) | planned | NEW 6, OLD 6 | 0.0 | 18.0 | 0.1 | 181.6 | 0.0 | 29.6 | 11.7 |
+| g3-48-x2 (3 groupings, 2 games per round) | Label banks NEW/MID | MID 6, NEW 6 | 0.0 | 18.0 | 0.0 | 238.2 | 4.0 | 29.8 | 10.6 |
+| g3-48-x2 (3 groupings, 2 games per round) | planned | MID 4, NEW 4, OLD 4 | 0.0 | 18.0 | 0.0 | 150.3 | 0.0 | 29.6 | 7.3 |
+| g3-48-x3 (3 groupings, 3 games per round) | Label banks NEW/MID/OLD | MID 6, NEW 6, OLD 6 | 0.0 | 18.0 | 0.0 | 356.6 | 0.0 | 39.2 | 15.9 |
+| g3-48-x3 (3 groupings, 3 games per round) | planned | MID 6, NEW 6, OLD 6 | 0.0 | 18.0 | 0.0 | 356.6 | 0.0 | 39.2 | 16.5 |
+| w12-36-x3 (shares 1:2, 3 games per round) | Label banks NEW/OLD/OLD | NEW 6, OLD 12 | 0.0 | 18.0 | 0.7 | 352.8 | 0.0 | 39.6 | 18.5 |
+| w12-36-x3 (shares 1:2, 3 games per round) | planned | NEW 6, OLD 12 | 0.0 | 18.0 | 0.7 | 342.9 | 0.0 | 33.6 | 16.4 |
+| w32-40-x2 (shares 3:2, 2 games per round) | Label banks NEW/OLD | NEW 10, OLD 10 | 0.0 | 29.2 | 16.6 | 429.8 | 0.0 | 42.9 | 35.3 |
+| w32-40-x2 (shares 3:2, 2 games per round) | planned | NEW 12, OLD 8 | 0.0 | 29.2 | 16.6 | 427.8 | 0.0 | 43.0 | 31.6 |
+| g2-50-x3-churn (3 late, 2 leave) | Label banks NEW/OLD/NEW | NEW 12, OLD 6 | 0.0 | 17.2 | 0.0 | 486.6 | 0.0 | 42.9 | 16.9 |
+| g2-50-x3-churn (3 late, 2 leave) | planned | NEW 9, OLD 9 | 0.0 | 17.2 | 0.0 | 453.4 | 0.0 | 41.0 | 17.6 |
+
