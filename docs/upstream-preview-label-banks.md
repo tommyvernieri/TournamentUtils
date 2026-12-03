@@ -166,10 +166,10 @@ Simulated over 10 seeds, groups identical in each row:
 | 32 players, 2 labels, 4/4 | 23.1 | 21.3 | 153 / 149 |
 | 30 players, 4 labels, 3/3/2/2 | 32.3 | 31.4 | 208 / 208 |
 
-Event time in average game lengths. So lanes are a modest, safe
+Event time in average game lengths. So lanes are a modest
 improvement: usually a few percent shorter, even sharing, fewer repeat
-machine plays, equal label counts, and no change to anything a player or
-scorekeeper sees. With 5/4/3 machines the labels have different numbers of
+machine plays, equal label counts, and the same round layout (one label per game
+slot) players and scorekeepers see today. With 5/4/3 machines the labels have different numbers of
 lanes, so lanes can't line up across slots and the event is 3% longer in
 this model. The large time gains for scarce labels need a different round
 structure (single-game rounds with label planning,

@@ -1,23 +1,26 @@
-From 753715032dc844532e9ef16ffb5d87da0d3dbd74 Mon Sep 17 00:00:00 2001
+From 1ef9fd71f18835da3d05184f2d7241720f635eea Mon Sep 17 00:00:00 2001
 From: Tommy Vernieri <330198+tommyvernieri@users.noreply.github.com>
-Date: Thu, 3 Dec 2026 01:59:46 +0000
+Date: Thu, 3 Dec 2026 02:19:36 +0000
 Subject: [PATCH 1/2] Add BalancedGreedyPairingFair: fair 3-player groups,
  optional skill mix
 
-Same constructor and output as BalancedGreedyPairing, so "Balanced pairing"
-can switch to it by changing the class name. No existing file changes.
+A new class with the same constructor arguments and return shape as
+BalancedGreedyPairing. No existing file changes, so nothing that calls
+BalancedGreedyPairing today is affected.
 
 - 3-player groups rotate fairly: short-group seats go to the players with
   the fewest short groups so far, so nobody gets a second one before
   everyone has had one. Late arrivals are compared by short groups per
-  round played, worked out from the history already passed in.
+  round played, worked out from the history passed in.
 - A swap pass after the restarts lowers repeat-opponent cost without
-  breaking that rule; opponent counts are tallied once per build, so it is
-  faster than BalancedGreedyPairing.
+  breaking that rule. Opponent counts are tallied once per build; the cost
+  function returns exactly the parent's values.
 - Optional 6th argument $standings (this event's scores only): a second
   swap pass evens out how strong each player's opponents have been, never
   at the cost of a repeat opponent or a 3-player group. Without it, no
   skill mixing.
+- Trade-off: in small, crowded fields the strict 3-player rule can cost
+  extra repeat opponents; $max_spread = 2 relaxes it.
 ---
  src/BalancedGreedyPairingFair.php             | 714 ++++++++++++++++++
  .../BalancedGreedyPairingFairSkillMixTest.php | 124 +++
@@ -30,7 +33,7 @@ can switch to it by changing the class name. No existing file changes.
 
 diff --git a/src/BalancedGreedyPairingFair.php b/src/BalancedGreedyPairingFair.php
 new file mode 100644
-index 0000000..4a99467
+index 0000000..4707c60
 --- /dev/null
 +++ b/src/BalancedGreedyPairingFair.php
 @@ -0,0 +1,714 @@
@@ -61,8 +64,8 @@ index 0000000..4a99467
 + * Opponent counts are tallied once per build instead of in every cost call.
 + * cost_for_players() returns exactly what the parent's does.
 + *
-+ * Optional inputs, each with a default that needs nothing new from the
-+ * caller: $rounds_played (5th argument; worked out from the history when
++ * Optional inputs, each with a default used when the caller doesn't pass
++ * it: $rounds_played (5th argument; worked out from the history when
 + * empty) and $standings (6th argument; skill mixing is off when empty). With
 + * standings from this event only, a second swap pass gives each player a
 + * fair mix of opponent strengths over the event, without ever adding a
@@ -1136,27 +1139,30 @@ index ec0416b..6fc26f0 100644
 2.43.0
 
 
-From fea590a220907fb589709dc65032be42cf624859 Mon Sep 17 00:00:00 2001
+From c1594c35cd60291cec3f54cfdaffb52879864906 Mon Sep 17 00:00:00 2001
 From: Tommy Vernieri <330198+tommyvernieri@users.noreply.github.com>
-Date: Thu, 3 Dec 2026 01:59:48 +0000
+Date: Thu, 3 Dec 2026 02:19:38 +0000
 Subject: [PATCH 2/2] Add BalancedGreedyArenaFair: faster, every machine used,
  optional Label banks
 
-Same constructor and output as BalancedGreedyArena, so "Balanced" arena
-assignment can switch to it by changing the class name. No existing file
-changes.
+A new class with the same constructor arguments and return shape as
+BalancedGreedyArena (and BalancedArena). No existing file changes, so
+nothing that calls the existing arena classes today is affected.
 
 - Speed: each (group, arena) cost and each player's play total are
   computed once per build() instead of in every iteration, and skip lists
   are hash lookups. This alone picks the same arenas as BalancedGreedyArena.
 - Among arenas with the same cost for a group, the least-played one in the
-  event wins (ties stay random), so every machine gets used. No new input.
+  event wins (ties stay random), so every machine gets used. Usage is
+  summed from $arena_plays.
 - Optional 5th and 6th arguments for Label banks: each arena's labels and
   the director's label for each game. Every group plays the labels in that
   order; a machine counts for a label it carries in any position, and
   other labels (notes, locations) are ignored. When a label has fewer
-  machines than groups, groups share machines in fixed lanes so they don't
-  queue again at every game.
+  machines than groups, groups share machines in fixed lanes.
+
+solution(), cost_for_selection() and build() follow BalancedGreedyArena's
+code line by line, so comparing each with the parent's shows the changes.
 ---
  src/BalancedGreedyArenaFair.php       | 335 ++++++++++++++++++++++++++
  tests/BalancedGreedyArenaFairTest.php | 309 ++++++++++++++++++++++++
@@ -1167,7 +1173,7 @@ changes.
 
 diff --git a/src/BalancedGreedyArenaFair.php b/src/BalancedGreedyArenaFair.php
 new file mode 100644
-index 0000000..a29f98b
+index 0000000..01c19f3
 --- /dev/null
 +++ b/src/BalancedGreedyArenaFair.php
 @@ -0,0 +1,335 @@
@@ -1181,8 +1187,8 @@ index 0000000..a29f98b
 + * BalancedGreedyArena, faster, spreading plays over every machine, and with
 + * optional Label banks.
 + *
-+ * Same constructor, skip_list, cost and output as BalancedGreedyArena, so a
-+ * caller can switch to it by changing the class name. The differences:
++ * Same constructor arguments, skip_list, cost function and return shape as
++ * BalancedGreedyArena. The differences:
 + *
 + * - Speed: each (group, arena) cost and each player's total plays are
 + *   computed once per build() and reused by every iteration, and the skip

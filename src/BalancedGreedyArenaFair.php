@@ -8,8 +8,8 @@ require_once 'BalancedGreedyArena.php';
  * BalancedGreedyArena, faster, spreading plays over every machine, and with
  * optional Label banks.
  *
- * Same constructor, skip_list, cost and output as BalancedGreedyArena, so a
- * caller can switch to it by changing the class name. The differences:
+ * Same constructor arguments, skip_list, cost function and return shape as
+ * BalancedGreedyArena. The differences:
  *
  * - Speed: each (group, arena) cost and each player's total plays are
  *   computed once per build() and reused by every iteration, and the skip

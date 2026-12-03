@@ -25,8 +25,8 @@ require_once 'BalancedGreedyPairing.php';
  * Opponent counts are tallied once per build instead of in every cost call.
  * cost_for_players() returns exactly what the parent's does.
  *
- * Optional inputs, each with a default that needs nothing new from the
- * caller: $rounds_played (5th argument; worked out from the history when
+ * Optional inputs, each with a default used when the caller doesn't pass
+ * it: $rounds_played (5th argument; worked out from the history when
  * empty) and $standings (6th argument; skill mixing is off when empty). With
  * standings from this event only, a second swap pass gives each player a
  * fair mix of opponent strengths over the event, without ever adding a
