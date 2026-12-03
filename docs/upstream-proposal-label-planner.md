@@ -47,14 +47,18 @@ machines than groups, groups share and queue for those machines (test
 event 287030: each machine went to 3 groups in every game).
 
 With single-game rounds and the "Balanced" settings, groupings are
-ignored, and in our replays 21 to 58 players per event end with a
-different mix of groupings (worst case 12 games apart on one grouping).
+ignored. In our simulations of three real events, most players ended
+up with an unbalanced number of arenas from each label: 58 of 64 players
+(91%), 31 of 46 (67%) and 39 of 58 (67%), and two players could end up
+as many as 11 games apart on one grouping.
 
 Choosing machines more carefully can't fix single-game rounds. We tried
 an arena step that picks each group's grouping from what its members
 need: once groups are formed without looking at groupings, a group's
-members often need different ones, and 16 to 41 players per event still
-end off ([label-arena-results.md](label-arena-results.md)). Who plays
+members often need different ones. It helped, but 38 to 87% of players
+per event still ended up with an unbalanced number of arenas from each
+label (real event 236037: 37 of 64 players, against 58 of 64 without it;
+[label-arena-results.md](label-arena-results.md)). Who plays
 together has to depend on who needs which grouping, so the decision has
 to come before pairing.
 
@@ -342,21 +346,26 @@ player, 10 seeds, simulated results. "Planner" below is
 `LabelPlannedPairing` and `LabelPlannedArena` with the optional history
 and 3-player counts, using the classes MPE uses today inside.
 
-- **Every player gets the same mix.** 0 players off in all 12 events with
-  equal shares, and after every round each player's counts are within 1
-  of each other, so an event that stops early is still close. Today's
-  single-game rounds: 21 to 58 players off per event.
+- **Every player gets the same mix.** No player ended up with an
+  unbalanced number of games from each grouping in any of the 12 events
+  with equal shares (30 to 64 players each), and after every round each
+  player's counts are within 1 of each other, so an event that stops
+  early is still close. With today's single-game rounds, 65 to 91% of
+  players end up unbalanced (for example 58 of 64 players in real event
+  236037, 21 of 32 in a 32-player event).
 - **Unequal shares work too.** In five events with shares of 1:1:2, 1:2,
   3:2, 3:2:1 and 2:1:1, every player present for the whole event ended
-  exactly in the ratio (today: 20 to 52 players off per event).
+  exactly in the ratio (today: 60 to 84% of players unbalanced, for
+  example 45 of 54).
 - **3-player groups are shared out at least as fairly as today.** Players
   with 2 or more 3-player groups more than someone else, among players
   present every round:
   - 0 in 14 of 17 events. Today's classes, without groupings, have up to
-    12.7 such players in the same events.
-  - 1.9 in one real event, where today has 0; 2.1 in a 30-player event
-    with 4 groupings (today 8.5); 0.3 in a 66-player event with arrivals
-    and departures (today 0).
+    12.7 such players in the same events (in a 30-player event, so 42% of
+    the field).
+  - 1.9 of 58 players in one real event, where today has 0; 2.1 of 30 in
+    an event with 4 groupings (today 8.5 of 30); 0.3 of 66 in an event
+    with arrivals and departures (today 0).
   - How: in each grouping, the players with the fewest 3-player groups per
     game played (field wide) are put in its 3-player groups, choosing
     among equals those who have met least. In small fields the planner

@@ -24,8 +24,9 @@ Neither has been sent.
 - **Arena-only can't meet the rule in single-game rounds.** Once groups are
   formed without looking at labels, a group's members often need different
   labels, and someone gets ahead. It does better than ignoring labels in
-  most events (and worse in one), but 16 to 41 players per event still end with a different
-  label mix. The pairing step has to know about labels.
+  most events (and worse in one), but 38 to 87% of players per event (17 of
+  46 to 41 of 47) still end up with an unbalanced number of arenas from each
+  label. The pairing step has to know about labels.
 - **The label planner meets the rule exactly in every scenario** (0 players
   off), keeps every player within 1 game per label of the field after every
   round (so an event that stops early is still nearly balanced), and gives
