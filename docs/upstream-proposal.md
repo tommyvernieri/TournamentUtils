@@ -399,33 +399,10 @@ radio options each with a name and a one-line description, then
 `( )` an unselected one, `[x]` a ticked box. Changed or new text is marked
 with `◀ new` or `◀ changed`.
 
-### Main proposal: descriptions only
+### Main proposal
 
-No new settings. The only change we'd suggest is the descriptions, so
-directors can see what Balanced does now.
-
-```
-┌─ Update Player pairing ─────────────────────────────────────────┐
-│ (*) Balanced pairing                                            │
-│     Players will be paired with the opponents they have faced   │ ◀ changed
-│     least, and 3-player groups are shared out evenly.           │
-│ ( ) Swiss pairing                                               │
-│     Players will be paired against players with the same        │
-│     win-loss record.                                            │
-│ ( ) Random pairing  ...  (other options unchanged)              │
-│                                                                 │
-│ Learn more                                [ Cancel ] [ Update ] │
-└─────────────────────────────────────────────────────────────────┘
-
-┌─ Update Arena assignment ───────────────────────────────────────┐
-│ (*) Balanced                                                    │
-│     Each group gets the arena its players have played least,    │ ◀ changed
-│     and every arena gets used.                                  │
-│ ( ) Random  ...  (other options unchanged)                      │
-│                                                                 │
-│ Learn more                                [ Cancel ] [ Update ] │
-└─────────────────────────────────────────────────────────────────┘
-```
+No changes should be needed, but you could make the Balanced option
+descriptions more detailed if you wanted to.
 
 ### Alternative: the Start next round checkbox
 
