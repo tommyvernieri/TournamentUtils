@@ -72,12 +72,14 @@ class BalancedGreedyPairingFair extends BalancedGreedyPairing
     public $max_spread = 1;
 
     /**
-     * Optional [player_id => score so far in this event], higher is
-     * stronger (points, or points per game). Only the order matters. With
-     * standings, a second swap pass evens out the strength of each player's
-     * opponents over the event (see mix()). Never pass outside ratings
-     * (Match Play rating, IFPA rank). Empty (round 1, or not passed): no
-     * skill mixing.
+     * Optional [player_id => score so far in this event]: points, points
+     * per game, or standings position. Only the order is used, and either
+     * direction works equally well (higher is stronger, or 1 = first
+     * place), because the pass evens out each player's distance from the
+     * middle of the field. With standings, a second swap pass evens out the
+     * strength of each player's opponents over the event (see mix()). Never
+     * pass outside ratings (Match Play rating, IFPA rank). Empty (round 1,
+     * or not passed): no skill mixing.
      */
     public $standings = [];
 
