@@ -9,6 +9,7 @@ Plain PHP 8.3, no dependencies. Run from the repository root.
 | `php bench/run.php --suite=leagues` | 200 small league nights back to back; CPU time and rounds per CPU second. |
 | `php bench/run.php --suite=all` | All three. |
 | `php bench/run.php --suite=labels` | IFPA label rule: each Label banks event (3 real, 7 synthetic) as Label banks and as single-game rounds, with the label-aware configurations ([docs/label-arena-results.md](../docs/label-arena-results.md)). |
+| `php bench/run.php --suite=planner` | The two upstream proposals alone and together in single-game rounds with groupings: today's classes, the first proposal, the label planner with today's classes, and the planner with the first proposal's classes ([docs/upstream-proposal-label-planner.md](../docs/upstream-proposal-label-planner.md), [baseline](baselines/2026-12-03-label-planner.md)). |
 | `php bench/run.php --suite=labelspeed` | Time per round of the label-aware paths against the baseline, and 150 small labelled events back to back. |
 | `php bench/check-labels.php [cases]` | Random-event checks for `LabelPlanner` and `LabelBanksArena` (valid buckets, equal final label counts, no shared machine in a slot unless a label is too small). |
 | `php bench/label-banks-queue.php <fixture>` | Replays a real Label banks event through a queue model (machines shared within a slot make groups wait) and runs the label prototypes on the same field. |
@@ -40,7 +41,7 @@ Files:
   `BalancedGreedyArena` (same choices).
 - `lib/BalancedGreedyArenaSpread.php`: speed variant plus a tie-breaker
   toward the least-played machine (the proposed upstream behavior).
-- `lib/LabelPlanner.php`: plans each player's label for a single-game round (the IFPA rule); pairing then runs once per label.
+- `../src/LabelPlanner.php` (moved to `src/` for the second upstream proposal): plans each player's label for a single-game round (the IFPA rule); pairing then runs once per label. `lib/LabelArenas.php` has `Labels`, which treats every machine's first label as its grouping, as the bench scenarios do.
 - `lib/LabelArenas.php`: `LabelBalancedArena` (arena-only label choice, for comparison). Label banks in lanes (default) and staggered mode live in `src/LabelBanksArena.php`; the simulator runs both with the least-used tie-breaker class.
 - `baselines/`: checked-in results. Results from different machines are not
   comparable; rerun the baseline on the same machine before comparing.

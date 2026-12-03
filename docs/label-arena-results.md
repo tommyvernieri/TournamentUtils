@@ -6,13 +6,17 @@ machine grouping (arena label) as every other player. Round and order don't
 matter.
 
 This doc covers three prototypes and what the benchmark says about them.
-Code is in `bench/lib/` (prototypes, not in `src/` yet). Nothing has been
-proposed upstream.
+Label banks in lanes and the label planner are in `src/`; arena-only labels
+is a prototype in `bench/lib/`. Label banks in lanes is part of the first
+upstream proposal ([upstream-proposal.md](upstream-proposal.md)) and the
+planner is the second
+([upstream-proposal-label-planner.md](upstream-proposal-label-planner.md)).
+Neither has been sent.
 
 | Prototype | What it changes | Code |
 | --- | --- | --- |
-| **Label banks in lanes** | Arena step only. Label banks as today (one game per label each round, every group on the same label in a game slot), but when a label has fewer machines than groups, the groups sharing a machine stay together for the whole round (a lane), so they move through the bank one behind the other instead of queueing again at every game. Machines within a label are chosen by the greedy arena class with the least-used tie-breaker. Optional `stagger` mode starts groups on different labels instead; MPE's round view can't show that. | `src/LabelBanksArena.php` (with `tests/LabelBanksArenaTest.php`) |
-| **Label planner** | A new step **between** pairing and arenas, for single-game rounds. It decides which label each player plays this round, pairs each label's players with the usual pairing class (`BalancedGreedyPairing`, unchanged, with the full opponent history), then picks machines within the label. | `bench/lib/LabelPlanner.php`, wired up in `bench/lib/Simulator.php` |
+| **Label banks in lanes** | Arena step only. Label banks as today (one game per label each round, every group on the same label in a game slot), but when a label has fewer machines than groups, the groups sharing a machine stay together for the whole round (a lane), so they move through the bank one behind the other instead of queueing again at every game. Machines within a label are chosen by the greedy arena class with the least-used tie-breaker. Optional `stagger` mode starts groups on different labels instead, which departs from the director's label for each game. | `src/LabelBanksArena.php` (with `tests/LabelBanksArenaTest.php`) |
+| **Label planner** | A new step **between** pairing and arenas, for single-game rounds. It decides which label each player plays this round, pairs each label's players with the usual pairing class (`BalancedGreedyPairing`, unchanged, with the full opponent history), then picks machines within the label. | `src/LabelPlanner.php` (with `tests/LabelPlannerTest.php`), wired up in `bench/lib/Simulator.php` |
 | **Arena-only labels** | Arena step only, for single-game rounds. Groups come from the label-blind pairing; the arena step picks each group's label from what its members need. | `LabelBalancedArena` in `bench/lib/LabelArenas.php` |
 
 ## Results in one paragraph
@@ -20,8 +24,9 @@ proposed upstream.
 - **Arena-only can't meet the rule in single-game rounds.** Once groups are
   formed without looking at labels, a group's members often need different
   labels, and someone gets ahead. It does better than ignoring labels in
-  most events (and worse in one), but 16 to 41 players per event still end with a different
-  label mix. The pairing step has to know about labels.
+  most events (and worse in one), but 38 to 87% of players per event (17 of
+  46 to 41 of 47) still end up with an unbalanced number of arenas from each
+  label. The pairing step has to know about labels.
 - **The label planner meets the rule exactly in every scenario** (0 players
   off), keeps every player within 1 game per label of the field after every
   round (so an event that stops early is still nearly balanced), and gives
@@ -42,12 +47,14 @@ proposed upstream.
   lane only flows while its groups' games take about the same time. Lanes
   also cut repeat machine plays a little and spread sharing evenly.
   Staggering (groups start on different labels) would cut event time by
-  about a third, but MPE's round view shows one label per slot and that
-  isn't expected to change, so staggering is kept only as an optional mode.
+  about a third, but it departs from the label the director picked for
+  each game, which is what Label banks asks for, so it is kept only as an
+  optional mode. (Corrected 2026-12-03: MPE's round view lists each group's machine for each game and doesn't show labels, so it can show groups on different labels in the same game. The fixed part is Label banks' setup, where the director picks one label for each game.)
   When labels have enough machines, lanes make exactly the same choices as
   the greedy arena class.
-- **Within MPE's round view, the real fix for scarce labels is single-game
-  rounds with the planner.** They are 21 to 31% shorter than Label banks
+- **Without changing Label banks' setup, the fix for scarce labels is single-game
+  rounds with the planner, or the planner's rounds of several games with
+  varied order.** They are 21 to 31% shorter than Label banks
   today in six of seven scarce events, give every game its own machine
   when labels have their share of machines, and give about 2.3 times the
   opponents. Each round has one game per group, so the round view has
@@ -220,14 +227,16 @@ as it does today. With 5/4/3 the labels have different numbers of lanes
 machine plays (up to 16% fewer, 190 to 160 with 10/6/4), spread sharing
 evenly, and never pile two shared slots on the same pair of groups.
 
-**Planned single-game rounds are the structure that fixes scarce labels
-within MPE's round view**: 21 to 31% shorter than Label banks today in six
+**Planned single-game rounds fix scarce labels without changing Label
+banks' setup**: 21 to 31% shorter than Label banks today in six
 of seven scarce events (28.0 against 39.1 with 4/4/4), with equal label
 counts and about 2.3 times the opponents, at the cost of more repeat
 meetings. Each round has one game per group, so the round view shows
 nothing new; groups on different labels in the same round is how single-game
 rounds with the Balanced setting already look. Staggered Label banks would
-be faster still, but MPE can't show it.
+be faster still, but it departs from the director's label for each game.
+The label planner's rounds of several games now vary the order this way
+([upstream-proposal-label-planner.md](upstream-proposal-label-planner.md)).
 
 ### Real Label banks events
 
@@ -332,13 +341,16 @@ All three use inputs MPE already has. The differences are where they plug in:
   per group as today. Every group keeps the director's order, so the round
   view and scorekeeping don't change. This is the upstream proposal
   ([upstream-preview-label-banks.md](upstream-preview-label-banks.md)).
-- **Stagger mode:** would need the round view to show group A on OLD while
-  group B is on NEW in the same game slot. MPE can't, and that isn't
-  expected to change, so stagger is not proposed.
+- **Stagger mode:** group A plays OLD while group B plays NEW in the same
+  game, which departs from the label the director picked for each game in
+  Label banks, so stagger is not proposed for Label banks. (Corrected 2026-12-03: MPE's round view lists each group's machine for each game and doesn't show labels, so it can show groups on different labels in the same game. The fixed part is Label banks' setup, where the director picks one label for each game.)
 - **Label planner:** needs a step between pairing and arenas, called once
   per round: plan labels, call the pairing class once per label, then the
   arena step once per label. That is a change in MPE's private round
-  generation, not in this library alone. Pairing classes don't change.
+  generation, not in this library alone. Pairing classes don't change. It
+  also needs the director to name which labels are groupings, since labels
+  also hold notes and locations. Now a separate upstream proposal:
+  [upstream-proposal-label-planner.md](upstream-proposal-label-planner.md).
 - **Event sizing warning:** exact equality needs each player's total games
   to be a multiple of the number of labels. MPE could warn when the
   configured rounds don't allow that.

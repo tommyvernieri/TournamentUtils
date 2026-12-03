@@ -26,8 +26,8 @@ require_once 'BalancedGreedyArena.php';
  * Optional 'stagger' mode: when a label is short of machines, groups start
  * on different labels (one share plays NEW, MID, OLD, the next MID, OLD,
  * NEW, the next OLD, NEW, MID), so each label serves about groups / labels
- * groups per slot and nobody shares. That needs a round view that can show
- * a different label per group in the same game slot, which MPE's can't.
+ * groups per slot and nobody shares. That departs from the label the
+ * director picked for each game.
  *
  *   $builder = new LabelBanksArena($groups, $available_arenas, $arena_plays, $arena_labels, ['NEW', 'MID', 'OLD']);
  *   $result = $builder->build();
@@ -58,13 +58,12 @@ class LabelBanksArena
     public $arena_class = BalancedGreedyArena::class;
 
     // 'lanes' (default): every group plays the labels in the director's
-    // order, so every game slot has one label for all groups, as MPE's round
-    // view requires. When a label has fewer machines than groups, groups
+    // order, so every game slot has the label the director picked for it,
+    // for all groups. When a label has fewer machines than groups, groups
     // share its machines in fixed lanes.
     // 'stagger': when a label has fewer machines than groups, groups start
     // on different labels (rotated orders), so no machine is shared in a
-    // slot. Needs a round view that can show a different label per group in
-    // the same game slot.
+    // slot. Departs from the label the director picked for each game.
     public $mode = 'lanes';
 
     // Set by build(): whether group orders were rotated.

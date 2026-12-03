@@ -31,7 +31,7 @@ its groups first come, first served, the event takes **38 game-lengths**.
 ## The fix: share in lanes
 
 Every group still plays the director's order, so in every game slot all
-groups are on the same label, as MPE's round view needs. Only the choice of
+groups are on the label the director picked for that game. Only the choice of
 machine changes. When a label has fewer machines than groups, the groups are
 split into **lanes**, one per machine: the groups that share a NEW machine in
 game 1 also share a MID machine in game 2 and an OLD machine in game 3. The
@@ -82,9 +82,9 @@ suite plus the new tests pass.
     the same shape the arena classes return today; `labels` is the
     director's order for every group; `staggered` is false.
   - **Optional `$mode = 'stagger'`** (off by default): groups start on
-    different labels so nobody shares a machine. It needs a round view that
-    shows a different label per group in the same slot, which MPE doesn't
-    have, so MPE would not use it. It could be left out of the upstream
+    different labels so nobody shares a machine. It departs from the label
+    the director picked for each game, so it would need a new Label banks
+    option. It could be left out of the upstream
     pull request to keep it smaller.
 - `tests/LabelBanksArenaTest.php` (new): each group plays each label once;
   by default every group keeps the director's order; 12 groups on 4
@@ -105,8 +105,8 @@ not part of the diff.
    the round's groups, the free machines, the same arena history the
    Balanced setting uses, the machines' labels, and the director's label per
    game, and create each group's games with the returned machines.
-2. Nothing else changes: game N is still label X for every group, so the
-   round view, printouts and scorekeeping stay as they are.
+2. Nothing else changes: game N is still label X for every group, as the
+   director set up, and printouts and scorekeeping stay as they are.
 3. Optional: tell the groups in a lane who goes first (for example "group
    with the lower number starts"), as TDs already do with hand-made banks.
 
@@ -135,10 +135,9 @@ which lists how we think live MPE uses this library.
    slot, no exceptions).
 5. **`available_arenas` holds only free, active machines**, as for the
    Balanced setting (see the assumptions page). Not tested for Label banks.
-6. **MPE's round view shows one label per game slot for all groups.** Owner:
-   the round view can't show groups on different labels in the same slot,
-   and that isn't expected to change. Lanes keep to this; stagger mode
-   doesn't, which is why it isn't proposed for MPE.
+6. **Label banks gives every group the director's label for each game.**
+   Lanes keep to this; stagger mode doesn't, which is why it isn't
+   proposed here. (Corrected 2026-12-03: MPE's round view lists each group's machine for each game and doesn't show labels, so it can show groups on different labels in the same game. The fixed part is Label banks' setup, where the director picks one label for each game.)
 
 ## Evidence and numbers
 
@@ -151,7 +150,7 @@ From [label-arena-results.md](label-arena-results.md).
 | --- | --- | --- | --- |
 | MPE Label banks (actual) | 38.0 | 144 | 324 |
 | Lanes (this proposal) | **30.0** | 144 | 342 |
-| Staggered (not possible in MPE's round view) | 18.0 | 0 | 314 |
+| Staggered (departs from the director's label per game) | 18.0 | 0 | 314 |
 
 With random game lengths (mean 1, about 30% spread) the gain is smaller,
 because a lane only flows while its groups' games take about the same time.

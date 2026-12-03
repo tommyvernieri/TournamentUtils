@@ -8,6 +8,7 @@ this repository, which is the open-source utility library behind
 | Doc | What it covers |
 | --- | --- |
 | [upstream-proposal.md](upstream-proposal.md) | **Start here for upstream.** The one proposal for the MPE author: one PR with two drop-in classes (`BalancedGreedyPairingFair`, `BalancedGreedyArenaFair`) that work with what MPE sends today and take optional standings and labels, plus the evidence a reviewer can check. Patch and benchmark in [upstream/](upstream/). |
+| [upstream-proposal-label-planner.md](upstream-proposal-label-planner.md) | **The second upstream proposal**, to send alongside the first: `LabelPlanner`, which keeps the IFPA grouping rule in single-game rounds. Needs a director setting naming the grouping labels and a planning step in MPE's round generation. Explains how the two proposals relate, with a combined first message. Patch in [upstream/](upstream/). |
 | [mpe-access-rules.md](mpe-access-rules.md) | **Read first.** The rules for how this project may and may not touch Match Play Events. |
 | [existing-code.md](existing-code.md) | What is in the repo today, how the grouping and arena classes work, and the issues found while reviewing them. |
 | [mpe-api-data.md](mpe-api-data.md) | What data the Match Play API provides for replaying real events, and what it shows about MPE's current settings. |

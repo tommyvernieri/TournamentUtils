@@ -3,7 +3,7 @@
 namespace haugstrup\TournamentUtils;
 
 require_once __DIR__.'/BalancedGreedyArenaSpread.php';
-require_once __DIR__.'/LabelPlanner.php';
+require_once __DIR__.'/../../src/LabelPlanner.php';
 require_once __DIR__.'/../../src/LabelBanksArena.php';
 
 /**
@@ -16,6 +16,33 @@ require_once __DIR__.'/../../src/LabelBanksArena.php';
  * looking at labels: when members of one group need different labels, one
  * of them gets ahead. It shows how far the arena step alone can go.
  */
+/** Bench scenarios give each machine one label, its grouping. */
+class Labels
+{
+    public static function first(array $arena_labels, $arena)
+    {
+        $ls = $arena_labels[$arena] ?? null;
+
+        return is_array($ls) ? ($ls[0] ?? null) : $ls;
+    }
+
+    /** Every machine's first label, sorted: the grouping labels of a bench scenario. */
+    public static function groupings(array $arena_labels): array
+    {
+        $all = [];
+        foreach ($arena_labels as $a => $_) {
+            $l = self::first($arena_labels, $a);
+            if ($l !== null) {
+                $all[$l] = true;
+            }
+        }
+        $all = array_keys($all);
+        sort($all);
+
+        return $all;
+    }
+}
+
 class LabelBalancedArena
 {
     public $groups;
@@ -38,13 +65,13 @@ class LabelBalancedArena
     {
         $byLabel = [];
         foreach ($this->available_arenas as $a) {
-            $byLabel[LabelPlanner::labelOf($this->arena_labels, $a)][] = $a;
+            $byLabel[Labels::first($this->arena_labels, $a)][] = $a;
         }
         $labels = array_keys($byLabel);
         sort($labels);
         $all = [];
         foreach ($this->arena_labels as $a => $_) {
-            $all[LabelPlanner::labelOf($this->arena_labels, $a)] = true;
+            $all[Labels::first($this->arena_labels, $a)] = true;
         }
         $players = [];
         foreach ($this->groups as $g) {
@@ -52,7 +79,7 @@ class LabelBalancedArena
                 $players[] = $p;
             }
         }
-        $counts = (new LabelPlanner($players, $this->arena_plays, $this->arena_labels, $this->available_arenas))
+        $counts = (new LabelPlanner($players, $this->arena_plays, $this->arena_labels, $this->available_arenas, Labels::groupings($this->arena_labels)))
             ->labelCounts(array_keys($all));
 
         // Cost of label l for a group: how far ahead on l its members would be.

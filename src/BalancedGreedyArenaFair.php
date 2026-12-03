@@ -222,8 +222,8 @@ class BalancedGreedyArenaFair extends BalancedGreedyArena
 
     /**
      * Label banks: every group plays one game per slot label, in the
-     * director's order, so in each game all groups are on the same label (as
-     * the round view shows it) and every player gets the same games per
+     * director's order, so in each game all groups are on the label the
+     * director picked for it, and every player gets the same games per
      * label.
      *
      * Within a slot, arenas come from this class's plain assignment over that

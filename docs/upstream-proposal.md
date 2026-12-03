@@ -27,6 +27,29 @@ combined first message for sending both.
 These classes use the existing method signatures to make adoption
 straightforward.
 
+**No new settings in MPE.** Each class is meant to replace the class
+behind an existing option ("Balanced" arena assignment and "Balanced
+pairing"), not to be a new option. The optional label inputs come from
+the existing Label banks setup. Standings need no setting either, unless
+you'd like directors to be able to turn skill mixing off, in which case
+it would be one new option.
+
+**Alternative: use the "Combined algorithm (experimental)" checkbox.** If
+you'd rather not change what "Balanced" does for everyone at once, the
+checkbox shown when starting a round could select these two classes in
+place of `BalancedPlayerArenaPairing`, which it uses today. Directors who
+tick it get the new classes; everyone else keeps today's. Two suggestions
+if you go this way:
+
+- **Rename the checkbox** so directors can tell it's new and improved
+  rather than the experimental option they may have tried before, for
+  example "Improved pairing and arena assignment (new)", with a line
+  saying what it does: fairer 3-player groups, fewer repeat machine plays
+  and every machine used.
+- **Make its state sticky**, the way the new Label banks settings are
+  remembered while the page stays open, so a director who turns it on
+  doesn't have to tick it again every round.
+
 **The two classes are independent.** The arena class works with groups
 from any pairing class, and the pairing class doesn't know how machines
 are assigned. Either can be adopted without the other. The arena class
@@ -78,7 +101,10 @@ We can't see MPE's code, so this is our best understanding.
   (for example `['New', 'Mid', 'Old']` for 3 games per round). Each group
   then plays one game on a machine with each of those labels, in that
   order, so every player plays the same number of games from each label.
-  The groups themselves come from the pairing step and aren't changed.
+  A label can appear more than once for an unequal mix: `['Old', 'Old',
+  'New']` gives every player 2 Old games and 1 New game per round, on
+  different machines. The groups themselves come from the pairing step
+  and aren't changed.
   Only labels named in the 6th argument count. A machine counts for a
   label when it has that label anywhere in its list, and its other labels
   are ignored, so a machine labelled "Row 1 Old EB Off, Old, Row 1" is an
@@ -115,8 +141,8 @@ with comments):
 - **Every machine used:** among machines with the same cost, the
   least-played one wins.
 - **With labels (optional), Label banks:** every group plays one game per
-  label in the director's order, so every game of the round is on one
-  label as the round view shows it. When a label has fewer machines than
+  label in the director's order, so every game of the round is on the
+  label the director picked for it. When a label has fewer machines than
   groups, some groups have to share. The class keeps the same groups
   sharing a machine for every game of the round where the machine counts
   allow, so they move through the bank one behind the other instead of
@@ -162,11 +188,13 @@ What's left out, and why:
   director to say which labels are groupings, since single-game rounds have
   no Label banks slot order to tell. It is the separate second proposal:
   [upstream-proposal-label-planner.md](upstream-proposal-label-planner.md).
-- **Fixing the "Combined algorithm (experimental)" checkbox.** It's rarely
-  used. The fix is ready
+- **Fixing `BalancedPlayerArenaPairing`**, the class behind the "Combined
+  algorithm (experimental)" checkbox today. It's rarely used, and if the
+  checkbox selects the new classes instead (the alternative above), the
+  fix isn't needed. It is ready
   ([upstream-preview-combined-fix.md](upstream-preview-combined-fix.md))
   if wanted.
-- **Label banks stagger mode**: MPE's round view can't show it.
+- **Label banks stagger mode**: groups would play the labels in a different order than the director set for each game.
 
 ## What we could not check from outside
 
@@ -313,6 +341,9 @@ instead. This one is for sending the first proposal alone.
 >   as `BalancedGreedyPairing`: 3-player groups rotate fairly and it's
 >   faster. It can optionally take this event's standings to even out
 >   opponent strength for a narrower strength of schedule.
+>
+> Together, round creation drops from 10 ms to 3 ms for 16 players and
+> from 124 ms to 17 ms for 128 players with 3 games per round.
 >
 > I know adopting either would mean testing on your side and possibly
 > changes I can't see, so I've written up what I think it would involve,

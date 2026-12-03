@@ -16,6 +16,8 @@
  *   leagues  many small league nights back to back (CPU throughput)
  *   labels   IFPA label rule: Label banks vs staggered banks vs single-game
  *            rounds with labels (arena-only or planned)
+ *   planner  single-game rounds: today's classes, the first upstream
+ *            proposal, the label planner proposal alone, and both together
  */
 
 require_once __DIR__.'/lib/Scenario.php';
@@ -45,6 +47,10 @@ if ($suite === 'quality' || $suite === 'all') {
 }
 if ($suite === 'labels' || $suite === 'all') {
     labelsSuite($seeds, $only, $md, $csv);
+}
+if ($suite === 'planner' || $suite === 'all') {
+    plannerSuite($seeds, $only, $md, $csv);
+    severalGamesSuite($seeds, $only, $md, $csv);
 }
 if ($suite === 'labelspeed' || $suite === 'all') {
     labelSpeedSuite(max(3, intdiv($seeds, 4)), $md);
@@ -180,6 +186,144 @@ function labelsSuite(int $seeds, ?string $only, array &$md, array &$csv): void
         }
         $md[] = '';
     }
+}
+
+/**
+ * The two upstream proposals, alone and together, in single-game rounds on
+ * the Label banks scenarios (same games per player) plus one field with
+ * several 3-player groups per round.
+ */
+function plannerSuite(int $seeds, ?string $only, array &$md, array &$csv): void
+{
+    $md[] = '## Upstream proposals alone and together (single-game rounds)';
+    $md[] = '';
+    $md[] = 'today = BalancedGreedyPairing + BalancedArena, labels ignored. proposal 1 = BalancedGreedyPairingFair + BalancedGreedyArenaFair, labels ignored. planner = label planner with opponent mixing and 3-player balance, then BalancedGreedyPairing + BalancedArena per label. both = label planner with opponent mixing and 3-player balance, then BalancedGreedyPairingFair + BalancedGreedyArenaFair per label. Means over seeds, except 3p spread (worst seed). 3p spread: most minus fewest 3-player groups among players present every round. Behind 2+: players with 2 or more 3-player groups more than the fewest. ms/round: pairing (with planning) plus arena time per round.';
+    $md[] = '';
+    $configs = ['baseline' => 'today', 'proposed' => 'proposal 1', 'label_rounds_planner_only' => 'planner', 'label_rounds_both' => 'both'];
+    $scenarios = labelScenarios();
+    $scenarios[] = Scenario::synthetic('short-30-3labels', ['labelMode' => 'slots', 'players' => 30, 'rounds' => 4,
+        'arenas' => ['NEW' => 4, 'MID' => 4, 'OLD' => 4], 'note' => '30 players, 4 machines per label: 3-player groups every round']);
+    // Unequal shares (the director's ratio per grouping), single-game rounds.
+    foreach ([
+        ['w112-48', 48, 12, ['NEW' => 3, 'MID' => 3, 'OLD' => 6], ['NEW' => 1, 'MID' => 1, 'OLD' => 2], []],
+        ['w12-32', 32, 9, ['NEW' => 3, 'OLD' => 6], ['NEW' => 1, 'OLD' => 2], []],
+        ['w32-40', 40, 10, ['NEW' => 6, 'OLD' => 4], ['NEW' => 3, 'OLD' => 2], []],
+        ['w321-54', 54, 12, ['NEW' => 7, 'MID' => 5, 'OLD' => 3], ['NEW' => 3, 'MID' => 2, 'OLD' => 1], []],
+        ['w211-66-churn', 66, 8, ['NEW' => 8, 'MID' => 4, 'OLD' => 4], ['NEW' => 2, 'MID' => 1, 'OLD' => 1], ['late' => [2 => 4], 'drop' => [5 => 3]]],
+    ] as [$name, $n, $rounds, $arenas, $weights, $churn]) {
+        $sc = Scenario::synthetic($name, array_merge(['players' => $n, 'rounds' => $rounds, 'arenas' => $arenas, 'amount' => 1,
+            'note' => "$n players, shares ".implode(':', $weights)], $churn));
+        $sc['groupingWeights'] = $weights;
+        $scenarios[] = $sc;
+    }
+    $md[] = '| Event | Config | Label off | Worst gap | Distinct opp | Opp repeats | Machine repeats | Unused machines | 3p spread | Behind 2+ | Waits | Time | ms/round |';
+    $md[] = '|'.str_repeat(' --- |', 13);
+    foreach ($scenarios as $banks) {
+        if ($only && ! str_contains($banks['name'], $only)) {
+            continue;
+        }
+        $sc = Scenario::asSingleGame($banks);
+        foreach ($configs as $cfg => $label) {
+            $rows = [];
+            for ($seed = 1; $seed <= $seeds; $seed++) {
+                $m = Metrics::event($sc, Simulator::run($sc, $cfg, $seed));
+                $rows[] = $m;
+                $csv[] = array_merge(['suite' => 'planner', 'scenario' => $sc['name'], 'config' => $cfg, 'seed' => $seed], $m);
+            }
+            $a = fn ($k) => Stats::mean(array_map(fn ($r) => $r[$k] ?? 0, $rows));
+            $mx = fn ($k) => max(array_map(fn ($r) => $r[$k] ?? 0, $rows));
+            $md[] = sprintf('| %s | %s | %.1f | %d | %.1f | %.1f | %.1f | %.1f | %d | %.1f | %.1f | %.1f | %.1f |',
+                $banks['name'], $label, $a('label_off_players'), $mx('label_spread_any_round'), $a('opp_distinct_mean'),
+                $a('opp_repeat_meetings'), $a('arena_repeat_plays'), $a('machines_unused'), $mx('three_spread'),
+                $a('three_gap2_players'), $a('unassigned_games'), $a('event_time'),
+                ($a('pairing_ms_total') + $a('arena_ms_total')) / max(1, count($sc['rounds'])));
+            fwrite(STDERR, sprintf("%-22s %-28s done\n", $sc['name'], $cfg));
+        }
+    }
+    $md[] = '';
+}
+
+/**
+ * Rounds of several games: Label banks with the director's fixed order
+ * against LabelPlannedPairing + LabelPlannedArena choosing each round's
+ * groupings (the same for every group) from the counts and shares.
+ */
+function severalGamesSuite(int $seeds, ?string $only, array &$md, array &$csv): void
+{
+    $md[] = '## Rounds of several games';
+    $md[] = '';
+    $md[] = 'Label banks = BalancedGreedyPairing, then the director\'s fixed grouping order for every round (shown per event), groups sharing a machine when a grouping is short, as MPE does. planned = LabelPlannedPairing + LabelPlannedArena with the same machines: each round\'s groupings are chosen from the players\' counts and the shares, the same for every group; "one order" plays them in the same order for every group, "varied order" lets groups play them in a different order when a grouping is short of machines (the default). Mix: games per grouping of the players present every round (all of them have the same mix in every row). Means over seeds.';
+    $md[] = '';
+    $md[] = '| Event | Config | Mix | Label off | Distinct opp | Opp repeats | Machine repeats | Unused machines | Time | ms/round |';
+    $md[] = '|'.str_repeat(' --- |', 10);
+    foreach ([
+        ['g2-32-x3', 32, 6, ['NEW' => 4, 'OLD' => 4], ['NEW', 'OLD', 'NEW'], [], [], '2 groupings, 3 games per round'],
+        ['g2-40-x2-scarce', 40, 6, ['NEW' => 3, 'OLD' => 7], ['NEW', 'OLD'], [], [], '3 New machines for 10 groups'],
+        ['g3-48-x2', 48, 6, ['NEW' => 4, 'MID' => 4, 'OLD' => 4], ['NEW', 'MID'], [], [], '3 groupings, 2 games per round'],
+        ['g3-48-x3', 48, 6, ['NEW' => 4, 'MID' => 4, 'OLD' => 4], ['NEW', 'MID', 'OLD'], [], [], '4 machines per grouping for 12 groups, like test event 287030'],
+        ['w12-36-x3', 36, 6, ['NEW' => 3, 'OLD' => 6], ['NEW', 'OLD', 'OLD'], ['NEW' => 1, 'OLD' => 2], [], 'shares 1:2, 3 games per round'],
+        ['w32-40-x2', 40, 10, ['NEW' => 6, 'OLD' => 4], ['NEW', 'OLD'], ['NEW' => 3, 'OLD' => 2], [], 'shares 3:2, 2 games per round'],
+        ['g2-50-x3-churn', 50, 6, ['NEW' => 4, 'OLD' => 5], ['NEW', 'OLD', 'NEW'], [], ['late' => [1 => 3], 'drop' => [3 => 2]], '3 late, 2 leave'],
+        ['s3-47-x3', 47, 6, ['NEW' => 5, 'MID' => 4, 'OLD' => 3], ['NEW', 'MID', 'OLD'], [], [], '5/4/3 machines for 12 groups'],
+        ['s3-64-x3', 64, 5, ['NEW' => 5, 'MID' => 5, 'OLD' => 5], ['NEW', 'MID', 'OLD'], [], [], '5 machines per grouping for 16 groups'],
+        ['s2-32-x2', 32, 6, ['MODERN' => 4, 'CLASSIC' => 4], ['MODERN', 'CLASSIC'], [], [], '4 machines per grouping for 8 groups'],
+    ] as [$name, $n, $rounds, $arenas, $order, $weights, $churn, $note]) {
+        if ($only && ! str_contains($name, $only)) {
+            continue;
+        }
+        $sc = Scenario::synthetic($name, array_merge(['players' => $n, 'rounds' => $rounds, 'arenas' => $arenas,
+            'labelMode' => 'slots', 'slotLabels' => $order, 'note' => $note], $churn));
+        if ($weights) {
+            $sc['groupingWeights'] = $weights;
+        }
+        foreach (['baseline' => 'Label banks '.implode('/', $order), 'label_rounds_planner_same_order' => 'planned, one order',
+            'label_rounds_planner_only' => 'planned, varied order'] as $cfg => $label) {
+            $rows = [];
+            $mixes = [];
+            for ($seed = 1; $seed <= $seeds; $seed++) {
+                $rs = Simulator::run($sc, $cfg, $seed);
+                $m = Metrics::event($sc, $rs);
+                $rows[] = $m;
+                $csv[] = array_merge(['suite' => 'several', 'scenario' => $name, 'config' => $cfg, 'seed' => $seed], $m);
+                $mixes[fullAttendanceMix($sc, $rs)] = true;
+            }
+            $a = fn ($k) => Stats::mean(array_map(fn ($r) => $r[$k] ?? 0, $rows));
+            $md[] = sprintf('| %s (%s) | %s | %s | %.1f | %.1f | %.1f | %.1f | %.1f | %.1f | %.1f |',
+                $name, $note, $label, implode('; ', array_keys($mixes)), $a('label_off_players'), $a('opp_distinct_mean'),
+                $a('opp_repeat_meetings'), $a('arena_repeat_plays'), $a('machines_unused'), $a('event_time'),
+                ($a('pairing_ms_total') + $a('arena_ms_total')) / max(1, count($sc['rounds'])));
+            fwrite(STDERR, sprintf("%-22s %-28s done\n", $name, $cfg));
+        }
+    }
+    $md[] = '';
+}
+
+/** Games per grouping of the players present every round, as "NEW 9, OLD 9" (several mixes joined by " / "). */
+function fullAttendanceMix(array $sc, array $rounds): string
+{
+    $every = null;
+    foreach ($sc['rounds'] as $r) {
+        $every = $every === null ? $r['players'] : array_values(array_intersect($every, $r['players']));
+    }
+    $counts = [];
+    foreach ($rounds as $r) {
+        foreach ($r['groups'] as $gi => $g) {
+            foreach ($r['arenas'][$gi] ?? [] as $a) {
+                $l = $a === null ? '?' : \haugstrup\TournamentUtils\Labels::first($sc['arenaLabels'], $a);
+                foreach ($g as $p) {
+                    $counts[$p][$l] = ($counts[$p][$l] ?? 0) + 1;
+                }
+            }
+        }
+    }
+    $seen = [];
+    foreach ($every as $p) {
+        $c = $counts[$p] ?? [];
+        ksort($c);
+        $seen[implode(', ', array_map(fn ($l, $n) => "$l $n", array_keys($c), $c))] = true;
+    }
+
+    return implode(' / ', array_keys($seen));
 }
 
 /**
