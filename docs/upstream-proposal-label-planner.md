@@ -137,6 +137,16 @@ real work.
    where they really stand. A hand edit can still put someone ahead on a
    grouping; later rounds then steer them away from it. Our random-input
    checks cover arrivals and departures, not hand edits.
+
+   Editing a machine's labels mid-event is different from deactivating
+   one machine and adding another. Counts come from each machine's labels
+   as they are now, so moving a machine from Old to Mid also turns every
+   game already played on it into a Mid game. Players who played it then
+   count as one game ahead on Mid and one behind on Old, and later rounds
+   steer them back. Early in an event that evens out; near the end a few
+   players could finish one game off. Deactivating a machine leaves its
+   past games counted as they were. MPE could warn the director when a
+   grouping label is edited on a machine that has already been played.
 7. **Testing on MPE's side.** Beyond the library tests below: integration
    tests of the new step, test events (we can run these and report back),
    then a few events whose directors care about the rule
