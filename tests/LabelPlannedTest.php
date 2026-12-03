@@ -179,13 +179,17 @@ class LabelPlannedTest extends TestCase
             $this->assertSame($usual['groups'], $pairing['groups']);
 
             $result = (new LabelPlannedArena($pairing['groups'], $machines, $games, $plays, $labels, $grouping, [], $weights))->build();
-            $this->assertCount($games, $result['slot_labels']);
+            $mix = reset($result['labels']);
+            sort($mix);
             foreach ($pairing['groups'] as $gi => $group) {
                 $assigned = $result['groups'][$gi];
                 $this->assertCount($games, $assigned);
+                $own = $result['labels'][$gi];
+                sort($own);
+                $this->assertSame($mix, $own);
                 foreach ($assigned as $slot => $arena) {
                     $this->assertNotNull($arena);
-                    $this->assertSame($result['slot_labels'][$slot], $planner->groupingOf($arena));
+                    $this->assertSame($result['labels'][$gi][$slot], $planner->groupingOf($arena));
                 }
                 foreach ($group as $p) {
                     foreach ($assigned as $arena) {
@@ -235,5 +239,40 @@ class LabelPlannedTest extends TestCase
         $free = array_keys(array_filter($labels, fn ($l) => $l[0] !== 'Mid'));
         $planner = new LabelPlanner(range(1, 8), [], $labels, $free, ['New', 'Mid', 'Old']);
         $this->assertSame(['New', 'Old', 'New'], $planner->roundSlots(3));
+    }
+
+    public function test_several_games_per_round_vary_the_order_instead_of_sharing_a_short_grouping()
+    {
+        // 4 New and 8 Old machines for 6 groups, one game of each per round.
+        $labels = [];
+        foreach (range(101, 104) as $a) {
+            $labels[$a] = ['New'];
+        }
+        foreach (range(301, 308) as $a) {
+            $labels[$a] = ['Old'];
+        }
+        $groups = array_chunk(range(1, 24), 4);
+        $shared = function (array $assigned) {
+            $n = 0;
+            for ($k = 0; $k < 2; $k++) {
+                $machines = array_column($assigned, $k);
+                $n += count($machines) - count(array_unique($machines));
+            }
+
+            return $n;
+        };
+
+        mt_srand(3);
+        $staggered = (new LabelPlannedArena($groups, array_keys($labels), 2, [], $labels, ['New', 'Old']))->build();
+        $this->assertSame(0, $shared($staggered['groups']));
+        $orders = array_count_values(array_map(fn ($l) => implode(',', $l), $staggered['labels']));
+        $this->assertSame([4, 2], array_values($orders));
+
+        mt_srand(3);
+        $arena = new LabelPlannedArena($groups, array_keys($labels), 2, [], $labels, ['New', 'Old']);
+        $arena->stagger = false;
+        $same = $arena->build();
+        $this->assertCount(1, array_unique(array_map(fn ($l) => implode(',', $l), $same['labels'])));
+        $this->assertSame(2, $shared($same['groups']));
     }
 }

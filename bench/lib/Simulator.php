@@ -66,7 +66,7 @@ class Configs
         // label order per group so scarce labels need no machine sharing.
         'label_banks_staggered' => ['BalancedGreedyPairing', 'LabelBanksArenaStagger'],
         // Label banks keeping one label per game slot for every group (what
-        // MPE's round view can show), sharing short labels in fixed lanes.
+        // the director picked for each game), sharing short labels in fixed lanes.
         'label_banks_lanes' => ['BalancedGreedyPairing', 'LabelBanksArena'],
         // Single-game rounds: the arena step picks each group's label from
         // its members' needs (pairing ignores labels).
@@ -80,6 +80,9 @@ class Configs
         // "Balanced" settings use today (BalancedGreedyPairing, BalancedArena)
         // once per label.
         'label_rounds_planner_only' => ['LabelPlannerProposal', 'BalancedArena'],
+        // Same, but rounds of several games keep one game order for every
+        // group (LabelPlannedArena::$stagger off).
+        'label_rounds_planner_same_order' => ['LabelPlannerProposal', 'BalancedArenaSameOrder'],
         // Both proposals: planner with opponent mixing and 3-player balance, then
         // BalancedGreedyPairingFair and BalancedGreedyArenaFair per label.
         'label_rounds_both' => ['LabelPlannerFair', 'BalancedGreedyArenaFair'],
@@ -302,12 +305,13 @@ class Simulator
                 $lpa = new LabelPlannedArena($groups, $r['arenas'], $amount, $plays, $scenario['arenaLabels'],
                     Labels::groupings($scenario['arenaLabels']), $res['labels'], $scenario['groupingWeights'] ?? []);
                 $lpa->arena_class = $arenaCls === 'BalancedGreedyArenaFair' ? BalancedGreedyArenaFair::class : BalancedArena::class;
+                $lpa->stagger = $arenaCls !== 'BalancedArenaSameOrder';
                 $built = $lpa->build();
                 $assigned = $built['groups'];
                 foreach ($assigned as $gi => $a) {
                     foreach ($a as $slot => $arena) {
                         if ($arena === null) {
-                            $queued[$gi][$slot] = $amount > 1 ? $built['slot_labels'][$slot] : $res['labels'][$gi];
+                            $queued[$gi][$slot] = $amount > 1 ? $built['labels'][$gi][$slot] : $res['labels'][$gi];
                         }
                     }
                 }

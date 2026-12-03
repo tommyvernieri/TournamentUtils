@@ -1,4 +1,4 @@
-From 5ad49940964365cac1e15d109525a2ef44ea60a1 Mon Sep 17 00:00:00 2001
+From 9867d00262bed0a29234cf044ac27b38fb71fa87 Mon Sep 17 00:00:00 2001
 From: Tommy Vernieri <330198+tommyvernieri@users.noreply.github.com>
 Date: Thu, 3 Dec 2026 06:11:16 +0000
 Subject: [PATCH 1/2] Add BalancedGreedyArenaFair: faster, every machine used,
@@ -35,7 +35,7 @@ code line by line, so comparing each with the parent's shows the changes.
 
 diff --git a/src/BalancedGreedyArenaFair.php b/src/BalancedGreedyArenaFair.php
 new file mode 100644
-index 0000000..01c19f3
+index 0000000..f19294b
 --- /dev/null
 +++ b/src/BalancedGreedyArenaFair.php
 @@ -0,0 +1,335 @@
@@ -263,8 +263,8 @@ index 0000000..01c19f3
 +
 +    /**
 +     * Label banks: every group plays one game per slot label, in the
-+     * director's order, so in each game all groups are on the same label (as
-+     * the round view shows it) and every player gets the same games per
++     * director's order, so in each game all groups are on the label the
++     * director picked for it, and every player gets the same games per
 +     * label.
 +     *
 +     * Within a slot, arenas come from this class's plain assignment over that
@@ -702,7 +702,7 @@ index ec0416b..987a895 100644
 2.43.0
 
 
-From a630ec3fdb76a118504e4c99d69f0e61a2622b4a Mon Sep 17 00:00:00 2001
+From b9662d24dfbe4441e26d08dbde879d83a9a55f0c Mon Sep 17 00:00:00 2001
 From: Tommy Vernieri <330198+tommyvernieri@users.noreply.github.com>
 Date: Thu, 3 Dec 2026 06:11:16 +0000
 Subject: [PATCH 2/2] Add BalancedGreedyPairingFair: fair 3-player groups,

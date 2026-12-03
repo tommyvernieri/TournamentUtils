@@ -252,7 +252,7 @@ function severalGamesSuite(int $seeds, ?string $only, array &$md, array &$csv): 
 {
     $md[] = '## Rounds of several games';
     $md[] = '';
-    $md[] = 'Label banks = BalancedGreedyPairing, then the director\'s fixed grouping order for every round (shown per event), groups sharing a machine when a grouping is short, as MPE does. planned = LabelPlannedPairing + LabelPlannedArena with the same machines: each round\'s groupings are chosen from the players\' counts and the shares, the same for every group. Mix: games per grouping of the players present every round (all of them have the same mix in every row). Means over seeds.';
+    $md[] = 'Label banks = BalancedGreedyPairing, then the director\'s fixed grouping order for every round (shown per event), groups sharing a machine when a grouping is short, as MPE does. planned = LabelPlannedPairing + LabelPlannedArena with the same machines: each round\'s groupings are chosen from the players\' counts and the shares, the same for every group; "one order" plays them in the same order for every group, "varied order" lets groups play them in a different order when a grouping is short of machines (the default). Mix: games per grouping of the players present every round (all of them have the same mix in every row). Means over seeds.';
     $md[] = '';
     $md[] = '| Event | Config | Mix | Label off | Distinct opp | Opp repeats | Machine repeats | Unused machines | Time | ms/round |';
     $md[] = '|'.str_repeat(' --- |', 10);
@@ -260,10 +260,13 @@ function severalGamesSuite(int $seeds, ?string $only, array &$md, array &$csv): 
         ['g2-32-x3', 32, 6, ['NEW' => 4, 'OLD' => 4], ['NEW', 'OLD', 'NEW'], [], [], '2 groupings, 3 games per round'],
         ['g2-40-x2-scarce', 40, 6, ['NEW' => 3, 'OLD' => 7], ['NEW', 'OLD'], [], [], '3 New machines for 10 groups'],
         ['g3-48-x2', 48, 6, ['NEW' => 4, 'MID' => 4, 'OLD' => 4], ['NEW', 'MID'], [], [], '3 groupings, 2 games per round'],
-        ['g3-48-x3', 48, 6, ['NEW' => 4, 'MID' => 4, 'OLD' => 4], ['NEW', 'MID', 'OLD'], [], [], '3 groupings, 3 games per round'],
+        ['g3-48-x3', 48, 6, ['NEW' => 4, 'MID' => 4, 'OLD' => 4], ['NEW', 'MID', 'OLD'], [], [], '4 machines per grouping for 12 groups, like test event 287030'],
         ['w12-36-x3', 36, 6, ['NEW' => 3, 'OLD' => 6], ['NEW', 'OLD', 'OLD'], ['NEW' => 1, 'OLD' => 2], [], 'shares 1:2, 3 games per round'],
         ['w32-40-x2', 40, 10, ['NEW' => 6, 'OLD' => 4], ['NEW', 'OLD'], ['NEW' => 3, 'OLD' => 2], [], 'shares 3:2, 2 games per round'],
         ['g2-50-x3-churn', 50, 6, ['NEW' => 4, 'OLD' => 5], ['NEW', 'OLD', 'NEW'], [], ['late' => [1 => 3], 'drop' => [3 => 2]], '3 late, 2 leave'],
+        ['s3-47-x3', 47, 6, ['NEW' => 5, 'MID' => 4, 'OLD' => 3], ['NEW', 'MID', 'OLD'], [], [], '5/4/3 machines for 12 groups'],
+        ['s3-64-x3', 64, 5, ['NEW' => 5, 'MID' => 5, 'OLD' => 5], ['NEW', 'MID', 'OLD'], [], [], '5 machines per grouping for 16 groups'],
+        ['s2-32-x2', 32, 6, ['MODERN' => 4, 'CLASSIC' => 4], ['MODERN', 'CLASSIC'], [], [], '4 machines per grouping for 8 groups'],
     ] as [$name, $n, $rounds, $arenas, $order, $weights, $churn, $note]) {
         if ($only && ! str_contains($name, $only)) {
             continue;
@@ -273,7 +276,8 @@ function severalGamesSuite(int $seeds, ?string $only, array &$md, array &$csv): 
         if ($weights) {
             $sc['groupingWeights'] = $weights;
         }
-        foreach (['baseline' => 'Label banks '.implode('/', $order), 'label_rounds_planner_only' => 'planned'] as $cfg => $label) {
+        foreach (['baseline' => 'Label banks '.implode('/', $order), 'label_rounds_planner_same_order' => 'planned, one order',
+            'label_rounds_planner_only' => 'planned, varied order'] as $cfg => $label) {
             $rows = [];
             $mixes = [];
             for ($seed = 1; $seed <= $seeds; $seed++) {

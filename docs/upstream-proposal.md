@@ -118,8 +118,8 @@ with comments):
 - **Every machine used:** among machines with the same cost, the
   least-played one wins.
 - **With labels (optional), Label banks:** every group plays one game per
-  label in the director's order, so every game of the round is on one
-  label as the round view shows it. When a label has fewer machines than
+  label in the director's order, so every game of the round is on the
+  label the director picked for it. When a label has fewer machines than
   groups, some groups have to share. The class keeps the same groups
   sharing a machine for every game of the round where the machine counts
   allow, so they move through the bank one behind the other instead of
@@ -169,7 +169,7 @@ What's left out, and why:
   used. The fix is ready
   ([upstream-preview-combined-fix.md](upstream-preview-combined-fix.md))
   if wanted.
-- **Label banks stagger mode**: MPE's round view can't show it.
+- **Label banks stagger mode**: groups would play the labels in a different order than the director set for each game.
 
 ## What we could not check from outside
 
