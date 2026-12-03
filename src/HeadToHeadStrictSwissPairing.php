@@ -67,6 +67,14 @@ class HeadToHeadStrictSwissPairing extends Base
         $maxEdgeCount = ceil(count($players) / 2);
         $maxScoreBasedPenaltySum = $maxScoreBasedPenalty * $maxEdgeCount;
 
+        // A repeat pairing's penalty has a base part, set by how often the players have met,
+        // and a rank based part of at most $maxPairingImportanceFactor * $maxScoreBasedPenaltySum,
+        // so higher ranked players are spared repeats first. The base part is larger than the
+        // rank based and score based parts of all edges combined, and it grows by a factor of
+        // ($maxEdgeCount + 1) per meeting, so one nth meeting always costs more than any set of
+        // (n-1)th meetings, whatever the players' ranks.
+        $repeatBasePenalty = ($maxEdgeCount * $maxPairingImportanceFactor + 1) * $maxScoreBasedPenaltySum;
+
         // Only edge weights should have a deterministic effect on the result, so randomize player order
         shuffle($players);
 
@@ -107,9 +115,10 @@ class HeadToHeadStrictSwissPairing extends Base
                 // penalties combined. Since avoiding repeat pairings is more important for top players,
                 // the same rank based penalty amplification as before applies.
                 $previousPairingCount = $previousPairingCounts[$opponent] ?? 0;
-                $repeatPenalty = $previousPairingCount === 0 ? 0 :
-                  $maxScoreBasedPenaltySum * pow($maxEdgeCount, $previousPairingCount - 1);
-                $penalty += $pairingImportance * $repeatPenalty;
+                if ($previousPairingCount > 0) {
+                    $penalty += $repeatBasePenalty * pow($maxEdgeCount + 1, $previousPairingCount - 1);
+                    $penalty += $pairingImportance * $maxScoreBasedPenaltySum;
+                }
 
                 // Add edge
                 $edges[] = [$i + 1, $j + 1, -$penalty];
