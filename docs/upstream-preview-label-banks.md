@@ -56,9 +56,15 @@ suite plus the new tests pass.
 
 - `src/LabelBanksArena.php` (new): arena assignment for Label banks.
   - **Input:** the round's groups, available arenas, `arena_plays` (as the
-    balanced classes take it), each arena's label (`[arena_id => label]`,
-    or a list whose first entry is used), and the director's label order
-    (one label per game). All of these are things MPE already has.
+    balanced classes take it), each arena's labels (`[arena_id => label]`
+    or `[arena_id => [label, ...]]`), and the director's label order (one
+    label per game). All of these are things MPE already has.
+  - **Which labels count:** only the labels named in the director's label
+    order. A machine counts for one of them when it carries it in any
+    position, so "R1 Old, Old, R1" (shown as "R1 Old") is an "Old" machine.
+    Labels used for notes or locations ("EB Off", "Row 2", "Annex") are
+    ignored. The director already names the grouping labels when choosing
+    the order, so no new input is needed.
   - **Machines within a label:** `BalancedGreedyArena` with one game,
     called once per slot with that label's machines, with the round's
     earlier slots added to the history so a group doesn't repeat a machine
