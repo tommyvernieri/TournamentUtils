@@ -223,11 +223,14 @@ class LabelPlanner
      * any. Players who have played every round so far all have the same
      * counts, so their counts stay exactly the same as each other's, and are
      * in the shares whenever their games are a multiple of the total weight.
-     * A player who missed a round stays off by what they missed. Ties go to
-     * the mix whose busiest grouping has the most free machines per game,
-     * then to groupings earlier in the director's order. The games of each
-     * grouping are spread through the round (New, Old, New rather than New,
-     * New, Old).
+     * A player who missed a round stays off by what they missed. After a
+     * round without some grouping (none of its machines free), the field
+     * catches up over the next rounds, at most one game more of a grouping
+     * per round than its usual share, rather than in one round of only that
+     * grouping. Ties go to the mix whose busiest grouping has the most free
+     * machines per game, then to groupings earlier in the director's order.
+     * The games of each grouping are spread through the round (New, Old, New
+     * rather than New, New, Old).
      *
      * @return array [label, ...] with $games entries, or [] without grouping labels
      */
@@ -245,9 +248,26 @@ class LabelPlanner
         }
         $counts = $this->labelCounts($labels);
 
+        // Catching up is spread over rounds: a grouping gets at most one
+        // game more than its usual share of the round (floor of weight x
+        // games / total weight, plus 1), unless no mix fits that.
+        $limit = [];
+        foreach ($labels as $l) {
+            $limit[$l] = intdiv(($this->grouping_weights[$l] ?? 1) * $games, $W) + 1;
+        }
+        $options = array_values(array_filter($this->compositions($games, count($usable)), function ($parts) use ($usable, $limit) {
+            foreach ($usable as $i => $l) {
+                if ($parts[$i] > $limit[$l]) {
+                    return false;
+                }
+            }
+
+            return true;
+        })) ?: $this->compositions($games, count($usable));
+
         $best = null;
         $bestKey = null;
-        foreach ($this->compositions($games, count($usable)) as $parts) {
+        foreach ($options as $parts) {
             $m = array_fill_keys($labels, 0);
             foreach ($usable as $i => $l) {
                 $m[$l] = $parts[$i];

@@ -271,7 +271,14 @@ class LabelPlannedArena
                     }
                 }
                 $class = $this->arena_class;
-                $result = (new $class($groups, $machines[$l], 1, $plays))->build();
+                $arena = new $class($groups, $machines[$l], 1, $plays);
+                // A random-search class gets a share of its usual search for
+                // this game's share of the groups, so the round costs about
+                // what one call per game for all groups would.
+                if (property_exists($arena, 'iterations') && count($groups) < count($this->groups)) {
+                    $arena->iterations = max(100, (int) ceil($arena->iterations * count($groups) / count($this->groups)));
+                }
+                $result = $arena->build();
                 $load = [];
                 foreach ($groups as $gi => $_) {
                     $a = $result['groups'][$gi][0] ?? null;

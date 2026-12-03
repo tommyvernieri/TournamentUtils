@@ -275,4 +275,58 @@ class LabelPlannedTest extends TestCase
         $this->assertCount(1, array_unique(array_map(fn ($l) => implode(',', $l), $same['labels'])));
         $this->assertSame(2, $shared($same['groups']));
     }
+
+    public function test_after_a_round_without_a_grouping_several_games_catch_up_over_rounds()
+    {
+        $labels = [];
+        foreach ([101, 102, 103, 104] as $a) {
+            $labels[$a] = ['New'];
+        }
+        foreach ([301, 302, 303, 304] as $a) {
+            $labels[$a] = ['Old'];
+        }
+        $players = range(1, 8);
+        $plays = [];
+        $rounds = [];
+        for ($r = 0; $r < 6; $r++) {
+            // No New machine is free in round 3.
+            $free = array_keys(array_filter($labels, fn ($l) => $r !== 2 || $l[0] !== 'New'));
+            $planner = new LabelPlanner($players, $plays, $labels, $free, ['New', 'Old']);
+            $slots = $planner->roundSlots(3);
+            $rounds[] = implode(',', $slots);
+            foreach ($players as $p) {
+                foreach ($slots as $l) {
+                    $a = $l === 'New' ? 101 : 301;
+                    $plays[$p][$a] = ($plays[$p][$a] ?? 0) + 1;
+                }
+            }
+        }
+        $this->assertSame('Old,Old,Old', $rounds[2]);
+        $this->assertNotContains('New,New,New', $rounds);
+        $planner = new LabelPlanner($players, $plays, $labels, [], ['New', 'Old']);
+        $this->assertSame(['New' => 9, 'Old' => 9], $planner->labelCounts(['New', 'Old'])[1]);
+    }
+
+    public function test_a_machine_replaced_mid_round_comes_from_the_games_own_grouping()
+    {
+        $labels = $this->arenas(3);
+        $groups = array_chunk(range(1, 24), 4);
+        $grouping = ['New', 'Mid', 'Old'];
+        $round = (new LabelPlannedArena($groups, array_keys($labels), 3, [], $labels, $grouping))->build();
+
+        // Group 0 has played its first two games; its third machine breaks.
+        $plays = [];
+        foreach ($groups[0] as $p) {
+            foreach (array_slice($round['groups'][0], 0, 2) as $a) {
+                $plays[$p][$a] = 1;
+            }
+        }
+        $broken = $round['groups'][0][2];
+        $grouping_of_game = $round['labels'][0][2];
+        $free = array_values(array_diff(array_keys($labels), [$broken]));
+        $replacement = (new LabelPlannedArena([$groups[0]], $free, 1, $plays, $labels, $grouping,
+            [$grouping_of_game]))->build();
+        $planner = new LabelPlanner([], [], $labels, [], $grouping);
+        $this->assertSame($grouping_of_game, $planner->groupingOf($replacement['groups'][0][0]));
+    }
 }

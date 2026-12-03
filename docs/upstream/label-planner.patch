@@ -1,6 +1,6 @@
-From 91eea6cdc9e570486ffa106458fae75ce25f46ed Mon Sep 17 00:00:00 2001
+From be19ae5b8ebe1a02715cf19947bc7cb02f986104 Mon Sep 17 00:00:00 2001
 From: Tommy Vernieri <330198+tommyvernieri@users.noreply.github.com>
-Date: Thu, 3 Dec 2026 08:31:44 +0000
+Date: Thu, 3 Dec 2026 08:52:25 +0000
 Subject: [PATCH] Add label-planned pairing and arenas: same games per machine
  grouping
 
@@ -30,7 +30,10 @@ player. No existing file changes.
   different orders (rotations) so they don't queue for the same
   machines; they share a machine only if that isn't enough ($stagger
   turns the varied order off). Pairing is the usual pairing class on the
-  whole list.
+  whole list. After a round without some grouping, catching up is spread
+  over rounds (at most one game more of a grouping than its usual share
+  per round). A machine replaced mid-round is picked by passing the
+  game's grouping as the group label.
 * Both inner classes are properties (pairing_class, arena_class).
 
 LabelPlanner does the planning:
@@ -62,13 +65,13 @@ LabelPlanner does the planning:
   and assigns machines within the grouping with the usual arena class.
 * Groups of 4 (with 3-player groups) only.
 ---
- src/LabelPlannedArena.php   |  327 ++++++++++
+ src/LabelPlannedArena.php   |  334 ++++++++++
  src/LabelPlannedPairing.php |  125 ++++
- src/LabelPlanner.php        | 1116 +++++++++++++++++++++++++++++++++++
- tests/LabelPlannedTest.php  |  278 +++++++++
+ src/LabelPlanner.php        | 1136 +++++++++++++++++++++++++++++++++++
+ tests/LabelPlannedTest.php  |  332 ++++++++++
  tests/LabelPlannerTest.php  |  275 +++++++++
  tests/autoload.php          |    3 +
- 6 files changed, 2124 insertions(+)
+ 6 files changed, 2205 insertions(+)
  create mode 100644 src/LabelPlannedArena.php
  create mode 100644 src/LabelPlannedPairing.php
  create mode 100644 src/LabelPlanner.php
@@ -77,10 +80,10 @@ LabelPlanner does the planning:
 
 diff --git a/src/LabelPlannedArena.php b/src/LabelPlannedArena.php
 new file mode 100644
-index 0000000..df127df
+index 0000000..9041074
 --- /dev/null
 +++ b/src/LabelPlannedArena.php
-@@ -0,0 +1,327 @@
+@@ -0,0 +1,334 @@
 +<?php
 +
 +namespace haugstrup\TournamentUtils;
@@ -354,7 +357,14 @@ index 0000000..df127df
 +                    }
 +                }
 +                $class = $this->arena_class;
-+                $result = (new $class($groups, $machines[$l], 1, $plays))->build();
++                $arena = new $class($groups, $machines[$l], 1, $plays);
++                // A random-search class gets a share of its usual search for
++                // this game's share of the groups, so the round costs about
++                // what one call per game for all groups would.
++                if (property_exists($arena, 'iterations') && count($groups) < count($this->groups)) {
++                    $arena->iterations = max(100, (int) ceil($arena->iterations * count($groups) / count($this->groups)));
++                }
++                $result = $arena->build();
 +                $load = [];
 +                foreach ($groups as $gi => $_) {
 +                    $a = $result['groups'][$gi][0] ?? null;
@@ -541,10 +551,10 @@ index 0000000..f862cb1
 +}
 diff --git a/src/LabelPlanner.php b/src/LabelPlanner.php
 new file mode 100644
-index 0000000..409a8a8
+index 0000000..936edf0
 --- /dev/null
 +++ b/src/LabelPlanner.php
-@@ -0,0 +1,1116 @@
+@@ -0,0 +1,1136 @@
 +<?php
 +
 +namespace haugstrup\TournamentUtils;
@@ -770,11 +780,14 @@ index 0000000..409a8a8
 +     * any. Players who have played every round so far all have the same
 +     * counts, so their counts stay exactly the same as each other's, and are
 +     * in the shares whenever their games are a multiple of the total weight.
-+     * A player who missed a round stays off by what they missed. Ties go to
-+     * the mix whose busiest grouping has the most free machines per game,
-+     * then to groupings earlier in the director's order. The games of each
-+     * grouping are spread through the round (New, Old, New rather than New,
-+     * New, Old).
++     * A player who missed a round stays off by what they missed. After a
++     * round without some grouping (none of its machines free), the field
++     * catches up over the next rounds, at most one game more of a grouping
++     * per round than its usual share, rather than in one round of only that
++     * grouping. Ties go to the mix whose busiest grouping has the most free
++     * machines per game, then to groupings earlier in the director's order.
++     * The games of each grouping are spread through the round (New, Old, New
++     * rather than New, New, Old).
 +     *
 +     * @return array [label, ...] with $games entries, or [] without grouping labels
 +     */
@@ -792,9 +805,26 @@ index 0000000..409a8a8
 +        }
 +        $counts = $this->labelCounts($labels);
 +
++        // Catching up is spread over rounds: a grouping gets at most one
++        // game more than its usual share of the round (floor of weight x
++        // games / total weight, plus 1), unless no mix fits that.
++        $limit = [];
++        foreach ($labels as $l) {
++            $limit[$l] = intdiv(($this->grouping_weights[$l] ?? 1) * $games, $W) + 1;
++        }
++        $options = array_values(array_filter($this->compositions($games, count($usable)), function ($parts) use ($usable, $limit) {
++            foreach ($usable as $i => $l) {
++                if ($parts[$i] > $limit[$l]) {
++                    return false;
++                }
++            }
++
++            return true;
++        })) ?: $this->compositions($games, count($usable));
++
 +        $best = null;
 +        $bestKey = null;
-+        foreach ($this->compositions($games, count($usable)) as $parts) {
++        foreach ($options as $parts) {
 +            $m = array_fill_keys($labels, 0);
 +            foreach ($usable as $i => $l) {
 +                $m[$l] = $parts[$i];
@@ -1663,10 +1693,10 @@ index 0000000..409a8a8
 +}
 diff --git a/tests/LabelPlannedTest.php b/tests/LabelPlannedTest.php
 new file mode 100644
-index 0000000..d80dd34
+index 0000000..d418f11
 --- /dev/null
 +++ b/tests/LabelPlannedTest.php
-@@ -0,0 +1,278 @@
+@@ -0,0 +1,332 @@
 +<?php
 +
 +use haugstrup\TournamentUtils\BalancedArena;
@@ -1943,6 +1973,60 @@ index 0000000..d80dd34
 +        $same = $arena->build();
 +        $this->assertCount(1, array_unique(array_map(fn ($l) => implode(',', $l), $same['labels'])));
 +        $this->assertSame(2, $shared($same['groups']));
++    }
++
++    public function test_after_a_round_without_a_grouping_several_games_catch_up_over_rounds()
++    {
++        $labels = [];
++        foreach ([101, 102, 103, 104] as $a) {
++            $labels[$a] = ['New'];
++        }
++        foreach ([301, 302, 303, 304] as $a) {
++            $labels[$a] = ['Old'];
++        }
++        $players = range(1, 8);
++        $plays = [];
++        $rounds = [];
++        for ($r = 0; $r < 6; $r++) {
++            // No New machine is free in round 3.
++            $free = array_keys(array_filter($labels, fn ($l) => $r !== 2 || $l[0] !== 'New'));
++            $planner = new LabelPlanner($players, $plays, $labels, $free, ['New', 'Old']);
++            $slots = $planner->roundSlots(3);
++            $rounds[] = implode(',', $slots);
++            foreach ($players as $p) {
++                foreach ($slots as $l) {
++                    $a = $l === 'New' ? 101 : 301;
++                    $plays[$p][$a] = ($plays[$p][$a] ?? 0) + 1;
++                }
++            }
++        }
++        $this->assertSame('Old,Old,Old', $rounds[2]);
++        $this->assertNotContains('New,New,New', $rounds);
++        $planner = new LabelPlanner($players, $plays, $labels, [], ['New', 'Old']);
++        $this->assertSame(['New' => 9, 'Old' => 9], $planner->labelCounts(['New', 'Old'])[1]);
++    }
++
++    public function test_a_machine_replaced_mid_round_comes_from_the_games_own_grouping()
++    {
++        $labels = $this->arenas(3);
++        $groups = array_chunk(range(1, 24), 4);
++        $grouping = ['New', 'Mid', 'Old'];
++        $round = (new LabelPlannedArena($groups, array_keys($labels), 3, [], $labels, $grouping))->build();
++
++        // Group 0 has played its first two games; its third machine breaks.
++        $plays = [];
++        foreach ($groups[0] as $p) {
++            foreach (array_slice($round['groups'][0], 0, 2) as $a) {
++                $plays[$p][$a] = 1;
++            }
++        }
++        $broken = $round['groups'][0][2];
++        $grouping_of_game = $round['labels'][0][2];
++        $free = array_values(array_diff(array_keys($labels), [$broken]));
++        $replacement = (new LabelPlannedArena([$groups[0]], $free, 1, $plays, $labels, $grouping,
++            [$grouping_of_game]))->build();
++        $planner = new LabelPlanner([], [], $labels, [], $grouping);
++        $this->assertSame($grouping_of_game, $planner->groupingOf($replacement['groups'][0][0]));
 +    }
 +}
 diff --git a/tests/LabelPlannerTest.php b/tests/LabelPlannerTest.php

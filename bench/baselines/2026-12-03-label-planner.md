@@ -101,34 +101,34 @@ Label banks = BalancedGreedyPairing, then the director's fixed grouping order fo
 
 | Event | Config | Mix | Label off | Distinct opp | Opp repeats | Machine repeats | Unused machines | Time | ms/round |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| g2-32-x3 (2 groupings, 3 games per round) | Label banks NEW/OLD/NEW | NEW 12, OLD 6 | 0.0 | 17.9 | 1.2 | 338.2 | 0.0 | 31.5 | 18.1 |
-| g2-32-x3 (2 groupings, 3 games per round) | planned, one order | NEW 9, OLD 9 | 0.0 | 17.9 | 1.2 | 325.6 | 0.0 | 32.3 | 18.5 |
-| g2-32-x3 (2 groupings, 3 games per round) | planned, varied order | NEW 9, OLD 9 | 0.0 | 17.9 | 1.2 | 323.8 | 0.0 | 33.6 | 21.4 |
-| g2-40-x2-scarce (3 New machines for 10 groups) | Label banks NEW/OLD | NEW 6, OLD 6 | 0.0 | 18.0 | 0.1 | 181.6 | 0.0 | 29.6 | 11.5 |
-| g2-40-x2-scarce (3 New machines for 10 groups) | planned, one order | NEW 6, OLD 6 | 0.0 | 18.0 | 0.1 | 181.6 | 0.0 | 29.6 | 12.2 |
-| g2-40-x2-scarce (3 New machines for 10 groups) | planned, varied order | NEW 6, OLD 6 | 0.0 | 18.0 | 0.1 | 158.9 | 0.0 | 25.6 | 17.4 |
-| g3-48-x2 (3 groupings, 2 games per round) | Label banks NEW/MID | MID 6, NEW 6 | 0.0 | 18.0 | 0.0 | 238.2 | 4.0 | 29.8 | 13.8 |
-| g3-48-x2 (3 groupings, 2 games per round) | planned, one order | MID 4, NEW 4, OLD 4 | 0.0 | 18.0 | 0.0 | 150.3 | 0.0 | 29.6 | 11.5 |
-| g3-48-x2 (3 groupings, 2 games per round) | planned, varied order | MID 4, NEW 4, OLD 4 | 0.0 | 18.0 | 0.0 | 145.3 | 0.0 | 26.8 | 12.8 |
-| g3-48-x3 (4 machines per grouping for 12 groups, like test event 287030) | Label banks NEW/MID/OLD | MID 6, NEW 6, OLD 6 | 0.0 | 18.0 | 0.0 | 356.6 | 0.0 | 39.2 | 16.3 |
-| g3-48-x3 (4 machines per grouping for 12 groups, like test event 287030) | planned, one order | MID 6, NEW 6, OLD 6 | 0.0 | 18.0 | 0.0 | 356.6 | 0.0 | 39.2 | 17.7 |
-| g3-48-x3 (4 machines per grouping for 12 groups, like test event 287030) | planned, varied order | MID 6, NEW 6, OLD 6 | 0.0 | 18.0 | 0.0 | 331.0 | 0.0 | 25.3 | 31.4 |
-| w12-36-x3 (shares 1:2, 3 games per round) | Label banks NEW/OLD/OLD | NEW 6, OLD 12 | 0.0 | 18.0 | 0.7 | 352.8 | 0.0 | 39.6 | 18.6 |
-| w12-36-x3 (shares 1:2, 3 games per round) | planned, one order | NEW 6, OLD 12 | 0.0 | 18.0 | 0.7 | 342.9 | 0.0 | 33.3 | 19.9 |
-| w12-36-x3 (shares 1:2, 3 games per round) | planned, varied order | NEW 6, OLD 12 | 0.0 | 18.0 | 0.7 | 331.3 | 0.0 | 24.9 | 21.1 |
-| w32-40-x2 (shares 3:2, 2 games per round) | Label banks NEW/OLD | NEW 10, OLD 10 | 0.0 | 29.2 | 16.6 | 429.8 | 0.0 | 42.9 | 33.0 |
-| w32-40-x2 (shares 3:2, 2 games per round) | planned, one order | NEW 12, OLD 8 | 0.0 | 29.2 | 16.6 | 426.6 | 0.0 | 43.1 | 32.2 |
-| w32-40-x2 (shares 3:2, 2 games per round) | planned, varied order | NEW 12, OLD 8 | 0.0 | 29.2 | 16.6 | 412.1 | 0.0 | 41.2 | 34.1 |
-| g2-50-x3-churn (3 late, 2 leave) | Label banks NEW/OLD/NEW | NEW 12, OLD 6 | 0.0 | 17.2 | 0.0 | 486.6 | 0.0 | 42.9 | 18.2 |
-| g2-50-x3-churn (3 late, 2 leave) | planned, one order | NEW 9, OLD 9 | 0.0 | 17.2 | 0.0 | 451.1 | 0.0 | 42.1 | 18.6 |
-| g2-50-x3-churn (3 late, 2 leave) | planned, varied order | NEW 9, OLD 9 | 0.0 | 17.2 | 0.0 | 440.5 | 0.0 | 43.2 | 24.1 |
+| g2-32-x3 (2 groupings, 3 games per round) | Label banks NEW/OLD/NEW | NEW 12, OLD 6 | 0.0 | 17.9 | 1.2 | 338.2 | 0.0 | 31.5 | 17.9 |
+| g2-32-x3 (2 groupings, 3 games per round) | planned, one order | NEW 9, OLD 9 | 0.0 | 17.9 | 1.2 | 325.6 | 0.0 | 32.3 | 17.7 |
+| g2-32-x3 (2 groupings, 3 games per round) | planned, varied order | NEW 9, OLD 9 | 0.0 | 17.9 | 1.2 | 323.4 | 0.0 | 33.6 | 13.4 |
+| g2-40-x2-scarce (3 New machines for 10 groups) | Label banks NEW/OLD | NEW 6, OLD 6 | 0.0 | 18.0 | 0.1 | 181.6 | 0.0 | 29.6 | 10.8 |
+| g2-40-x2-scarce (3 New machines for 10 groups) | planned, one order | NEW 6, OLD 6 | 0.0 | 18.0 | 0.1 | 181.6 | 0.0 | 29.6 | 10.8 |
+| g2-40-x2-scarce (3 New machines for 10 groups) | planned, varied order | NEW 6, OLD 6 | 0.0 | 18.0 | 0.1 | 160.7 | 0.0 | 25.6 | 8.0 |
+| g3-48-x2 (3 groupings, 2 games per round) | Label banks NEW/MID | MID 6, NEW 6 | 0.0 | 18.0 | 0.0 | 238.2 | 4.0 | 29.8 | 11.0 |
+| g3-48-x2 (3 groupings, 2 games per round) | planned, one order | MID 4, NEW 4, OLD 4 | 0.0 | 18.0 | 0.0 | 150.3 | 0.0 | 29.6 | 7.8 |
+| g3-48-x2 (3 groupings, 2 games per round) | planned, varied order | MID 4, NEW 4, OLD 4 | 0.0 | 18.0 | 0.0 | 146.8 | 0.0 | 26.8 | 6.6 |
+| g3-48-x3 (4 machines per grouping for 12 groups, like test event 287030) | Label banks NEW/MID/OLD | MID 6, NEW 6, OLD 6 | 0.0 | 18.0 | 0.0 | 356.6 | 0.0 | 39.2 | 15.3 |
+| g3-48-x3 (4 machines per grouping for 12 groups, like test event 287030) | planned, one order | MID 6, NEW 6, OLD 6 | 0.0 | 18.0 | 0.0 | 356.6 | 0.0 | 39.2 | 16.7 |
+| g3-48-x3 (4 machines per grouping for 12 groups, like test event 287030) | planned, varied order | MID 6, NEW 6, OLD 6 | 0.0 | 18.0 | 0.0 | 330.9 | 0.0 | 25.3 | 9.9 |
+| w12-36-x3 (shares 1:2, 3 games per round) | Label banks NEW/OLD/OLD | NEW 6, OLD 12 | 0.0 | 18.0 | 0.7 | 352.8 | 0.0 | 39.6 | 17.9 |
+| w12-36-x3 (shares 1:2, 3 games per round) | planned, one order | NEW 6, OLD 12 | 0.0 | 18.0 | 0.7 | 342.9 | 0.0 | 33.3 | 18.3 |
+| w12-36-x3 (shares 1:2, 3 games per round) | planned, varied order | NEW 6, OLD 12 | 0.0 | 18.0 | 0.7 | 331.6 | 0.0 | 24.9 | 14.7 |
+| w32-40-x2 (shares 3:2, 2 games per round) | Label banks NEW/OLD | NEW 10, OLD 10 | 0.0 | 29.2 | 16.6 | 429.8 | 0.0 | 42.9 | 32.0 |
+| w32-40-x2 (shares 3:2, 2 games per round) | planned, one order | NEW 12, OLD 8 | 0.0 | 29.2 | 16.6 | 426.6 | 0.0 | 43.1 | 30.6 |
+| w32-40-x2 (shares 3:2, 2 games per round) | planned, varied order | NEW 12, OLD 8 | 0.0 | 29.2 | 16.6 | 412.7 | 0.0 | 41.4 | 31.1 |
+| g2-50-x3-churn (3 late, 2 leave) | Label banks NEW/OLD/NEW | NEW 12, OLD 6 | 0.0 | 17.2 | 0.0 | 486.6 | 0.0 | 42.9 | 18.3 |
+| g2-50-x3-churn (3 late, 2 leave) | planned, one order | NEW 9, OLD 9 | 0.0 | 17.2 | 0.0 | 451.1 | 0.0 | 42.1 | 17.8 |
+| g2-50-x3-churn (3 late, 2 leave) | planned, varied order | NEW 9, OLD 9 | 0.0 | 17.2 | 0.0 | 440.9 | 0.0 | 42.9 | 14.1 |
 | s3-47-x3 (5/4/3 machines for 12 groups) | Label banks NEW/MID/OLD | MID 6, NEW 6, OLD 6 | 0.0 | 17.6 | 0.0 | 359.8 | 0.0 | 41.5 | 15.3 |
-| s3-47-x3 (5/4/3 machines for 12 groups) | planned, one order | MID 6, NEW 6, OLD 6 | 0.0 | 17.6 | 0.0 | 359.0 | 0.0 | 41.9 | 15.6 |
-| s3-47-x3 (5/4/3 machines for 12 groups) | planned, varied order | MID 6, NEW 6, OLD 6 | 0.0 | 17.6 | 0.0 | 333.1 | 0.0 | 36.5 | 28.7 |
-| s3-64-x3 (5 machines per grouping for 16 groups) | Label banks NEW/MID/OLD | MID 5, NEW 5, OLD 5 | 0.0 | 15.0 | 0.0 | 268.0 | 0.0 | 35.6 | 16.2 |
-| s3-64-x3 (5 machines per grouping for 16 groups) | planned, one order | MID 5, NEW 5, OLD 5 | 0.0 | 15.0 | 0.0 | 268.0 | 0.0 | 35.6 | 19.4 |
-| s3-64-x3 (5 machines per grouping for 16 groups) | planned, varied order | MID 5, NEW 5, OLD 5 | 0.0 | 15.0 | 0.0 | 201.4 | 0.0 | 24.8 | 32.2 |
-| s2-32-x2 (4 machines per grouping for 8 groups) | Label banks MODERN/CLASSIC | CLASSIC 6, MODERN 6 | 0.0 | 17.9 | 1.2 | 153.8 | 0.0 | 22.8 | 14.6 |
-| s2-32-x2 (4 machines per grouping for 8 groups) | planned, one order | CLASSIC 6, MODERN 6 | 0.0 | 17.9 | 1.2 | 153.8 | 0.0 | 22.8 | 12.4 |
-| s2-32-x2 (4 machines per grouping for 8 groups) | planned, varied order | CLASSIC 6, MODERN 6 | 0.0 | 17.9 | 1.2 | 149.3 | 0.0 | 16.0 | 17.8 |
+| s3-47-x3 (5/4/3 machines for 12 groups) | planned, one order | MID 6, NEW 6, OLD 6 | 0.0 | 17.6 | 0.0 | 359.0 | 0.0 | 41.9 | 14.8 |
+| s3-47-x3 (5/4/3 machines for 12 groups) | planned, varied order | MID 6, NEW 6, OLD 6 | 0.0 | 17.6 | 0.0 | 333.2 | 0.0 | 36.7 | 9.5 |
+| s3-64-x3 (5 machines per grouping for 16 groups) | Label banks NEW/MID/OLD | MID 5, NEW 5, OLD 5 | 0.0 | 15.0 | 0.0 | 268.0 | 0.0 | 35.6 | 18.3 |
+| s3-64-x3 (5 machines per grouping for 16 groups) | planned, one order | MID 5, NEW 5, OLD 5 | 0.0 | 15.0 | 0.0 | 268.0 | 0.0 | 35.6 | 18.0 |
+| s3-64-x3 (5 machines per grouping for 16 groups) | planned, varied order | MID 5, NEW 5, OLD 5 | 0.0 | 15.0 | 0.0 | 205.8 | 0.0 | 24.8 | 9.8 |
+| s2-32-x2 (4 machines per grouping for 8 groups) | Label banks MODERN/CLASSIC | CLASSIC 6, MODERN 6 | 0.0 | 17.9 | 1.2 | 153.8 | 0.0 | 22.8 | 13.5 |
+| s2-32-x2 (4 machines per grouping for 8 groups) | planned, one order | CLASSIC 6, MODERN 6 | 0.0 | 17.9 | 1.2 | 153.8 | 0.0 | 22.8 | 13.3 |
+| s2-32-x2 (4 machines per grouping for 8 groups) | planned, varied order | CLASSIC 6, MODERN 6 | 0.0 | 17.9 | 1.2 | 149.0 | 0.0 | 16.0 | 10.5 |
 

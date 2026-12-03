@@ -153,6 +153,14 @@ giving their group a different mix from the others. Pairing is unchanged
 fewer free machines than groups, groups share its machines in that game,
 as Label banks does, only when varying the order isn't enough.
 
+If a grouping has no free machine at all, the round's mix leaves it out
+and every group plays the other groupings. Everyone falls behind on it
+together, so players stay equal with each other. The following rounds
+catch up gradually: a grouping gets at most one game more than its usual
+share of a round, so with two groupings and three games per round, a round
+without New is followed by three New, Old, New rounds rather than one
+round of only New games.
+
 This is new work on MPE's side: a place in event setup to name the
 groupings and their shares, storage for it, and decisions on edge cases
 (see below). It is
@@ -197,10 +205,21 @@ real work.
    grouping it works out always kept the rule (in 2,582 it chose a
    different grouping than the plan that the players also needed, which is
    just as good). The director can still pick any machine by hand. This
-   would be the "Automatically pick arena" path for these events. With
-   several games per round, groups play in different orders and, if that
-   isn't enough, share a machine instead of waiting, as Label banks does; a game has no machine only when its grouping has no
-   free machine at all.
+   would be the "Automatically pick arena" path for these events.
+
+   With several games per round, groups play in different orders and, if
+   that isn't enough, share a machine instead of waiting, as Label banks
+   does; a game has no machine only when no grouping has a free machine.
+   Working the grouping out from counts doesn't apply there: by the middle
+   of the round the group has played some of the round's games, so its
+   counts have changed and could point to a different grouping. A group
+   given a machine from the wrong grouping would end one game off every
+   other player, and since every group gets the same mix afterwards it
+   would never catch up. So when a machine is replaced mid-round (for
+   example when it breaks), MPE passes the game's grouping, which it knows
+   from the machine being replaced, as the group's label:
+   `new LabelPlannedArena([$group], $free, 1, $arena_plays, $arena_labels,
+   $grouping_labels, ['Old'])`. Nothing new is stored.
 4. **Which formats offer it.** Group match play with groups of 4 (and
    3-player groups when the count needs them), with one or several games
    per round.
@@ -233,14 +252,25 @@ real work.
    tests of the new step, test events (we can run these and report back),
    then a few events whose directors care about the rule
    before wider use.
-8. **Turning it on or off mid-event.** No restriction is needed. Turned
-   off, rounds go back to today's generation from that round on. Turned
-   on late, the planner works from the machines players actually played,
-   so it steers each player toward their share: a player who happened to
-   play 5 Old games in a row in an Old/New event plays New until caught
-   up, then roughly alternates. If too few rounds remain, some players end
-   short of an even mix, but every round moves them closer. This is also
-   the rollback.
+8. **Turning it on or off mid-event.** No restriction is needed, but the
+   result differs by format. Turned off, rounds go back to today's
+   generation from that round on, which may let players' counts drift
+   again. This is also the rollback.
+   - *Single-game rounds, turned on late:* the planner works from the
+     machines players actually played, so it steers each player toward
+     their share: a player who happened to play 5 Old games in a row in an
+     Old/New event plays New until caught up, then roughly alternates. If
+     too few rounds remain, some players end short, but every round moves
+     them closer.
+   - *Several games per round, turned on late:* each round's mix is chosen
+     for the whole field, and every group plays it, so the field's average
+     moves to the shares (at most one extra game of a grouping per round),
+     but differences between players stay as they were: a player with 3
+     New and 9 Old and one with 6 and 6 gain the same games every round.
+     It works fully when the event used Label banks before, since everyone
+     then has the same counts. A director who wants individual players
+     caught up can run single-game rounds for a while, which do that, and
+     then go back to several games per round.
 9. **Group order.** Today 3-player groups come last in the round. With the
    planner they come last within each grouping instead. Nothing depends on
    it in the library, but players will notice and may ask.
@@ -296,20 +326,26 @@ today inside.
   2 games per round: 12 New and 8 Old instead of 10 and 10). Opponents
   are the same, because pairing is unchanged.
   - **Event length:** when a grouping is short of machines, varying the
-    order makes events 4 to 37% shorter in the time model (4 machines
+    order makes events 3 to 37% shorter in the time model (4 machines
     per grouping for 12 groups, like test event 287030: 39.2 to 25.3
     game-lengths; 5 per grouping for 16 groups: 35.6 to 24.8). With one
-    order for every group, lengths stay within 2.5% of Label banks. Two
-    events are a little longer with varied order: 7% (2 groupings, 3
-    games per round, 31.5 to 33.6) and 1% with arrivals and departures.
+    order for every group, lengths stay within 2.5% of Label banks. One
+    event is longer with varied order: 7% (2 groupings, 3 games per
+    round, 31.5 to 33.6 game-lengths).
     The time model doesn't make New games longer than Old ones; every
     group plays the same groupings each round either way.
   - **Repeat machine plays:** the same or fewer in every event (up to 37%
-    fewer, 238 to 145, where Label banks never used one grouping; 268 to
-    201 with 5 machines per grouping for 16 groups).
-  - **Speed:** pairing plus arenas take up to about 1.8 times as long
-    with varied order as with one order (16 groups: 19 to 32 ms per
-    round), because the arena class is called once per game and grouping.
+    fewer, 238 to 147, where Label banks never used one grouping; 268 to
+    206 with 5 machines per grouping for 16 groups).
+  - **Speed**, pairing plus arenas per round, against Label banks with
+    today's classes: varied order is faster in all 10 events (16 groups:
+    18.3 ms today, 9.8 ms; slowest event: 32.0 ms today, 31.1 ms). One
+    order is within 10% either way (worst 15.3 ms today, 16.7 ms). Varied
+    order calls the arena class once per game and grouping, each with a
+    share of its usual random search in proportion to its share of the
+    groups. With the first proposal's `BalancedGreedyArenaFair` inside,
+    the arena step takes about 3 ms per round against 17 ms today (two
+    events checked).
 - **3-player groups are less even than without groupings.** This is the
   main cost, and it depends on which pairing class follows the planner:
   - With today's `BalancedGreedyPairing`, players with 2 or more 3-player
@@ -340,8 +376,8 @@ today inside.
 - **Independent code.** The two pull requests share no code and change no
   existing file. Each patch applies to upstream `cfa66a9` on its own and on
   top of the other, in either order, and the full suite passes in all
-  four states (85 tests upstream, 113 with the first, 104 with the planner,
-  132 with both).
+  four states (85 tests upstream, 113 with the first, 106 with the planner,
+  134 with both).
 - **Independent decisions.** The planned classes use
   `BalancedGreedyPairing` and `BalancedArena` inside by default; with both
   proposals, set their `pairing_class` and `arena_class` to the first
@@ -364,7 +400,7 @@ today inside.
 
 ## Evidence
 
-- **Unit tests for the two calls** (`tests/LabelPlannedTest.php`, 9
+- **Unit tests for the two calls** (`tests/LabelPlannedTest.php`, 11
   tests): without groupings both match today's classes; every group on a
   machine of its grouping; a whole event ending with equal counts; a
   waiting game getting a machine from its grouping with nothing stored; a
@@ -373,7 +409,9 @@ today inside.
   to today's, machines shared when a grouping is short, and players ending
   equal (2 groupings, 3 games) or exactly in 3:2:1 shares; varied order
   avoiding machine sharing that one order needs; a grouping with no free
-  machine left out of the round.
+  machine left out of the round, then caught up over the next rounds
+  without a round of only that grouping; a machine replaced mid-round
+  coming from the game's own grouping.
 - **Unit tests for the planner** (`tests/LabelPlannerTest.php`, 10 tests): a whole 48-player
   event ending with equal counts, within 1 after every round; a 42-player
   event with shares 1:1:2 ending exactly in the ratio, never above a share
@@ -493,7 +531,7 @@ evaluated side by side. A combined first message:
 > [the proposal](https://github.com/tommyvernieri/TournamentUtils/blob/master/docs/upstream-proposal-label-planner.md),
 > with [what I know and assume about how MPE uses this library](https://github.com/tommyvernieri/TournamentUtils/blob/master/docs/upstream-mpe-assumptions.md).
 >
-> **Testing:** `vendor/bin/phpunit` (104 tests with this PR, no existing
+> **Testing:** `vendor/bin/phpunit` (106 tests with this PR, no existing
 > test changed). In my fork,
 > [`bench/check-labels.php`](https://github.com/tommyvernieri/TournamentUtils/blob/master/bench/check-labels.php)
 > checks 300 random events and
