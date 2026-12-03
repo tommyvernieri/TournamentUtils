@@ -1,8 +1,10 @@
 # Proposal for the MPE author (not sent)
 
-This is the one place to start. It pulls all the upstream work into a
-single pull request and tries to give a careful maintainer everything needed
-to judge it: what changes, what adopting each part would involve on the MPE
+This is the primary proposal for incremental changes to improve the pairing
+algorithms. It combines all the upstream work that makes use of existing MPE
+method signatures into a
+single pull request and tries to give everything needed
+to judge it, including: what changes, what adopting each part would involve on the MPE
 side, what users would notice, how it was tested, and what we could not
 check from outside. Nothing here has been sent: per
 [mpe-access-rules.md](mpe-access-rules.md), nothing goes upstream until the
@@ -17,15 +19,12 @@ project owner has reviewed it.
 | `BalancedGreedyPairingFair` | `BalancedGreedyPairing` ("Balanced pairing") | Same constructor arguments and same return shape as `BalancedGreedyPairing` | `$standings` (6th argument): this event's scores, for a fair mix of opponent strengths |
 | `BalancedGreedyArenaFair` | `BalancedArena` ("Balanced" arena assignment) | Same constructor arguments and same return shape as `BalancedGreedyArena` (and `BalancedArena`) | `$arena_labels`, `$slot_labels` (5th and 6th): the machines' labels and the director's label for each game, for Label banks |
 
-Matching interfaces keep the integration surface small, but they don't make
-adoption free. Merging the PR on its own changes no behavior, because nothing
-in MPE calls the new classes. Each part is a separate decision, with its own
-testing, and can be taken or left on its own.
+These classes use the existing method signatures to try to make adoption
+straight forward.
 
 ## What adopting each part would involve
 
-We can't see MPE's code, so this is our best understanding, for the
-maintainer to correct.
+We can't see MPE's code, so this is our best understanding.
 
 **1. "Balanced pairing" → `BalancedGreedyPairingFair`, no new inputs.**
 
@@ -58,26 +57,20 @@ maintainer to correct.
 - *What users would see:* different machines. Far fewer repeat plays of the
   same machine, and plays spread over every machine in the bank, including
   ones that sat unused.
-- *Testing and rollback:* as for part 1.
+- *Testing and rollback:* same as part 1.
 
-**3. Optional inputs, later and only if wanted.** These are real integration
-work, not switches:
+**3. Optional inputs.** These are real integration
+work, not swaps:
 
-- *Standings for skill mix:* MPE would compute each player's score so far in
-  this event (points, or points per game) for the players in the round, and
-  pass it as the 6th pairing argument. Choosing the score, handling players
-  with no games yet, and making sure no outside rating is ever passed are
-  design decisions for the maintainer. Without standings the class does no
+- *Standings for skill mix:* MPE would compute each player's position so far in
+  this event (either points or standings position or points per game) for the players in the round, and
+  pass it as the 6th pairing argument. This allows the pairing to make adjustments so each player's Strenght of Schedule falls into a narrower range. Choosing the score and handling players
+  with no games yet are
+  design decisions for for the code that builds this list. Without standings the class does no
   skill mixing.
-- *Label banks through the library:* Label banks is MPE's own code today.
-  Using this class there means calling it with the round's groups, free
-  machines, arena history, each machine's labels and the director's label
-  for each game, then creating each group's games from the returned
-  machines. Only the labels named in the slot order count; a machine
-  counts for one of them when it carries it in any position ("R1 Old, Old,
-  R1" is an "Old" machine), and other labels (notes such as "EB Off",
-  locations such as "Row 2") are ignored. This needs its own testing with
-  the TDs who use Label banks.
+- *Label information:* MPE can provide two parameters describing labels to have the
+pairings make use of them. The first additional parameter describes the labels of each arena. The
+second additional parameter tells the arena assignment code that the arenas with those labels should be smoothly distributed to all players. Each player is assigned to groups and arenas in a way that gets each player to play the same number of games from each of the provided labels. Labels that are not in this list are ignored (e.g. to handle the case where a machine's lable is something like "Row 1 Old EB Off, Old, Row 1" where the some labels encode information that is not related to categorizing arenas).
 
 ## What each class does
 
@@ -95,7 +88,9 @@ with comments):
   each player's opponents have been, never at the cost of a repeat opponent
   or a 3-player group. Standings must come from this event only, never
   outside ratings.
-- `$max_spread = 2` relaxes the 3-player rule, close to today's balance.
+- `$max_spread = 2` relaxes the 3-player rule, close to today's balance. May be a
+useful override for tournaments with a small number of players to avoid extra duplicate
+opponents.
 
 **`BalancedGreedyArenaFair`** (extends `BalancedGreedyArena`, ~335 lines with
 comments):
@@ -158,7 +153,7 @@ the commands that reproduce it.
 
 ### Is the code reliable?
 
-- **Same choices as code he can read.** Without labels, the arena class
+- **Same choices as code you can read.** Without labels, the arena class
   picks exactly what the reviewed patch of `BalancedGreedyArena` picks for
   the same random state, and its speed part alone picks exactly what his
   `BalancedGreedyArena` picks. With labels it matches the separately tested
@@ -178,9 +173,6 @@ the commands that reproduce it.
   (113 tests, 10 runs in a row), with no existing test changed.
   `BalancedGreedyArenaFairTest` also runs every test from
   `BalancedGreedyArenaTest` against the new class.
-- **Writing these checks caught two edge cases**, both fixed and tested:
-  the pairing class warned with 1 or 2 players, and Label banks only looked
-  at a machine's first label.
 
 ### Is it fast?
 
@@ -198,8 +190,6 @@ From [upstream/benchmark.md](upstream/benchmark.md), against the default
 
 ### What would users notice?
 
-- **No change from merging alone.** Players see a difference only in
-  events where MPE calls a new class.
 - **Fewer of the most visible complaints.** In real events replayed with
   their real attendance and machines, repeat machine plays fall from 304 to
   0 (144 players, 20 rounds) and 369 to 11 (140 players); in Label banks
@@ -241,16 +231,17 @@ The ones this proposal leans on, for him to confirm or correct:
 ## Draft message to the MPE author
 
 > Hi, I've been benchmarking the pairing and arena classes against replays
-> of real events exported through the API, and I have a PR I'd like to
-> offer for your review. It adds two classes and changes no existing file:
+> of real events exported through the API, and I put together a PR that I think
+> improves things. It adds two classes and changes no existing file:
 >
 > - `BalancedGreedyPairingFair`, with the same constructor and return shape
 >   as `BalancedGreedyPairing`: 3-player groups rotate fairly and it's
 >   faster. It can optionally take this event's standings to even out
->   opponent strength.
+>   opponent strength based on past round results for a narrower strenght
+>   of schedule.
 > - `BalancedGreedyArenaFair`, with the same constructor and return shape
 >   as `BalancedGreedyArena`: in replays it avoids almost every repeat
->   machine play (144 players over 20 rounds: 304 to 0), uses every
+>   machine play (144 players over 20 rounds: 304 repeats goes to 0), uses every
 >   machine, and is faster. It can optionally take machine labels and the
 >   slot order for Label banks.
 >
@@ -258,15 +249,13 @@ The ones this proposal leans on, for him to confirm or correct:
 > changes I can't see, so I've written up what I think it would involve,
 > what players would notice (including one trade-off), how I tested it, and
 > what I couldn't check. I'm happy to run test events, replay any events
-> you choose, add tests, or split or reshape the PR. Would you like me to
-> open it?
+> you choose, add tests, or split or reshape the PR. You can find the PR here...
 
 ## Draft pull request description
 
 > **Add BalancedGreedyPairingFair and BalancedGreedyArenaFair**
 >
-> Two new classes; no existing file changes, so merging alone doesn't
-> change behavior. Each has the same constructor arguments and return shape
+> Two new classes and no existing file changes. Each has the same constructor arguments and return shape
 > as an existing class, and each takes optional extra inputs.
 >
 > 1. **`BalancedGreedyPairingFair`** (same interface as
@@ -279,16 +268,16 @@ The ones this proposal leans on, for him to confirm or correct:
 >    `BalancedGreedyArena`). Computes costs once per build (on its own, the
 >    same choices as `BalancedGreedyArena`) and prefers the least-played
 >    machine among equal-cost ones. With optional labels and slot order it
->    does Label banks: every group plays the director's label order, a
->    machine counts for a label it carries anywhere in its list, and short
->    labels are shared in fixed lanes.
+>    does Label banks: every group plays the specified label order, a
+>    machine counts for a label it carries that label anywhere in its list.
 >
 > **Results, from simulation:** in replays of real events (real attendance
 > and machines, simulated results), using this arena class where
 > "Balanced" uses `BalancedArena` cut repeat machine plays from 304 to 0
 > (144 players, 20 rounds), and 200 league nights took 2.4 CPU s instead
 > of 8.2. **Trade-off:** in small, crowded leagues the fair 3-player rule
-> costs some extra second meetings (18 players, 6 rounds: 12.6 to 17.4);
+> costs some extra second meetings (18 players, 6 rounds: 12.6 repeat opponents 
+> goes to 17.4);
 > `$max_spread = 2` relaxes it.
 >
 > **Testing:** `vendor/bin/phpunit` (113 tests, no existing test changed;
