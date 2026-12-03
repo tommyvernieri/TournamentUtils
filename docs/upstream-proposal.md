@@ -306,6 +306,166 @@ on one cloud machine; only the ratios carry over to MPE's servers):
   scorekeeping to need changes. With labels, the arena class also returns
   each group's label per game.
 
+## Recommended documentation
+
+Suggested text for
+[Common configuration options](https://docs.matchplay.events/configuring-a-tournament/common-configuration-options).
+It follows that page's layout: each setting is a collapsible section, and
+each option is a heading (Player pairing) or a bold line (Arena
+assignment), with "(default)" in the name. Only the options that change are
+shown; the rest of each section stays as it is. The wording is ours and
+yours to change.
+
+### If the new classes replace the Balanced ones (main proposal)
+
+Under **Player pairing**, replace the text for Balanced:
+
+> #### Balanced (default)
+>
+> A thorough attempt will be made to pair players with opponents they
+> have faced the fewest times. This works best in group match play with
+> many players. In small tournaments some repeat opponents can't be
+> avoided.
+>
+> When a round needs 3-player groups, they go to the players who have had
+> the fewest 3-player groups so far, so nobody plays a second 3-player
+> group before everyone has played one. Players who joined late are
+> compared by 3-player groups per round played, so they aren't put in a
+> 3-player group round after round to catch up.
+>
+> Match Play also uses the standings in this tournament to mix stronger
+> and weaker players, so that over the tournament each player's opponents
+> are about as strong as everyone else's. This never adds a repeat
+> opponent or a 3-player group.
+
+The last paragraph applies only if MPE passes standings. If you add a
+setting to turn skill mixing off, it would say so here ("You can turn this
+off with **Mix opponent strength**").
+
+Under **Arena assignment**, replace the text for Balanced:
+
+> **Balanced (default)**
+>
+> Match Play will make a thorough attempt to avoid assigning the same arena
+> to a player more than once. When several arenas are equally good for a
+> group, the one that has been played least in this tournament is picked,
+> so every arena gets used. Arenas are assigned after players are paired,
+> so with few arenas, or when a group's players have already played most
+> of them, some repeats can't be avoided.
+
+And add to Label banks (the existing text stays first):
+
+> **Label banks**
+>
+> *(existing text)* An arena belongs to a label when that label is
+> anywhere in its list of labels, so an arena labelled "Row 1, Old" is
+> used for Old games and its other labels are ignored. When a label has
+> fewer arenas than there are groups, groups share arenas. Match Play
+> keeps the same groups sharing for each game of the round where it can,
+> so they move through the bank one group behind the other.
+
+**Balances across series** stays as it is unless you also use the new
+arena class there.
+
+### If the new classes go behind the checkbox (alternative)
+
+The checkbox is in the **Start next round** window, so its text belongs
+with the page that covers starting rounds, plus one line under Player
+pairing and Arena assignment on this page:
+
+> **Improved pairing and arena assignment (new)**
+>
+> Ticking this box when you start a round uses Match Play's improved
+> balanced pairing and arena assignment for that round: 3-player groups
+> are shared out evenly, players get the arenas they have played least,
+> and every arena gets used. It works with the Balanced pairing and
+> Balanced arena assignment settings. Match Play remembers your choice
+> for the next round.
+
+Under **Player pairing → Balanced** and **Arena assignment → Balanced**:
+
+> To use the improved version, tick **Improved pairing and arena
+> assignment** when you start a round.
+
+## UI mockups
+
+Low-fidelity text mockups, laid out like the current MPE windows: a title,
+radio options each with a name and a one-line description, then
+**Learn more**, **Cancel** and **Update**. `(•)` is the selected option,
+`( )` an unselected one, `[x]` a ticked box. Changed or new text is marked
+with `◀ new` or `◀ changed`.
+
+### Main proposal: descriptions only
+
+No new settings. The only change we'd suggest is the descriptions, so
+directors can see what Balanced does now.
+
+```
+┌─ Update Player pairing ─────────────────────────────────────────┐
+│ (•) Balanced pairing                                            │
+│     Players will be paired with the opponents they have faced   │ ◀ changed
+│     least, and 3-player groups are shared out evenly.           │
+│ ( ) Swiss pairing                                               │
+│     Players will be paired against players with the same       │
+│     win-loss record.                                            │
+│ ( ) Random pairing  …  (other options unchanged)                │
+│                                                                 │
+│ Learn more ↗                              [ Cancel ] [ Update ] │
+└─────────────────────────────────────────────────────────────────┘
+
+┌─ Update Arena assignment ───────────────────────────────────────┐
+│ (•) Balanced                                                    │
+│     Each group gets the arena its players have played least,    │ ◀ changed
+│     and every arena gets used.                                  │
+│ ( ) Random  …  (other options unchanged)                        │
+│                                                                 │
+│ Learn more ↗                              [ Cancel ] [ Update ] │
+└─────────────────────────────────────────────────────────────────┘
+```
+
+If you'd like directors to be able to turn skill mixing off, one checkbox
+under Balanced pairing, ticked by default:
+
+```
+┌─ Update Player pairing ─────────────────────────────────────────┐
+│ (•) Balanced pairing                                            │
+│     Players will be paired with the opponents they have faced   │
+│     least, and 3-player groups are shared out evenly.           │
+│                                                                 │
+│     [x] Mix opponent strength                                   │ ◀ new
+│         Uses this tournament's standings so every player's      │
+│         opponents are about as strong as everyone else's.       │
+│ ( ) Swiss pairing  …                                            │
+└─────────────────────────────────────────────────────────────────┘
+```
+
+### Alternative: the Start next round checkbox
+
+Today the window shows "Combined algorithm (experimental): Pairs players
+and assigns arenas in a combined operation." The suggestion is a new name
+and description, and remembering the box's state between rounds.
+
+```
+┌─ Start next round ──────────────────────────────────────────────┐
+│ Limit arenas to…                                                │
+│ [ Any category                                             ▾ ]  │
+│                                                                 │
+│ [x] Publish round immediately (recommended)                     │
+│     A round must be published to save results.                  │
+│                                                                 │
+│ [x] Improved pairing and arena assignment (new)                 │ ◀ changed
+│     Shares out 3-player groups evenly, gives players the        │
+│     arenas they have played least, and uses every arena.        │
+│     Remembered for the next round.                              │
+│                                                                 │
+│                                       [ Cancel ] [ Start round ]│
+└─────────────────────────────────────────────────────────────────┘
+```
+
+If MPE also passes the Label banks labels to the new arena class, the same
+checkbox would sit under the **Game #1**, **Game #2**, **Game #3** label
+pickers when Label banks is on.
+
 ## What we assume about MPE
 
 Full list with evidence: [upstream-mpe-assumptions.md](upstream-mpe-assumptions.md).

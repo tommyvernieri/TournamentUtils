@@ -446,6 +446,249 @@ and 3-player counts, using the classes MPE uses today inside.
     the arena step takes about 3 ms per round against 17 ms today (two
     events checked).
 
+## Recommended documentation
+
+Suggested text for
+[Common configuration options](https://docs.matchplay.events/configuring-a-tournament/common-configuration-options),
+following that page's layout: each setting is a collapsible section with
+its default in the option name. The wording is ours and yours to change,
+including the setting's name: we've called it **Arena groupings** because
+Match Play calls machines arenas.
+
+### Main design: a new Arena groupings setting
+
+A new section, after **Arena assignment**:
+
+> <details>
+>
+> <summary>Arena groupings</summary>
+>
+> Arena groupings split your arenas into groups by label, for example New,
+> Mid and Old, and make sure every player plays the same number of games
+> on each grouping as every other player. Some rulesets, such as the
+> IFPA's grouping rule, require this. You choose which labels are
+> groupings once, and Match Play works out which grouping each player
+> plays every round. You don't pick a label when you start a round.
+>
+> Arena groupings work with **Balanced** player pairing and **Balanced**
+> arena assignment. They aren't available with Swiss, Random or the other
+> pairing options, or with Label banks.
+>
+> **Off (default)**
+>
+> Arenas are assigned without looking at their labels.
+>
+> **On**
+>
+> Choose the labels that are groupings. Other labels, such as "EB Off" or
+> "Row 2", are ignored. An arena with more than one grouping label belongs
+> to the first one in its list of labels. Arenas with no grouping label
+> aren't used while arena groupings are on.
+>
+> By default every grouping gets the same number of games. To play them in
+> a ratio, give each grouping a share: New 1 and Old 2 gives every player
+> one New game for every two Old games. Each grouping needs arenas roughly
+> in proportion to its share, or groups will wait for an arena.
+>
+> With **one game per round**, Match Play picks a grouping for each player
+> every round and pairs players who need the same grouping. After every
+> round, each player is within one game of their share on every grouping.
+> Players who miss a round or join late catch up in later rounds.
+>
+> With **more than one game per round**, every group plays the same
+> groupings in a round, chosen to keep the field at its shares. When a
+> grouping has fewer arenas than there are groups, groups play the
+> round's games in different orders so they don't queue for the same
+> arenas. Players who miss a round stay behind by the games they missed.
+>
+> Pairing players by grouping means a few more repeat opponents than
+> Balanced pairing without groupings.
+>
+> If you change an arena's grouping label after it has been played, its
+> earlier games count for the new grouping, and Match Play steers the
+> players who played it back toward their shares. To change an arena's
+> grouping, deactivate it and add a new arena instead.
+>
+> </details>
+
+Under **Arena assignment → Label banks**, add one line after the existing
+text:
+
+> To keep every player on the same mix of labels without choosing a label
+> for each game, or with one game per round, see **Arena groupings**.
+
+And on [Managing arenas](https://docs.matchplay.events/configuring-a-tournament/managing-arenas),
+where labels are described, a line such as:
+
+> Labels can also be used as arena groupings, so that every player plays
+> the same number of games on each grouping. See **Arena groupings** in
+> Common configuration options.
+
+### Alternative design: one new Arena assignment option
+
+If you take the [alternative with no new setting](#alternative-no-new-setting-every-label-is-a-grouping),
+a new option under **Arena assignment**, after Label banks:
+
+> **Balanced by label**
+>
+> Every label in the tournament is an arena grouping, and every player
+> plays the same number of games on each label. Match Play works out which
+> label each player plays every round, with one game per round or more.
+> Because every label counts, don't use labels for notes or locations
+> ("EB Off", "Row 2") in a tournament with this option. An arena with
+> several labels belongs to the first one. Only works with Balanced
+> player pairing.
+
+## UI mockups
+
+Low-fidelity text mockups, laid out like the current MPE windows: a title,
+radio options each with a name and a one-line description, then
+**Learn more**, **Cancel** and **Update**. `(•)` is the selected option,
+`[x]` a ticked box, `[ 2 ]` a number field. New or changed text is marked
+`◀ new` or `◀ changed`. The arena counts are examples.
+
+### Config tab
+
+A new row after Arena assignment, showing the groupings and shares when on:
+
+```
+  Arena assignment
+  Balanced
+
+  Arena groupings                                ◀ new
+  New, Mid, Old (equal)        or: New 1 : Old 2, or: Off
+
+  Matches each round
+  One match per round
+```
+
+When Player pairing isn't Balanced pairing, the row reads "Off (needs
+Balanced pairing)" and can't be changed, or is hidden.
+
+### Update Arena groupings
+
+```
+┌─ Update Arena groupings ────────────────────────────────────────┐
+│ ( ) Off                                                         │
+│     Arenas are assigned without looking at their labels.        │
+│ (•) On                                                          │
+│     Every player plays the same number of games on each         │
+│     grouping.                                                   │
+│                                                                 │
+│     Groupings                                     Share         │
+│     [x] New        5 arenas                       [ 1 ]         │
+│     [x] Mid        4 arenas                       [ 1 ]         │
+│     [x] Old        8 arenas                       [ 1 ]         │
+│     [ ] Row 1      6 arenas                                     │
+│     [ ] EB Off     1 arena                                      │
+│                                                                 │
+│     2 arenas have no grouping label and won't be used.          │
+│                                                                 │
+│ Learn more ↗                              [ Cancel ] [ Update ] │
+└─────────────────────────────────────────────────────────────────┘
+```
+
+- The label list is every label used on the tournament's arenas, with how
+  many active arenas carry it as their first grouping label.
+- Shares default to 1. Leaving them all equal means equal games per
+  grouping.
+- The line under the list names what won't be used. Two more warnings we'd
+  suggest: fewer than 2 groupings ticked ("Choose at least two labels"),
+  and a grouping with too few arenas for its share ("Mid has 4 arenas for
+  a third of the games: some groups may wait for an arena").
+
+### Start next round
+
+With arena groupings on there is nothing to choose per round. The window
+says so instead of showing **Limit arenas to…** (one game per round) or
+the **Game #1**, **Game #2** label pickers (Label banks):
+
+```
+┌─ Start next round ──────────────────────────────────────────────┐
+│ Arena groupings are on: New, Mid, Old.                          │ ◀ new
+│ Match Play picks each group's grouping to keep players even.    │
+│                                                                 │
+│ [x] Publish round immediately (recommended)                     │
+│     A round must be published to save results.                  │
+│                                                                 │
+│                                       [ Cancel ] [ Start round ]│
+└─────────────────────────────────────────────────────────────────┘
+```
+
+### Round view
+
+Nothing has to change: each group card already shows its arena. An
+optional addition is the grouping beside the arena name, which helps
+players find the right bank and helps the director check a round:
+
+```
+┌─────────────────────────────┐  ┌─────────────────────────────┐
+│ Earthshaker   Old    ◷ 00:20│  │ Dirty Harry   New    ◷ 01:13│  ◀ new: grouping
+├─────────────────────────────┤  ├─────────────────────────────┤
+│ Player A                    │  │ Player E                    │
+│ Player B                    │  │ Player F                    │
+│ Player C                    │  │ Player G                    │
+│ Player D                    │  │ Player H                    │
+├─────────────────────────────┤  ├─────────────────────────────┤
+│ [Enter results] View details│  │ [Enter results] View details│
+└─────────────────────────────┘  └─────────────────────────────┘
+```
+
+A group waiting for an arena shows "No arena" as today, and could add its
+grouping ("No arena · Old") so the director knows which kind of arena it
+needs.
+
+### No arena available
+
+Today: "No arena was available. Enter results for matches in progress or
+add more arenas to the tournament." With groupings on, naming the
+grouping:
+
+```
+┌─ Something went wrong ──────────────────────────────────────────┐
+│ No Old arena was available. Enter results for matches in        │ ◀ changed
+│ progress or add more arenas with the label "Old" to the         │
+│ tournament.                                                     │
+│                                                       [ Okay ]  │
+└─────────────────────────────────────────────────────────────────┘
+```
+
+### Editing a played arena's labels
+
+When the director changes a grouping label on an arena that has already
+been played in the tournament:
+
+```
+┌─ Change grouping? ──────────────────────────────────────────────┐
+│ Earthshaker has been played 6 times in this tournament.         │ ◀ new
+│ Changing its grouping from Old to Mid also counts those games   │
+│ as Mid games. To keep them as Old games, deactivate this arena  │
+│ and add a new one instead.                                      │
+│                                         [ Cancel ] [ Change ]   │
+└─────────────────────────────────────────────────────────────────┘
+```
+
+### Alternative design: Update Arena assignment
+
+```
+┌─ Update Arena assignment ───────────────────────────────────────┐
+│ ( ) Balanced  …                                                 │
+│ ( ) Label banks                                                 │
+│     Each group will be assigned arenas from a specific label    │
+│     for each game in the round. …                               │
+│ (•) Balanced by label                                           │ ◀ new
+│     Every label is a grouping, and every player plays the same  │
+│     number of games on each label. Don't use labels for notes   │
+│     or locations with this option.                              │
+│ ( ) Balanced across series  …                                   │
+│                                                                 │
+│ Learn more ↗                              [ Cancel ] [ Update ] │
+└─────────────────────────────────────────────────────────────────┘
+```
+
+No Arena groupings row or window in this design. The Start next round,
+round view and error message mockups above apply the same way.
+
 ## How the two proposals relate
 
 | | First proposal only | Label planner only | Both |
