@@ -483,17 +483,17 @@ A new collapsible section on Common configuration options, titled
 > on.
 >
 > By default every grouping gets the same number of games. To play them in
-> a ratio, give each grouping a share: New 1 and Old 2 gives every player
+> a ratio, give each grouping a number: New 1 and Old 2 gives every player
 > one New game for every two Old games. Each grouping needs arenas roughly
-> in proportion to its share, or groups will wait for an arena.
+> in proportion to its ratio, or groups will wait for an arena.
 >
 > With **one game per round**, Match Play picks a grouping for each player
 > every round and pairs players who need the same grouping. After every
-> round, each player is within one game of their share on every grouping.
+> round, each player is within one game of the ratio on every grouping.
 > Players who miss a round or join late catch up in later rounds.
 >
 > With **more than one game per round**, every group plays the same
-> groupings in a round, chosen to keep everyone at their shares. When a
+> groupings in a round, chosen to keep everyone at the ratio. When a
 > grouping has fewer arenas than there are groups, groups play the round's
 > games in different orders so they don't wait for the same arenas.
 > Players who miss a round stay behind by the games they missed.
@@ -504,7 +504,7 @@ A new collapsible section on Common configuration options, titled
 >
 > If you change the grouping label on an arena that has already been
 > played, its earlier games count for the new grouping, and Match Play
-> steers the players who played it back toward their shares. To keep
+> steers the players who played it back toward the ratio. To keep
 > earlier games where they are, deactivate the arena and add a new one
 > instead.
 
@@ -552,11 +552,11 @@ Low-fidelity text mockups, laid out like the current MPE windows: a title,
 radio options each with a name and a one-line description, then
 **Learn more**, **Cancel** and **Update**. `(*)` is the selected option,
 `[x]` a ticked box, `[ 2 ]` a number field. New or changed text is marked
-`◀ new` or `◀ changed`. The arena counts are examples.
+`◀ new` or `◀ changed`.
 
 ### Config tab
 
-A new row after Arena assignment, showing the groupings and shares when on:
+A new row after Arena assignment, showing the groupings and ratio when on:
 
 ```
   Arena assignment
@@ -569,10 +569,12 @@ A new row after Arena assignment, showing the groupings and shares when on:
   One match per round
 ```
 
-When Player pairing isn't Balanced pairing, the row reads "Off (needs
-Balanced pairing)" and can't be changed, or is hidden.
+The row is hidden when Player pairing isn't Balanced pairing, as MPE does
+for other settings that depend on another choice.
 
 ### Update Arena groupings
+
+The tournament's labels as checkboxes:
 
 ```
 ┌─ Update Arena groupings ────────────────────────────────────────┐
@@ -582,27 +584,47 @@ Balanced pairing)" and can't be changed, or is hidden.
 │     Every player plays the same number of games on each         │
 │     grouping.                                                   │
 │                                                                 │
-│     Groupings                                     Share         │
-│     [x] New        5 arenas                       [ 1 ]         │
-│     [x] Mid        4 arenas                       [ 1 ]         │
-│     [x] Old        8 arenas                       [ 1 ]         │
-│     [ ] Row 1      6 arenas                                     │
-│     [ ] EB Off     1 arena                                      │
-│                                                                 │
-│     2 arenas have no grouping label and won't be used.          │
+│     Groupings                                     Ratio         │
+│     [x] New                                       [ 1 ]         │
+│     [x] Mid                                       [ 1 ]         │
+│     [x] Old                                       [ 1 ]         │
+│     [ ] Row 1                                                   │
+│     [ ] EB Off                                                  │
 │                                                                 │
 │ Learn more                                [ Cancel ] [ Update ] │
 └─────────────────────────────────────────────────────────────────┘
 ```
 
-- The label list is every label used on the tournament's arenas, with how
-  many active arenas carry it as their first grouping label.
-- Shares default to 1. Leaving them all equal means equal games per
+- The list is every label used on the tournament's arenas.
+- The ratio defaults to 1 for each grouping, which means equal games per
   grouping.
-- The line under the list names what won't be used. Two more warnings we'd
-  suggest: fewer than 2 groupings ticked ("Choose at least two labels"),
-  and a grouping with too few arenas for its share ("Mid has 4 arenas for
-  a third of the games: some groups may wait for an arena").
+- If fewer than 2 groupings are ticked: "Choose at least two labels."
+
+Alternative: the director types the labels. Arenas are often added after
+the settings are made, so the tournament may have no labels yet when the
+director sets this up.
+
+```
+┌─ Update Arena groupings ────────────────────────────────────────┐
+│ ( ) Off                                                         │
+│     Arenas are assigned without looking at their labels.        │
+│ (*) On                                                          │
+│     Every player plays the same number of games on each         │
+│     grouping.                                                   │
+│                                                                 │
+│     Label                                         Ratio         │
+│     [ New                          ]              [ 1 ]    x    │
+│     [ Mid                          ]              [ 1 ]    x    │
+│     [ Old                          ]              [ 1 ]    x    │
+│     + Add grouping                                              │
+│                                                                 │
+│ Learn more                                [ Cancel ] [ Update ] │
+└─────────────────────────────────────────────────────────────────┘
+```
+
+- Each label is matched to the arenas' labels when a round starts, so the
+  arenas can be added or relabelled later.
+- `x` removes a grouping. At least two are needed.
 
 ### Start next round
 
@@ -631,14 +653,14 @@ rounds. A line says groupings are on:
 ### No arena available
 
 Today: "No arena was available. Enter results for matches in progress or
-add more arenas to the tournament." With groupings on, naming the
-grouping:
+add more arenas to the tournament." With groupings on, the second
+sentence could name the grouping:
 
 ```
 ┌─ Something went wrong ──────────────────────────────────────────┐
-│ No Old arena was available. Enter results for matches in        │ ◀ changed
-│ progress or add more arenas with the label "Old" to the         │
-│ tournament.                                                     │
+│ No arena was available. Enter results for matches in progress   │
+│ or add more arenas with the label "Old" to the tournament.      │ ◀ changed
+│                                                                 │
 │                                                       [ Okay ]  │
 └─────────────────────────────────────────────────────────────────┘
 ```
