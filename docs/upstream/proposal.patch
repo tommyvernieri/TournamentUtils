@@ -1,4 +1,4 @@
-From 1ef9fd71f18835da3d05184f2d7241720f635eea Mon Sep 17 00:00:00 2001
+From ae596041348aca9e294b077b50476cff24651404 Mon Sep 17 00:00:00 2001
 From: Tommy Vernieri <330198+tommyvernieri@users.noreply.github.com>
 Date: Thu, 3 Dec 2026 02:19:36 +0000
 Subject: [PATCH 1/2] Add BalancedGreedyPairingFair: fair 3-player groups,
@@ -8,18 +8,18 @@ A new class with the same constructor arguments and return shape as
 BalancedGreedyPairing. No existing file changes, so nothing that calls
 BalancedGreedyPairing today is affected.
 
-- 3-player groups rotate fairly: short-group seats go to the players with
+* 3-player groups rotate fairly: short-group seats go to the players with
   the fewest short groups so far, so nobody gets a second one before
   everyone has had one. Late arrivals are compared by short groups per
   round played, worked out from the history passed in.
-- A swap pass after the restarts lowers repeat-opponent cost without
+* A swap pass after the restarts lowers repeat-opponent cost without
   breaking that rule. Opponent counts are tallied once per build; the cost
   function returns exactly the parent's values.
-- Optional 6th argument $standings (this event's scores only): a second
+* Optional 6th argument $standings (this event's scores only): a second
   swap pass evens out how strong each player's opponents have been, never
   at the cost of a repeat opponent or a 3-player group. Without it, no
   skill mixing.
-- Trade-off: in small, crowded fields the strict 3-player rule can cost
+* Trade-off: in small, crowded fields the strict 3-player rule can cost
   extra repeat opponents; $max_spread = 2 relaxes it.
 ---
  src/BalancedGreedyPairingFair.php             | 714 ++++++++++++++++++
@@ -1139,7 +1139,7 @@ index ec0416b..6fc26f0 100644
 2.43.0
 
 
-From c1594c35cd60291cec3f54cfdaffb52879864906 Mon Sep 17 00:00:00 2001
+From 357b83d0645e5493f59bca864c79b1bda5d5ec37 Mon Sep 17 00:00:00 2001
 From: Tommy Vernieri <330198+tommyvernieri@users.noreply.github.com>
 Date: Thu, 3 Dec 2026 02:19:38 +0000
 Subject: [PATCH 2/2] Add BalancedGreedyArenaFair: faster, every machine used,
@@ -1149,13 +1149,13 @@ A new class with the same constructor arguments and return shape as
 BalancedGreedyArena (and BalancedArena). No existing file changes, so
 nothing that calls the existing arena classes today is affected.
 
-- Speed: each (group, arena) cost and each player's play total are
+* Speed: each (group, arena) cost and each player's play total are
   computed once per build() instead of in every iteration, and skip lists
   are hash lookups. This alone picks the same arenas as BalancedGreedyArena.
-- Among arenas with the same cost for a group, the least-played one in the
+* Among arenas with the same cost for a group, the least-played one in the
   event wins (ties stay random), so every machine gets used. Usage is
   summed from $arena_plays.
-- Optional 5th and 6th arguments for Label banks: each arena's labels and
+* Optional 5th and 6th arguments for Label banks: each arena's labels and
   the director's label for each game. Every group plays the labels in that
   order; a machine counts for a label it carries in any position, and
   other labels (notes, locations) are ignored. When a label has fewer
