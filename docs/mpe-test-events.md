@@ -63,11 +63,14 @@ round fairly often; the separate classes never do (0 of 40 group-rounds in
 
 ## Assumption 4: how does a waiting group get its machine?
 
-**Mostly answered, no need to run Event C.** The owner confirmed a waiting
-game shows an Arena button and gets a machine only when the director clicks
-it and picks "Automatically pick arena", "Any <label> arena" or a specific
-machine. One automatic pick in 287112 fits `ArenaSelector`. The rest of this
-section is kept for reference.
+**Answered by Event C (test event 287186).** A waiting game gets a machine
+only when the director clicks its **Assign arena** button and picks
+"Automatically pick arena", "Any <label> arena" or a specific machine. In
+287186 three waiting groups were assigned one at a time with 4 machines
+free, and every pick fits `ArenaSelector`. The first pick rules out
+`BalancedArena`'s cost (it would have picked a different machine). Details
+in [mpe-replay-findings.md](mpe-replay-findings.md#test-event-287186-how-a-waiting-group-gets-its-machine).
+The setup below is kept for reference.
 
 In 287025 we saw that when a round starts while machines are busy, some
 groups wait with no machine. We think MPE later gives each waiting game a
@@ -110,7 +113,7 @@ and each round has 4 groups.
    game open. That gives 4 free machines while 3 groups wait. Write down
    which machines are free.
 7. **Assign the waiting games one at a time.** For each waiting game, click
-   its Arena button and pick "Automatically pick arena". Write down the
+   its **Assign arena** button and pick "Automatically pick arena". Write down the
    machine it got, in order. Don't pick a machine by hand.
 8. **Export now**, then finish the event normally and export again at the
    end. (The export script throttles itself, so two runs are fine.)

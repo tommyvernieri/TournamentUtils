@@ -39,7 +39,7 @@ reviewed on its merits.
 | A group never gets the same machine twice in one round | Both arena classes already guarantee this | Confirmed | Test events 287023 and 287025: 0 of 40 group-rounds had a repeat. Picking each game's machine on its own would show none only 0.04% and 0.5% of the time. |
 | All games of a round start together | One call for the whole round | Confirmed | 202988: all 35 games of a round have the same start time. |
 | Director starts a round while some machines are still busy | Arenas given only from free machines; the rest of the groups get no machine and wait | Confirmed | Test event 287025, round 6: 2 of 5 machines free, two groups got both of them, the other two groups got none. |
-| A waiting game gets a machine later | Not automatic: the director clicks the game's **Arena** button and picks "Automatically pick arena", "Any <label> arena" or a specific machine. The automatic picks fit `ArenaSelector` (one game, a random machine nobody in the group has played, else the least-played), with free machines filtered by label for "Any <label>" | Owner + Test event | Owner's screenshot of the Select arena dialog. Test event 287112: an automatic pick with all 6 machines free chose one of the 3 machines neither player had played. One pick, so which class runs is still inferred. |
+| A waiting game gets a machine later | Not automatic: the director clicks the game's **Arena** button and picks "Automatically pick arena", "Any <label> arena" or a specific machine. The automatic picks fit `ArenaSelector` (one game, a random machine nobody in the group has played, else the least-played), with free machines filtered by label for "Any <label>" | Owner + Test event | Owner's screenshot of the Select arena dialog. Test event 287112: an automatic pick with all 6 machines free chose one of the 3 machines neither player had played. Test event 287186 (Event C): three waiting groups assigned one at a time with 4 machines free; all three picks fit `ArenaSelector`, and the first rules out `BalancedArena`'s cost. Which class runs is still inferred from behavior. |
 | Opponent history passed to pairing | Every game created in this tournament, finished or not | Confirmed | Test event 287025, round 7: "completed games only" is ruled out (actual cost 371 against a simulated range of 282 to 301). Can't separate "games with a machine" from "all games". |
 | Arena history passed to arena assignment | Same as opponent history (every game created) | Inferred | Only pairing was tested. |
 | `amount` passed to arena classes | The "Matches each round" setting (`gamesPerRound`) | Inferred | Matches the games per group seen in every export. |
@@ -72,10 +72,14 @@ These are the questions for the MPE author.
    written. If it does call `BalancedArena` somewhere (for example per
    group), the swap would change Label banks too.
 4. **"Automatically pick arena" for one game uses `ArenaSelector`, not
-   `BalancedArena`.** Greedy arena preview. Partly checked: the owner
+   `BalancedArena`.** Greedy arena preview. Checked by behavior: the owner
    confirmed that a waiting game only gets a machine when the director
-   clicks its Arena button, so this is a separate, one-game path. If it uses
-   `BalancedArena` with one group, the swap changes that path too;
+   clicks its Assign arena button, so this is a separate, one-game path,
+   and in test event 287186 its picks fit `ArenaSelector` and not
+   `BalancedArena`'s cost (see
+   [mpe-replay-findings.md](mpe-replay-findings.md#test-event-287186-how-a-waiting-group-gets-its-machine)).
+   Only the author can confirm the code path. If it did use `BalancedArena`
+   with one group, the swap would change that path too;
    `BalancedGreedyArena` accepts the same input, so it would still work.
 5. **MPE leaves `BalancedArena`'s iteration count at the default (1000)
    and sets `skip_list` the same way for both classes.** Greedy arena
@@ -122,6 +126,5 @@ Exact setups are in [mpe-test-events.md](mpe-test-events.md).
 - Assumption 11: in a test event with 3 games per round, export it and
   count opponent entries per game (the export has one record per game).
   Checking what MPE passes in `$three_player_group_counts` needs the author.
-- Assumption 4: mostly answered without a special event (see the table).
-  Only the class behind "Automatically pick arena" is left, and the
-  previews don't depend on it.
+- Assumption 4: done by behavior (287112, 287186). The picks fit
+  `ArenaSelector`; only the author can confirm the code path.
