@@ -339,9 +339,7 @@ paragraphs:
 > everyone else's. This never adds a repeat opponent or a three-player
 > group.
 
-The last paragraph applies only if MPE passes standings. If you add a way
-to turn skill mixing off, it would end with "You can turn this off with
-**Mix opponent strength**."
+The last paragraph applies only if MPE passes standings.
 
 Under **Arena assignment**, Balanced changes. The current text says arena
 balancing "will not be as effective as the player pairing balancing",
@@ -395,7 +393,7 @@ this heading instead of describing the default.
 
 Low-fidelity text mockups, laid out like the current MPE windows: a title,
 radio options each with a name and a one-line description, then
-**Learn more**, **Cancel** and **Update**. `(•)` is the selected option,
+**Learn more**, **Cancel** and **Update**. `(*)` is the selected option,
 `( )` an unselected one, `[x]` a ticked box. Changed or new text is marked
 with `◀ new` or `◀ changed`.
 
@@ -406,40 +404,24 @@ directors can see what Balanced does now.
 
 ```
 ┌─ Update Player pairing ─────────────────────────────────────────┐
-│ (•) Balanced pairing                                            │
+│ (*) Balanced pairing                                            │
 │     Players will be paired with the opponents they have faced   │ ◀ changed
 │     least, and 3-player groups are shared out evenly.           │
 │ ( ) Swiss pairing                                               │
-│     Players will be paired against players with the same       │
+│     Players will be paired against players with the same        │
 │     win-loss record.                                            │
-│ ( ) Random pairing  …  (other options unchanged)                │
+│ ( ) Random pairing  ...  (other options unchanged)              │
 │                                                                 │
-│ Learn more ↗                              [ Cancel ] [ Update ] │
+│ Learn more                                [ Cancel ] [ Update ] │
 └─────────────────────────────────────────────────────────────────┘
 
 ┌─ Update Arena assignment ───────────────────────────────────────┐
-│ (•) Balanced                                                    │
+│ (*) Balanced                                                    │
 │     Each group gets the arena its players have played least,    │ ◀ changed
 │     and every arena gets used.                                  │
-│ ( ) Random  …  (other options unchanged)                        │
+│ ( ) Random  ...  (other options unchanged)                      │
 │                                                                 │
-│ Learn more ↗                              [ Cancel ] [ Update ] │
-└─────────────────────────────────────────────────────────────────┘
-```
-
-If you'd like directors to be able to turn skill mixing off, one checkbox
-under Balanced pairing, ticked by default:
-
-```
-┌─ Update Player pairing ─────────────────────────────────────────┐
-│ (•) Balanced pairing                                            │
-│     Players will be paired with the opponents they have faced   │
-│     least, and 3-player groups are shared out evenly.           │
-│                                                                 │
-│     [x] Mix opponent strength                                   │ ◀ new
-│         Uses this tournament's standings so every player's      │
-│         opponents are about as strong as everyone else's.       │
-│ ( ) Swiss pairing  …                                            │
+│ Learn more                                [ Cancel ] [ Update ] │
 └─────────────────────────────────────────────────────────────────┘
 ```
 
@@ -451,8 +433,8 @@ and description, and remembering the box's state between rounds.
 
 ```
 ┌─ Start next round ──────────────────────────────────────────────┐
-│ Limit arenas to…                                                │
-│ [ Any category                                             ▾ ]  │
+│ Limit arenas to...                                              │
+│ [ Any category                                             v ]  │
 │                                                                 │
 │ [x] Publish round immediately (recommended)                     │
 │     A round must be published to save results.                  │

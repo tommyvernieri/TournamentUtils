@@ -556,7 +556,7 @@ label** instead of Arena groupings.
 
 Low-fidelity text mockups, laid out like the current MPE windows: a title,
 radio options each with a name and a one-line description, then
-**Learn more**, **Cancel** and **Update**. `(•)` is the selected option,
+**Learn more**, **Cancel** and **Update**. `(*)` is the selected option,
 `[x]` a ticked box, `[ 2 ]` a number field. New or changed text is marked
 `◀ new` or `◀ changed`. The arena counts are examples.
 
@@ -584,7 +584,7 @@ Balanced pairing)" and can't be changed, or is hidden.
 ┌─ Update Arena groupings ────────────────────────────────────────┐
 │ ( ) Off                                                         │
 │     Arenas are assigned without looking at their labels.        │
-│ (•) On                                                          │
+│ (*) On                                                          │
 │     Every player plays the same number of games on each         │
 │     grouping.                                                   │
 │                                                                 │
@@ -597,7 +597,7 @@ Balanced pairing)" and can't be changed, or is hidden.
 │                                                                 │
 │     2 arenas have no grouping label and won't be used.          │
 │                                                                 │
-│ Learn more ↗                              [ Cancel ] [ Update ] │
+│ Learn more                                [ Cancel ] [ Update ] │
 └─────────────────────────────────────────────────────────────────┘
 ```
 
@@ -628,29 +628,6 @@ the **Game #1**, **Game #2** label pickers (Label banks):
 └─────────────────────────────────────────────────────────────────┘
 ```
 
-### Round view
-
-Nothing has to change: each group card already shows its arena. An
-optional addition is the grouping beside the arena name, which helps
-players find the right bank and helps the director check a round:
-
-```
-┌─────────────────────────────┐  ┌─────────────────────────────┐
-│ Earthshaker   Old    ◷ 00:20│  │ Dirty Harry   New    ◷ 01:13│  ◀ new: grouping
-├─────────────────────────────┤  ├─────────────────────────────┤
-│ Player A                    │  │ Player E                    │
-│ Player B                    │  │ Player F                    │
-│ Player C                    │  │ Player G                    │
-│ Player D                    │  │ Player H                    │
-├─────────────────────────────┤  ├─────────────────────────────┤
-│ [Enter results] View details│  │ [Enter results] View details│
-└─────────────────────────────┘  └─────────────────────────────┘
-```
-
-A group waiting for an arena shows "No arena" as today, and could add its
-grouping ("No arena · Old") so the director knows which kind of arena it
-needs.
-
 ### No arena available
 
 Today: "No arena was available. Enter results for matches in progress or
@@ -666,41 +643,26 @@ grouping:
 └─────────────────────────────────────────────────────────────────┘
 ```
 
-### Editing a played arena's labels
-
-When the director changes a grouping label on an arena that has already
-been played in the tournament:
-
-```
-┌─ Change grouping? ──────────────────────────────────────────────┐
-│ Earthshaker has been played 6 times in this tournament.         │ ◀ new
-│ Changing its grouping from Old to Mid also counts those games   │
-│ as Mid games. To keep them as Old games, deactivate this arena  │
-│ and add a new one instead.                                      │
-│                                         [ Cancel ] [ Change ]   │
-└─────────────────────────────────────────────────────────────────┘
-```
-
 ### Alternative design: Update Arena assignment
 
 ```
 ┌─ Update Arena assignment ───────────────────────────────────────┐
-│ ( ) Balanced  …                                                 │
+│ ( ) Balanced  ...                                               │
 │ ( ) Label banks                                                 │
 │     Each group will be assigned arenas from a specific label    │
-│     for each game in the round. …                               │
-│ (•) Balanced by label                                           │ ◀ new
+│     for each game in the round. ...                             │
+│ (*) Balanced by label                                           │ ◀ new
 │     Every label is a grouping, and every player plays the same  │
 │     number of games on each label. Don't use labels for notes   │
 │     or locations with this option.                              │
-│ ( ) Balanced across series  …                                   │
+│ ( ) Balanced across series  ...                                 │
 │                                                                 │
-│ Learn more ↗                              [ Cancel ] [ Update ] │
+│ Learn more                                [ Cancel ] [ Update ] │
 └─────────────────────────────────────────────────────────────────┘
 ```
 
-No Arena groupings row or window in this design. The Start next round,
-round view and error message mockups above apply the same way.
+No Arena groupings row or window in this design. The Start next round
+and error message mockups above apply the same way.
 
 ## How the two proposals relate
 
