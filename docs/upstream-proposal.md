@@ -27,6 +27,13 @@ combined first message for sending both.
 These classes use the existing method signatures to make adoption
 straightforward.
 
+**No new settings in MPE.** Each class is meant to replace the class
+behind an existing option ("Balanced" arena assignment and "Balanced
+pairing"), not to be a new option. The optional label inputs come from
+the existing Label banks setup. Standings need no setting either, unless
+you'd like directors to be able to turn skill mixing off, in which case
+it would be one new option.
+
 **The two classes are independent.** The arena class works with groups
 from any pairing class, and the pairing class doesn't know how machines
 are assigned. Either can be adopted without the other. The arena class

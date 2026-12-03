@@ -58,6 +58,9 @@ class LabelPlannedPairing
 
     public $games_per_round = 1;
 
+    /** Pick each grouping's 3-player group players field-wide (see split()). */
+    public $balance_three_player_groups = true;
+
     public function __construct(
         $list,
         $previously_matched = [],
@@ -101,25 +104,80 @@ class LabelPlannedPairing
         $groups = [];
         $labels = [];
         foreach ($buckets as $label => $players) {
-            $sub = [];
-            foreach ($players as $p) {
-                $sub[$p] = $this->list[$p];
-            }
-            $result = $this->pair($sub);
-            $cost += $result['cost'];
-            foreach ($result['groups'] as $group) {
-                $labels[count($groups)] = (string) $label;
-                $groups[] = $group;
+            foreach ($this->split($players) as [$ps, $size]) {
+                $sub = [];
+                foreach ($ps as $p) {
+                    $sub[$p] = $this->list[$p];
+                }
+                $result = $this->pair($sub, $size);
+                $cost += $result['cost'];
+                foreach ($result['groups'] as $group) {
+                    $labels[count($groups)] = (string) $label;
+                    $groups[] = $group;
+                }
             }
         }
 
         return ['cost' => $cost, 'groups' => $groups, 'labels' => $labels];
     }
 
-    protected function pair(array $list): array
+    /**
+     * A grouping's players as [[players, group size], ...]. When its count
+     * needs 3-player groups, the players with the fewest 3-player groups
+     * per game played (ties drawn at random) are paired separately (3, 6
+     * or 9 players, which the pairing class splits into groups of 3) and
+     * the rest in groups of 4, so who plays short is decided field-wide by
+     * the same measure in every grouping, not by each pairing call.
+     */
+    protected function split(array $players): array
+    {
+        $short = 3 * LabelPlanner::shortGroups(count($players));
+        if ($short === 0 || $short >= count($players) || ! $this->balance_three_player_groups) {
+            return [[$players, $this->group_size]];
+        }
+        $rate = [];
+        foreach ($players as $p) {
+            $games = array_sum($this->arena_plays[$p] ?? []);
+            $rate[$p] = round(($this->three_player_group_counts[$p] ?? 0) / max(1, $games), 9);
+        }
+        $order = $players;
+        shuffle($order);
+        usort($order, fn ($a, $b) => $rate[$a] <=> $rate[$b]);
+        $cut = $rate[$order[$short - 1]];
+        // Everyone below the cut plays short; among the players at the cut,
+        // take those who have met the chosen ones least, so 3-player groups
+        // don't keep repeating opponents.
+        $chosen = array_values(array_filter($order, fn ($p) => $rate[$p] < $cut));
+        $pool = array_values(array_filter($order, fn ($p) => $rate[$p] == $cut));
+        $met = function ($p) use (&$chosen) {
+            $n = 0;
+            $seen = array_count_values(array_map('strval', $this->previously_matched[$p] ?? []));
+            foreach ($chosen as $q) {
+                $n += $seen[(string) $q] ?? 0;
+            }
+
+            return $n;
+        };
+        while (count($chosen) < $short) {
+            $best = null;
+            foreach ($pool as $i => $p) {
+                if ($best === null || $met($p) < $met($pool[$best])) {
+                    $best = $i;
+                }
+            }
+            $chosen[] = $pool[$best];
+            array_splice($pool, $best, 1);
+        }
+        $players = array_merge($chosen, array_values(array_diff($order, $chosen)));
+
+        // 3, 6 or 9 players: the pairing class splits them into groups of 3.
+        return [[array_slice($players, $short), $this->group_size], [array_slice($players, 0, $short), $this->group_size]];
+    }
+
+    protected function pair(array $list, ?int $size = null): array
     {
         $class = $this->pairing_class;
 
-        return (new $class($list, $this->previously_matched, $this->group_size, $this->three_player_group_counts))->build();
+        return (new $class($list, $this->previously_matched, $size ?? $this->group_size, $this->three_player_group_counts))->build();
     }
 }

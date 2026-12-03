@@ -1,4 +1,4 @@
-# Second proposal for the MPE author: the label planner (not sent)
+# Second proposal for the MPE author: machine groupings without a fixed label order (not sent)
 
 This is a second upstream proposal, separate from the first one in
 [upstream-proposal.md](upstream-proposal.md) (`BalancedGreedyArenaFair`
@@ -7,41 +7,61 @@ and either one, both, or neither can be taken. Nothing here has been sent: per
 [mpe-access-rules.md](mpe-access-rules.md), nothing goes upstream until the
 project owner has reviewed it.
 
-The main difference: the first proposal offers classes with the same
-interface as classes MPE already calls. This one offers a class that MPE
-has nowhere to call today. Using it needs new work in MPE's round
-generation and a new tournament director setting. The MPE side is
-described below as well as we can from outside, and it is the larger
-part.
+In short: a more flexible way to run events whose machines are split into
+groupings by label (for example New, Mid and Old), the job Label banks
+does today. The director names the groupings once, and the library keeps
+every player on the same mix of groupings, round after round, without the
+director picking a label for each game:
 
-## The problem
+- **Any round format.** Rounds of one game or several. Single-game rounds
+  give players 1.5 to 2.8 times as many different opponents as Label banks
+  over the same games.
+- **Any mix.** Equal games per grouping, or a ratio such as 1 New : 2 Old,
+  whatever the games per round. Label banks can only give the mix that its
+  per-game labels add up to (2 groupings with 3 games per round is 2:1 or
+  1:2 in any one round).
+- **Shorter rounds when a grouping is short of machines.** Groups play
+  their games in different orders instead of queueing for the same few
+  machines: 3 to 37% shorter events than Label banks in our simulations.
+- **Fewer repeat machine plays**, and players who missed a round or were
+  moved by hand are steered back (in single-game rounds).
 
-The IFPA machine-grouping rule, as we understand it: over the whole event,
-every player plays the same number of games on each machine grouping (for
-example New, Mid and Old) as every other player. Round and order don't
-matter, and the groupings don't have to be played equally: a director can
-choose, say, 5 New and 10 Old games per player, as long as every player
-gets that mix.
+It also meets the IFPA's grouping rule for events that need it (every
+player plays the same games per grouping), though few events do.
 
-In MPE today, as far as we can tell, the only setting that keeps this rule
-is Label banks, which needs rounds of several games with one game per
-grouping. With single-game rounds and the "Balanced" settings, groupings
-are ignored, and in our replays 21 to 58 players per event end with a
+The main difference from the first proposal: that one offers classes with
+the same interface as classes MPE already calls. This one needs new work
+in MPE's round generation and, in the main design, a new tournament
+setting. [An alternative with no new setting](#alternative-no-new-setting-every-label-is-a-grouping)
+is at the end of the proposal section. The MPE side is described below as
+well as we can from outside, and it is the larger part.
+
+## What Label banks can't do today
+
+Label banks, as far as we can tell, is MPE's only way to give every
+player the same mix of groupings. It needs rounds of several games, and
+the director picks the label for each game at the start of every round,
+so keeping the mix right is up to the director, round by round. Every
+group plays the same label in the same game, so when a label has fewer
+machines than groups, groups share and queue for those machines (test
+event 287030: each machine went to 3 groups in every game).
+
+With single-game rounds and the "Balanced" settings, groupings are
+ignored, and in our replays 21 to 58 players per event end with a
 different mix of groupings (worst case 12 games apart on one grouping).
 
-Label banks has its own limit: the director sets one label per game and
-every round uses that order. The order has to match the shares exactly, so
-an event with two groupings and three games per round can only be 2:1
-(New, Old, New every round), and three groupings with two games per round
-leave one grouping unplayed.
-
-Choosing machines more carefully can't fix this in single-game rounds. We
-tried an arena step that picks each group's grouping from what its members
+Choosing machines more carefully can't fix single-game rounds. We tried
+an arena step that picks each group's grouping from what its members
 need: once groups are formed without looking at groupings, a group's
 members often need different ones, and 16 to 41 players per event still
 end off ([label-arena-results.md](label-arena-results.md)). Who plays
-together has to depend on who needs which grouping, so the decision has to
-come before pairing.
+together has to depend on who needs which grouping, so the decision has
+to come before pairing.
+
+The IFPA grouping rule, as we understand it, asks for the same thing:
+over the whole event, every player plays the same number of games on each
+grouping as every other player. Round and order don't matter, and the
+groupings don't have to be played equally.
 
 ## The proposal
 
@@ -167,6 +187,42 @@ groupings and their shares, storage for it, and decisions on edge cases
 also what keeps the feature from changing any event whose director hasn't
 asked for it.
 
+### What changes in MPE's settings
+
+- **One new tournament setting**, off by default: the grouping labels and,
+  optionally, their shares. This is the only new setting.
+- **No new pairing or arena options.** With the setting on, MPE constructs
+  `LabelPlannedPairing` where "Balanced pairing" constructs
+  `BalancedGreedyPairing`, and `LabelPlannedArena` where "Balanced" arena
+  assignment constructs `BalancedArena`. With it off, nothing changes. The
+  two classes also do exactly what today's classes do when no grouping
+  labels are passed.
+- **Label banks stays as it is.** A director uses Label banks or the
+  grouping setting for a round, not both. MPE could decide later whether
+  to keep both.
+- MPE would decide whether the setting is offered with pairing and arena
+  options other than the Balanced ones, or hidden for them.
+
+### Alternative: no new setting, every label is a grouping
+
+If a new setting is more than MPE has time for, the same classes can ship
+with **one new choice in the existing arena assignment options** (next to
+Balanced and Label banks), for example "Balanced by label":
+
+- Choosing it means every machine label in the event is a grouping, with
+  equal shares. MPE passes all of the event's labels as
+  `$grouping_labels` and calls the two planned classes in place of the
+  Balanced ones. No new setting page, storage or validation.
+- The trade-off for directors: with this option they can't use labels for
+  notes or locations ("Row 2", "EB Off"), because those would become
+  groupings, and there's no ratio between groupings. A machine with two
+  labels counts for the first one.
+- It has to be a choice the director makes, not a change to the existing
+  Balanced option: events that use labels for notes today would otherwise
+  start being grouped by them.
+- The library code is the same in both designs, so the grouping setting
+  can be added later without changing it.
+
 ## What adopting it would involve
 
 We can't see MPE's code, so this is our best understanding. Each item is
@@ -174,7 +230,9 @@ real work.
 
 1. **A tournament setting naming the grouping labels and, optionally,
    their shares**, off by default. Event setup, storage and validation.
-   It is separate from Label banks, where the director chooses the label
+   (The [alternative](#alternative-no-new-setting-every-label-is-a-grouping)
+   replaces this with one new arena assignment choice.) It is separate
+   from Label banks, where the director chooses the label
    for each game round by round. Decided on the tournament side:
    - A machine may carry two grouping labels; it belongs to the first one
      in its own label order, so the director controls it by the order.
@@ -278,45 +336,60 @@ real work.
 ## What players and directors would see
 
 From [bench/baselines/2026-12-03-label-planner.md](../bench/baselines/2026-12-03-label-planner.md):
-the three real Label banks events and nine synthetic ones, each run as
-single-game rounds with the same games per player, 10 seeds, simulated
-results. "Planner" below is `LabelPlannedPairing` and `LabelPlannedArena`
-with the optional history and 3-player counts, using the classes MPE uses
-today inside.
+the three real Label banks events and fourteen synthetic ones (five with
+unequal shares), each run as single-game rounds with the same games per
+player, 10 seeds, simulated results. "Planner" below is
+`LabelPlannedPairing` and `LabelPlannedArena` with the optional history
+and 3-player counts, using the classes MPE uses today inside.
 
-- **The rule is met.** 0 players off in all 12 events, and after every
-  round each player's counts are within 1 of each other, so an event that
-  stops early is still close. Today's single-game rounds: 21 to 58 players
-  off per event.
-- **Unequal shares work too.** In five synthetic events with shares of
-  1:1:2, 1:2, 3:2, 3:2:1 and 2:1:1, every player present for the whole
-  event ended exactly in the ratio (today: 20 to 52 players off per
-  event). The costs are the same kind as with equal shares: in the
-  48-player, 1:1:2 event, repeat meetings rose from 22 to 41. Waits for a
-  machine rose in two events (3:2:1: from 0 to 4 groups per event, 14%
-  longer in the time model; 2:1:1 with arrivals and departures: from 3 to
-  6, 12% longer).
+- **Every player gets the same mix.** 0 players off in all 12 events with
+  equal shares, and after every round each player's counts are within 1
+  of each other, so an event that stops early is still close. Today's
+  single-game rounds: 21 to 58 players off per event.
+- **Unequal shares work too.** In five events with shares of 1:1:2, 1:2,
+  3:2, 3:2:1 and 2:1:1, every player present for the whole event ended
+  exactly in the ratio (today: 20 to 52 players off per event).
+- **3-player groups are shared out at least as fairly as today.** Players
+  with 2 or more 3-player groups more than someone else, among players
+  present every round:
+  - 0 in 14 of 17 events. Today's classes, without groupings, have up to
+    12.7 such players in the same events.
+  - 1.9 in one real event, where today has 0; 2.1 in a 30-player event
+    with 4 groupings (today 8.5); 0.3 in a 66-player event with arrivals
+    and departures (today 0).
+  - How: in each grouping, the players with the fewest 3-player groups per
+    game played (field wide) are put in its 3-player groups, choosing
+    among equals those who have met least. In small fields the planner
+    also plans the rest of each cycle of groupings, so its last round
+    doesn't need extra 3-player groups. Without that, the same players
+    could land in those extra groups every cycle.
 - **Nothing new in the round view.** Each round has one game per group,
   and groups on different groupings in the same round is how single-game
   rounds already look.
-- **About the same opponent variety as single-game rounds today, with some
-  more repeat meetings.** Distinct opponents per player drop by 0 to 8%
-  (236037: 59.3 to 57.7 distinct opponents). Repeat meetings rise,
-  because a player can only be grouped with players who need the same
-  grouping: 236037 goes from 334 to 385 repeat meetings (+15%), a
-  48-player event from 218 to 249 (+14%), a 64-player event from 22 to 32.
-  The optional opponent history recovers 60 to 100% of the gap the planner
-  would otherwise open ([label-arena-results.md](label-arena-results.md#opponent-mixing-in-the-planner)).
+- **More repeat meetings.** This is the main cost. A player can only be
+  grouped with players who need the same grouping that round, and 3-player
+  groups are filled from a small set of players. Distinct opponents per
+  player drop by 0 to 10% (real event 236037: 59.3 to 57.5). Repeat
+  meetings: 236037 334 to 392 (+18%), a 48-player event 218 to 249
+  (+14%), a 47-player event 204 to 250 (+23%), and a 30-player event 87
+  to 128 (+47%), the worst case. The optional opponent history recovers
+  60 to 100% of the gap the planner would otherwise open
+  ([label-arena-results.md](label-arena-results.md#opponent-mixing-in-the-planner)).
 - **Compared with Label banks** (same games): 1.5 to 2.8 times as many
   different opponents. In the time model, single-game rounds take longer
   than Label banks when machines are plentiful (236037: +29%), and are 21
   to 31% shorter when a grouping has fewer machines than there are groups
-  ([label-arena-results.md](label-arena-results.md)). This is a director's
-  choice of format, not a replacement for Label banks.
-- **Event length against single-game rounds today:** within 2.5% in 10 of
-  12 events, and 6% shorter in one (30 players, 4 groupings). With 5/4/3
-  machines for 47 players it is 17% longer (28.0 to 32.9 game-lengths),
-  because one group per round waits for a machine of its grouping.
+  ([label-arena-results.md](label-arena-results.md)).
+- **Event length against single-game rounds today:** within 2.5% in 12 of
+  17 events and 4% shorter in one (30 players, 4 groupings). Longer in
+  three where a grouping is short of machines for its share, so groups
+  wait: 47 players on 5/4/3 machines, 28.0 to 35.4 game-lengths (+26%);
+  shares 3:2:1 (+11%) and 2:1:1 (+12%).
+- **Speed:** planning plus pairing plus arenas is faster than today's
+  single-game round in 15 of 17 events (236037: 174 to 58 ms per round),
+  because pairing several small groups of players is cheaper than pairing
+  the whole field. Slower in two: 3.8 to 5.1 ms in the smallest event and
+  11.3 to 20.3 ms in the 66-player event with shares.
 - **Rounds of several games** (ten synthetic events, 20 seeds, against
   Label banks with the director's fixed order on the same machines): every
   player present for the whole event ends in the shares, including the
@@ -346,23 +419,6 @@ today inside.
     groups. With the first proposal's `BalancedGreedyArenaFair` inside,
     the arena step takes about 3 ms per round against 17 ms today (two
     events checked).
-- **3-player groups are less even than without groupings.** This is the
-  main cost, and it depends on which pairing class follows the planner:
-  - With today's `BalancedGreedyPairing`, players with 2 or more 3-player
-    groups more than the fewest: 47 players on 5/4/3 machines, 6.7 today
-    to 27.0; a 50-player event with arrivals and departures, 2.4 to 10.5.
-    Two events improve (30 players: 12.7 to 4.8 and 8.5 to 7.7).
-  - With `BalancedGreedyPairingFair` from the first proposal: 0 to 5
-    players, and the most-minus-fewest spread is up to 3 instead of the 1
-    that class keeps without groupings. Groupings limit who can play
-    together in a round, so the 3-player rotation can't always be as even.
-  - The optional 3-player counts matter: without them, a 30-player,
-    4-grouping event has 22 such players with today's pairing class and 13
-    with the fair one, against 7.7 and 5.0 with them.
-- **Speed:** planning plus pairing plus arenas is faster than today's
-  single-game round in 11 of 12 events (236037: 164 to 56 ms per round),
-  because pairing several small groups of players is cheaper than pairing
-  the whole field. In the smallest event it is 2.2 to 2.9 ms.
 
 ## How the two proposals relate
 
@@ -376,31 +432,29 @@ today inside.
 - **Independent code.** The two pull requests share no code and change no
   existing file. Each patch applies to upstream `cfa66a9` on its own and on
   top of the other, in either order, and the full suite passes in all
-  four states (85 tests upstream, 113 with the first, 106 with the planner,
-  134 with both).
+  four states (85 tests upstream, 113 with the first, 107 with the planner,
+  135 with both).
 - **Independent decisions.** The planned classes use
   `BalancedGreedyPairing` and `BalancedArena` inside by default; with both
   proposals, set their `pairing_class` and `arena_class` to the first
   proposal's classes. The first proposal doesn't need the planner.
 - **Better together, in our simulations.** With both, repeat machine plays
-  in planned rounds fall the way they do without groupings (236037: 14.5
-  to 0.6), unused machines go to 0 (286840: 28 to 0), 3-player groups are
-  much more even (above), and the round is fastest (236037: 9.3 ms against
-  56 with the planner alone). Repeat meetings are a little higher with the
-  fair pairing class (236037: 385 to 393), the same trade-off it makes
-  without groupings.
+  in planned rounds fall the way they do without groupings (236037: 14.2
+  to 0.6), unused machines go to 0 (286840: 27 to 0), and the round is
+  fastest (236037: 13.9 ms against 58 with the planner alone). Repeat
+  meetings are a little higher with the fair pairing class (236037: 392 to
+  400), the same trade-off it makes without groupings.
 - **No overlap in one round.** A round uses either Label banks or the
   grouping setting, never both.
 - **If only one is taken:** the first proposal alone leaves single-game
-  rounds as they are for groupings; the planner alone works, but in fields
-  with 3-player groups it spreads them less evenly than today in some
-  events (above).
+  rounds as they are for groupings; the planner alone works with today's
+  pairing and arena classes inside.
 - **Order, if both:** the first proposal is the smaller change to MPE, so
   it may make sense to evaluate and test it first.
 
 ## Evidence
 
-- **Unit tests for the two calls** (`tests/LabelPlannedTest.php`, 11
+- **Unit tests for the two calls** (`tests/LabelPlannedTest.php`, 12
   tests): without groupings both match today's classes; every group on a
   machine of its grouping; a whole event ending with equal counts; a
   waiting game getting a machine from its grouping with nothing stored; a
@@ -411,7 +465,9 @@ today inside.
   avoiding machine sharing that one order needs; a grouping with no free
   machine left out of the round, then caught up over the next rounds
   without a round of only that grouping; a machine replaced mid-round
-  coming from the game's own grouping.
+  coming from the game's own grouping; in a 47-player event over 15
+  rounds, 3-player group spots going to the players with the fewest so
+  far, so no player has more than 2 and nearly all have exactly 1.
 - **Unit tests for the planner** (`tests/LabelPlannerTest.php`, 10 tests): a whole 48-player
   event ending with equal counts, within 1 after every round; a 42-player
   event with shares 1:1:2 ending exactly in the ratio, never above a share
@@ -471,15 +527,20 @@ evaluated side by side. A combined first message:
 >    plays nearly disappear in replays (144 players over 20 rounds: 304
 >    repeats down to 0), 3-player groups rotate fairly, and both are
 >    faster. Write-up: [proposal 1].
-> 2. **A label planner for the IFPA grouping rule.** In single-game
->    rounds it decides which grouping each player plays before pairing; in
->    rounds of several games it chooses each round's groupings, the same
->    for every group. Either way every player ends with the same games per
->    grouping (0 players off in every
->    event I tried, against 21 to 58 today). This one is bigger on your
->    side: it needs a new director setting naming the grouping labels, and
->    the pairing and arena calls switch to two new classes with a few more
->    inputs when it's on. Write-up: [proposal 2].
+> 2. **A more flexible way to run machine groupings (the job Label banks
+>    does).** The director names the groupings once, and every player
+>    gets the same mix of them without the director picking a label for
+>    each game: in single-game rounds (1.5 to 2.8 times the different
+>    opponents of Label banks), in rounds of several games, and with any
+>    ratio such as 1 New : 2 Old. When a grouping is short of machines,
+>    groups play their games in different orders instead of queueing, and
+>    events ran 3 to 37% shorter than with Label banks in my simulations.
+>    It also meets the IFPA's new grouping rule for the events that need
+>    it. This one is bigger on your side: a new director setting naming
+>    the groupings (or, if that's too much for now, one new arena
+>    assignment choice where every label counts as a grouping), and two new
+>    classes in place of the Balanced ones when it's on. Write-up:
+>    [proposal 2].
 >
 > I know either would mean testing and work on your side, so each write-up
 > covers what I think adopting it involves, what players would notice
@@ -489,14 +550,19 @@ evaluated side by side. A combined first message:
 
 ## Draft pull request description
 
-> **Add label-planned pairing and arenas: same games per machine grouping**
+> **Add label-planned pairing and arenas: machine groupings without a fixed label order**
 >
 > Three new classes and no existing file changes.
 >
+> A more flexible alternative to Label banks: every player gets the same
+> mix of machine groupings (arena labels), in single-game rounds or rounds
+> of several games, with any ratio between groupings, and without the
+> director picking a label for each game. This also meets the IFPA grouping
+> rule for events that need it.
+>
 > For single-game rounds, `LabelPlannedPairing` decides which grouping
-> (arena label) each player plays, so that over the event every player
-> plays the same number of games on each grouping as every other player,
-> as the IFPA rule asks. It pairs each grouping's players with the usual
+> each player plays, so that over the event every player plays the same
+> number of games on each grouping as every other player. It pairs each grouping's players with the usual
 > pairing class and returns all groups with each group's grouping.
 > `LabelPlannedArena` then picks each group's machine within its grouping
 > with the usual arena class. Each takes the arguments of the class it
@@ -524,14 +590,15 @@ evaluated side by side. A combined first message:
 > - Groups of 4 (with 3-player groups).
 >
 > **What it would need from MPE**, as far as I can tell: a director setting
-> naming the grouping labels, the extra inputs on the pairing and arena
-> calls, and the planned arena class for a waiting game. Written up, with what
-> players would notice and the trade-offs (more repeat meetings, less even
-> 3-player groups), in
+> naming the grouping labels (or, as a smaller first step, one new arena
+> assignment choice where every label counts as a grouping), the extra
+> inputs on the pairing and arena calls, and the planned arena class for a
+> waiting game. Written up, with what
+> players would notice and the trade-offs (mainly more repeat meetings), in
 > [the proposal](https://github.com/tommyvernieri/TournamentUtils/blob/master/docs/upstream-proposal-label-planner.md),
 > with [what I know and assume about how MPE uses this library](https://github.com/tommyvernieri/TournamentUtils/blob/master/docs/upstream-mpe-assumptions.md).
 >
-> **Testing:** `vendor/bin/phpunit` (106 tests with this PR, no existing
+> **Testing:** `vendor/bin/phpunit` (107 tests with this PR, no existing
 > test changed). In my fork,
 > [`bench/check-labels.php`](https://github.com/tommyvernieri/TournamentUtils/blob/master/bench/check-labels.php)
 > checks 300 random events and

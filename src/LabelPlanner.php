@@ -64,6 +64,8 @@ class LabelPlanner
 
     public const RELAXED_PLAYER = 5000;       // a player sent to a label they don't need
 
+    public const SHORT_SPOT_MISS = 30;        // a 3-player group spot that can't go to a player with the fewest
+
     public $players = [];
 
     public $arena_plays = [];
@@ -107,6 +109,16 @@ class LabelPlanner
 
     // Filled by plan(), for reporting.
     public $relaxed = 0;
+
+    /**
+     * Small fields, up to 3 rounds left in a cycle: pick this round's plan by
+     * the total score of the rest of the cycle (extra 3-player groups,
+     * groups without a machine), not only by whether the rest of the cycle
+     * can be planned. Without it, the last round of a cycle can be left
+     * with bucket sizes that need several extra 3-player groups, and the
+     * same players tend to land in them every cycle.
+     */
+    public $cycle_cost = true;
 
     public $label_counts = [];
 
@@ -579,6 +591,41 @@ class LabelPlanner
     }
 
     /**
+     * The lowest total score of the next $depth rounds (each round's size
+     * score: extra 3-player groups, groups without a machine, distance
+     * from demand), assuming the same players come; a very high cost for a
+     * round that can't be planned without sending anyone to a label they
+     * don't need, so any cycle that can be finished wins.
+     */
+    protected function chainCost(array $counts, array $labels, array $cap, int $depth): float
+    {
+        $L = count($labels);
+        $allowed = $this->allowedMasks($counts, $labels, 0);
+        $types = self::typesOf($allowed);
+        $best = INF;
+        foreach (array_slice($this->rank($types, $cap, $L, 6, $this->pressure($counts, $allowed, $labels)), 0, 4) as [$score, $sizes]) {
+            if ($score >= $best) {
+                break;
+            }
+            for ($try = 0; $try < 3; $try++) {
+                $fill = $this->fill($types, $sizes, $L, $try > 0);
+                if ($fill === null) {
+                    continue;
+                }
+                $total = $score + ($depth <= 1 ? 0.0 : $this->chainCost(self::apply($counts, $fill, $labels), $labels, $cap, $depth - 1));
+                $best = min($best, $total);
+                if ($total < 1e9) {
+                    break;
+                }
+            }
+        }
+
+        // A cycle that can't be finished without sending someone to a label
+        // they don't need outweighs any cost of a cycle that can.
+        return is_finite($best) ? $best : 1e9;
+    }
+
+    /**
      * Choose bucket sizes and fill them. Returns null if no grouping exists
      * with these allowed sets.
      *
@@ -627,7 +674,9 @@ class LabelPlanner
                 if ($fill === null) {
                     continue;
                 }
-                if ($depth > 0) {
+                if ($depth > 0 && $depth <= 2 && $this->cycle_cost) {
+                    $score += $this->chainCost(self::apply($counts, $fill, $labels), $labels, $cap, $depth);
+                } elseif ($depth > 0) {
                     if ($this->chainOk(self::apply($counts, $fill, $labels), $labels, $cap, $depth)) {
                         $best = [$score, $fill];
                         break 2;
@@ -635,6 +684,9 @@ class LabelPlanner
                     $score += self::BAD_NEXT_ROUND;
                 }
                 $score += $this->lookahead($fill, $counts, $labels) * self::BAD_NEXT_ROUND;
+                if ($this->three_player_groups) {
+                    $score += $this->shortMisses($fill, $counts) * self::SHORT_SPOT_MISS;
+                }
                 if ($tier > 0) {
                     $fill = $this->repair($fill, $counts, $labels);
                     $score += $this->relaxedCount($fill, $counts, $labels) * self::RELAXED_PLAYER;
@@ -681,6 +733,28 @@ class LabelPlanner
      * should-not-players. Only identical players are swapped, so every
      * count, bucket size and look-ahead check stays as planned.
      */
+    /**
+     * After balanceShort(), the 3-player group spots that can't go to the
+     * players with the fewest 3-player groups per game (field wide), plus
+     * those players left without one: 0 when the plan lets the pairing
+     * rotate 3-player groups as it would without groupings.
+     */
+    protected function shortMisses(array $buckets, array $counts): int
+    {
+        $buckets = $this->balanceShort($buckets, $counts);
+        $miss = 0;
+        foreach ($buckets as $ps) {
+            $spots = 3 * self::shortGroups(count($ps));
+            $n = [0, 0, 0];
+            foreach ($ps as $p) {
+                $n[$this->shortClass[$p] ?? 2]++;
+            }
+            $miss += max(0, $n[0] - $spots) + max(0, $spots - $n[0] - $n[1]);
+        }
+
+        return $miss;
+    }
+
     protected function balanceShort(array $buckets, array $counts): array
     {
         $spots = [];

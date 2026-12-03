@@ -1,6 +1,6 @@
-From be19ae5b8ebe1a02715cf19947bc7cb02f986104 Mon Sep 17 00:00:00 2001
+From fce1de6db283055b9482ad3926f8979aa2ebc53e Mon Sep 17 00:00:00 2001
 From: Tommy Vernieri <330198+tommyvernieri@users.noreply.github.com>
-Date: Thu, 3 Dec 2026 08:52:25 +0000
+Date: Thu, 3 Dec 2026 09:38:28 +0000
 Subject: [PATCH] Add label-planned pairing and arenas: same games per machine
  grouping
 
@@ -34,6 +34,11 @@ player. No existing file changes.
   over rounds (at most one game more of a grouping than its usual share
   per round). A machine replaced mid-round is picked by passing the
   game's grouping as the group label.
+* With opponent and 3-player group history, LabelPlannedPairing picks
+  each grouping's 3-player group players field wide: the fewest 3-player
+  groups per game played, then those who have met least
+  ($balance_three_player_groups, on by default). Those players are paired
+  separately from the rest of the grouping.
 * Both inner classes are properties (pairing_class, arena_class).
 
 LabelPlanner does the planning:
@@ -61,17 +66,20 @@ LabelPlanner does the planning:
   players with the same needs are swapped so that each grouping's
   3-player group spots can go to the players with the fewest 3-player
   groups per game played, field wide.
+* In small fields the planner also scores the rest of the grouping cycle
+  ($cycle_cost, on by default), so the cycle's last round doesn't need
+  extra 3-player groups.
 * The caller pairs each grouping's players with the usual pairing class
   and assigns machines within the grouping with the usual arena class.
 * Groups of 4 (with 3-player groups) only.
 ---
  src/LabelPlannedArena.php   |  334 ++++++++++
- src/LabelPlannedPairing.php |  125 ++++
- src/LabelPlanner.php        | 1136 +++++++++++++++++++++++++++++++++++
- tests/LabelPlannedTest.php  |  332 ++++++++++
- tests/LabelPlannerTest.php  |  275 +++++++++
+ src/LabelPlannedPairing.php |  183 ++++++
+ src/LabelPlanner.php        | 1210 +++++++++++++++++++++++++++++++++++
+ tests/LabelPlannedTest.php  |  378 +++++++++++
+ tests/LabelPlannerTest.php  |  275 ++++++++
  tests/autoload.php          |    3 +
- 6 files changed, 2205 insertions(+)
+ 6 files changed, 2383 insertions(+)
  create mode 100644 src/LabelPlannedArena.php
  create mode 100644 src/LabelPlannedPairing.php
  create mode 100644 src/LabelPlanner.php
@@ -420,10 +428,10 @@ index 0000000..9041074
 +}
 diff --git a/src/LabelPlannedPairing.php b/src/LabelPlannedPairing.php
 new file mode 100644
-index 0000000..f862cb1
+index 0000000..608345b
 --- /dev/null
 +++ b/src/LabelPlannedPairing.php
-@@ -0,0 +1,125 @@
+@@ -0,0 +1,183 @@
 +<?php
 +
 +namespace haugstrup\TournamentUtils;
@@ -484,6 +492,9 @@ index 0000000..f862cb1
 +
 +    public $games_per_round = 1;
 +
++    /** Pick each grouping's 3-player group players field-wide (see split()). */
++    public $balance_three_player_groups = true;
++
 +    public function __construct(
 +        $list,
 +        $previously_matched = [],
@@ -527,34 +538,89 @@ index 0000000..f862cb1
 +        $groups = [];
 +        $labels = [];
 +        foreach ($buckets as $label => $players) {
-+            $sub = [];
-+            foreach ($players as $p) {
-+                $sub[$p] = $this->list[$p];
-+            }
-+            $result = $this->pair($sub);
-+            $cost += $result['cost'];
-+            foreach ($result['groups'] as $group) {
-+                $labels[count($groups)] = (string) $label;
-+                $groups[] = $group;
++            foreach ($this->split($players) as [$ps, $size]) {
++                $sub = [];
++                foreach ($ps as $p) {
++                    $sub[$p] = $this->list[$p];
++                }
++                $result = $this->pair($sub, $size);
++                $cost += $result['cost'];
++                foreach ($result['groups'] as $group) {
++                    $labels[count($groups)] = (string) $label;
++                    $groups[] = $group;
++                }
 +            }
 +        }
 +
 +        return ['cost' => $cost, 'groups' => $groups, 'labels' => $labels];
 +    }
 +
-+    protected function pair(array $list): array
++    /**
++     * A grouping's players as [[players, group size], ...]. When its count
++     * needs 3-player groups, the players with the fewest 3-player groups
++     * per game played (ties drawn at random) are paired separately (3, 6
++     * or 9 players, which the pairing class splits into groups of 3) and
++     * the rest in groups of 4, so who plays short is decided field-wide by
++     * the same measure in every grouping, not by each pairing call.
++     */
++    protected function split(array $players): array
++    {
++        $short = 3 * LabelPlanner::shortGroups(count($players));
++        if ($short === 0 || $short >= count($players) || ! $this->balance_three_player_groups) {
++            return [[$players, $this->group_size]];
++        }
++        $rate = [];
++        foreach ($players as $p) {
++            $games = array_sum($this->arena_plays[$p] ?? []);
++            $rate[$p] = round(($this->three_player_group_counts[$p] ?? 0) / max(1, $games), 9);
++        }
++        $order = $players;
++        shuffle($order);
++        usort($order, fn ($a, $b) => $rate[$a] <=> $rate[$b]);
++        $cut = $rate[$order[$short - 1]];
++        // Everyone below the cut plays short; among the players at the cut,
++        // take those who have met the chosen ones least, so 3-player groups
++        // don't keep repeating opponents.
++        $chosen = array_values(array_filter($order, fn ($p) => $rate[$p] < $cut));
++        $pool = array_values(array_filter($order, fn ($p) => $rate[$p] == $cut));
++        $met = function ($p) use (&$chosen) {
++            $n = 0;
++            $seen = array_count_values(array_map('strval', $this->previously_matched[$p] ?? []));
++            foreach ($chosen as $q) {
++                $n += $seen[(string) $q] ?? 0;
++            }
++
++            return $n;
++        };
++        while (count($chosen) < $short) {
++            $best = null;
++            foreach ($pool as $i => $p) {
++                if ($best === null || $met($p) < $met($pool[$best])) {
++                    $best = $i;
++                }
++            }
++            $chosen[] = $pool[$best];
++            array_splice($pool, $best, 1);
++        }
++        $players = array_merge($chosen, array_values(array_diff($order, $chosen)));
++
++        // 3, 6 or 9 players: the pairing class splits them into groups of 3.
++        return [[array_slice($players, $short), $this->group_size], [array_slice($players, 0, $short), $this->group_size]];
++    }
++
++    protected function pair(array $list, ?int $size = null): array
 +    {
 +        $class = $this->pairing_class;
 +
-+        return (new $class($list, $this->previously_matched, $this->group_size, $this->three_player_group_counts))->build();
++        return (new $class($list, $this->previously_matched, $size ?? $this->group_size, $this->three_player_group_counts))->build();
 +    }
 +}
 diff --git a/src/LabelPlanner.php b/src/LabelPlanner.php
 new file mode 100644
-index 0000000..936edf0
+index 0000000..2f4e150
 --- /dev/null
 +++ b/src/LabelPlanner.php
-@@ -0,0 +1,1136 @@
+@@ -0,0 +1,1210 @@
 +<?php
 +
 +namespace haugstrup\TournamentUtils;
@@ -621,6 +687,8 @@ index 0000000..936edf0
 +
 +    public const RELAXED_PLAYER = 5000;       // a player sent to a label they don't need
 +
++    public const SHORT_SPOT_MISS = 30;        // a 3-player group spot that can't go to a player with the fewest
++
 +    public $players = [];
 +
 +    public $arena_plays = [];
@@ -664,6 +732,16 @@ index 0000000..936edf0
 +
 +    // Filled by plan(), for reporting.
 +    public $relaxed = 0;
++
++    /**
++     * Small fields, up to 3 rounds left in a cycle: pick this round's plan by
++     * the total score of the rest of the cycle (extra 3-player groups,
++     * groups without a machine), not only by whether the rest of the cycle
++     * can be planned. Without it, the last round of a cycle can be left
++     * with bucket sizes that need several extra 3-player groups, and the
++     * same players tend to land in them every cycle.
++     */
++    public $cycle_cost = true;
 +
 +    public $label_counts = [];
 +
@@ -1136,6 +1214,41 @@ index 0000000..936edf0
 +    }
 +
 +    /**
++     * The lowest total score of the next $depth rounds (each round's size
++     * score: extra 3-player groups, groups without a machine, distance
++     * from demand), assuming the same players come; a very high cost for a
++     * round that can't be planned without sending anyone to a label they
++     * don't need, so any cycle that can be finished wins.
++     */
++    protected function chainCost(array $counts, array $labels, array $cap, int $depth): float
++    {
++        $L = count($labels);
++        $allowed = $this->allowedMasks($counts, $labels, 0);
++        $types = self::typesOf($allowed);
++        $best = INF;
++        foreach (array_slice($this->rank($types, $cap, $L, 6, $this->pressure($counts, $allowed, $labels)), 0, 4) as [$score, $sizes]) {
++            if ($score >= $best) {
++                break;
++            }
++            for ($try = 0; $try < 3; $try++) {
++                $fill = $this->fill($types, $sizes, $L, $try > 0);
++                if ($fill === null) {
++                    continue;
++                }
++                $total = $score + ($depth <= 1 ? 0.0 : $this->chainCost(self::apply($counts, $fill, $labels), $labels, $cap, $depth - 1));
++                $best = min($best, $total);
++                if ($total < 1e9) {
++                    break;
++                }
++            }
++        }
++
++        // A cycle that can't be finished without sending someone to a label
++        // they don't need outweighs any cost of a cycle that can.
++        return is_finite($best) ? $best : 1e9;
++    }
++
++    /**
 +     * Choose bucket sizes and fill them. Returns null if no grouping exists
 +     * with these allowed sets.
 +     *
@@ -1184,7 +1297,9 @@ index 0000000..936edf0
 +                if ($fill === null) {
 +                    continue;
 +                }
-+                if ($depth > 0) {
++                if ($depth > 0 && $depth <= 2 && $this->cycle_cost) {
++                    $score += $this->chainCost(self::apply($counts, $fill, $labels), $labels, $cap, $depth);
++                } elseif ($depth > 0) {
 +                    if ($this->chainOk(self::apply($counts, $fill, $labels), $labels, $cap, $depth)) {
 +                        $best = [$score, $fill];
 +                        break 2;
@@ -1192,6 +1307,9 @@ index 0000000..936edf0
 +                    $score += self::BAD_NEXT_ROUND;
 +                }
 +                $score += $this->lookahead($fill, $counts, $labels) * self::BAD_NEXT_ROUND;
++                if ($this->three_player_groups) {
++                    $score += $this->shortMisses($fill, $counts) * self::SHORT_SPOT_MISS;
++                }
 +                if ($tier > 0) {
 +                    $fill = $this->repair($fill, $counts, $labels);
 +                    $score += $this->relaxedCount($fill, $counts, $labels) * self::RELAXED_PLAYER;
@@ -1238,6 +1356,28 @@ index 0000000..936edf0
 +     * should-not-players. Only identical players are swapped, so every
 +     * count, bucket size and look-ahead check stays as planned.
 +     */
++    /**
++     * After balanceShort(), the 3-player group spots that can't go to the
++     * players with the fewest 3-player groups per game (field wide), plus
++     * those players left without one: 0 when the plan lets the pairing
++     * rotate 3-player groups as it would without groupings.
++     */
++    protected function shortMisses(array $buckets, array $counts): int
++    {
++        $buckets = $this->balanceShort($buckets, $counts);
++        $miss = 0;
++        foreach ($buckets as $ps) {
++            $spots = 3 * self::shortGroups(count($ps));
++            $n = [0, 0, 0];
++            foreach ($ps as $p) {
++                $n[$this->shortClass[$p] ?? 2]++;
++            }
++            $miss += max(0, $n[0] - $spots) + max(0, $spots - $n[0] - $n[1]);
++        }
++
++        return $miss;
++    }
++
 +    protected function balanceShort(array $buckets, array $counts): array
 +    {
 +        $spots = [];
@@ -1693,10 +1833,10 @@ index 0000000..936edf0
 +}
 diff --git a/tests/LabelPlannedTest.php b/tests/LabelPlannedTest.php
 new file mode 100644
-index 0000000..d418f11
+index 0000000..a9d7fd4
 --- /dev/null
 +++ b/tests/LabelPlannedTest.php
-@@ -0,0 +1,332 @@
+@@ -0,0 +1,378 @@
 +<?php
 +
 +use haugstrup\TournamentUtils\BalancedArena;
@@ -2027,6 +2167,52 @@ index 0000000..d418f11
 +            [$grouping_of_game]))->build();
 +        $planner = new LabelPlanner([], [], $labels, [], $grouping);
 +        $this->assertSame($grouping_of_game, $planner->groupingOf($replacement['groups'][0][0]));
++    }
++
++    public function test_three_player_groups_go_to_players_with_the_fewest_so_far_in_every_grouping()
++    {
++        // 47 players, 5/4/3 machines: one 3-player group per round is enough.
++        $labels = [];
++        foreach (['New' => [101, 105], 'Mid' => [201, 204], 'Old' => [301, 303]] as $l => [$from, $to]) {
++            foreach (range($from, $to) as $a) {
++                $labels[$a] = [$l];
++            }
++        }
++        $grouping = ['New', 'Mid', 'Old'];
++        $list = $this->list(47);
++        $plays = [];
++        $three = [];
++        $previous = [];
++        for ($r = 0; $r < 15; $r++) {
++            mt_srand(40 + $r);
++            $pairing = (new LabelPlannedPairing($list, $previous, 4, $three, $plays, $labels, array_keys($labels), $grouping))->build();
++            $result = (new LabelPlannedArena($pairing['groups'], array_keys($labels), 1, $plays, $labels, $grouping, $pairing['labels']))->build();
++            $short = 0;
++            foreach ($pairing['groups'] as $gi => $group) {
++                if (count($group) === 3) {
++                    $short++;
++                }
++                foreach ($group as $p) {
++                    if (count($group) === 3) {
++                        $three[$p] = ($three[$p] ?? 0) + 1;
++                    }
++                    foreach ($group as $q) {
++                        if ($p !== $q) {
++                            $previous[$p][] = $q;
++                        }
++                    }
++                    $a = $result['groups'][$gi][0] ?? array_key_first(array_filter($labels, fn ($l) => $l[0] === $pairing['labels'][$gi]));
++                    $plays[$p][$a] = ($plays[$p][$a] ?? 0) + 1;
++                }
++            }
++            $this->assertSame(1, $short, "round $r");
++        }
++        // 15 rounds x 3 spots = 45 spots for 47 players. Today's pairing
++        // class without groupings gives 3 players a second one on these
++        // seeds; with groupings at most 4 may, and nobody a third.
++        $this->assertLessThanOrEqual(2, max($three));
++        $this->assertLessThanOrEqual(4, count(array_filter($three, fn ($c) => $c === 2)));
++        $this->assertGreaterThanOrEqual(41, count($three));
 +    }
 +}
 diff --git a/tests/LabelPlannerTest.php b/tests/LabelPlannerTest.php

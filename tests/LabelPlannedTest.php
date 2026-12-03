@@ -329,4 +329,50 @@ class LabelPlannedTest extends TestCase
         $planner = new LabelPlanner([], [], $labels, [], $grouping);
         $this->assertSame($grouping_of_game, $planner->groupingOf($replacement['groups'][0][0]));
     }
+
+    public function test_three_player_groups_go_to_players_with_the_fewest_so_far_in_every_grouping()
+    {
+        // 47 players, 5/4/3 machines: one 3-player group per round is enough.
+        $labels = [];
+        foreach (['New' => [101, 105], 'Mid' => [201, 204], 'Old' => [301, 303]] as $l => [$from, $to]) {
+            foreach (range($from, $to) as $a) {
+                $labels[$a] = [$l];
+            }
+        }
+        $grouping = ['New', 'Mid', 'Old'];
+        $list = $this->list(47);
+        $plays = [];
+        $three = [];
+        $previous = [];
+        for ($r = 0; $r < 15; $r++) {
+            mt_srand(40 + $r);
+            $pairing = (new LabelPlannedPairing($list, $previous, 4, $three, $plays, $labels, array_keys($labels), $grouping))->build();
+            $result = (new LabelPlannedArena($pairing['groups'], array_keys($labels), 1, $plays, $labels, $grouping, $pairing['labels']))->build();
+            $short = 0;
+            foreach ($pairing['groups'] as $gi => $group) {
+                if (count($group) === 3) {
+                    $short++;
+                }
+                foreach ($group as $p) {
+                    if (count($group) === 3) {
+                        $three[$p] = ($three[$p] ?? 0) + 1;
+                    }
+                    foreach ($group as $q) {
+                        if ($p !== $q) {
+                            $previous[$p][] = $q;
+                        }
+                    }
+                    $a = $result['groups'][$gi][0] ?? array_key_first(array_filter($labels, fn ($l) => $l[0] === $pairing['labels'][$gi]));
+                    $plays[$p][$a] = ($plays[$p][$a] ?? 0) + 1;
+                }
+            }
+            $this->assertSame(1, $short, "round $r");
+        }
+        // 15 rounds x 3 spots = 45 spots for 47 players. Today's pairing
+        // class without groupings gives 3 players a second one on these
+        // seeds; with groupings at most 4 may, and nobody a third.
+        $this->assertLessThanOrEqual(2, max($three));
+        $this->assertLessThanOrEqual(4, count(array_filter($three, fn ($c) => $c === 2)));
+        $this->assertGreaterThanOrEqual(41, count($three));
+    }
 }
