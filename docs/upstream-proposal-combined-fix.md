@@ -1,11 +1,10 @@
-# Proposal: fix the "Combined algorithm (experimental)" checkbox (not sent)
+# Small fix: the "Combined algorithm (experimental)" checkbox
 
 A small bug fix to `BalancedPlayerArenaPairing`, the class behind the
 "Combined algorithm (experimental)" checkbox in the Start next round
 window. It is separate from the two larger proposals and can be taken or
-declined on its own. Nothing here has been sent: per
-[mpe-access-rules.md](background/mpe-access-rules.md), nothing goes
-upstream until the project owner has reviewed it.
+declined on its own. There's no pull request for it yet; I can open one
+if you want it.
 
 ## The bugs
 

@@ -1,11 +1,9 @@
-# Second proposal for the MPE author: machine groupings without a fixed label order (not sent)
+# Proposal 2: machine groupings without a fixed label order
 
 This is a second upstream proposal, separate from the first one in
 [upstream-proposal.md](upstream-proposal.md) (`BalancedGreedyArenaFair`
 and `BalancedGreedyPairingFair`). The two are written to be read together,
-and either one, both, or neither can be taken. Nothing here has been sent: per
-[mpe-access-rules.md](background/mpe-access-rules.md), nothing goes upstream until the
-project owner has reviewed it.
+and either one, both, or neither can be taken.
 
 In short: a more flexible way to run events whose machines are split into
 groupings by label (for example New, Mid and Old), the job Label banks
@@ -776,47 +774,7 @@ you to confirm or correct.
 - Hand edits to groups or machines after a round is generated.
 - Real play: results are simulated, and event time is a rough model.
 
-## Sending the two together
-
-The plan is to send both proposals at the same time so they can be
-evaluated side by side. A combined first message:
-
-> Hi, I've been benchmarking the pairing and arena classes against replays
-> of real events exported through the API, and I put together two
-> separate proposals that I think improve things. They're independent:
-> you could take either, both, or neither.
->
-> 1. **Two new classes for the "Balanced" settings**,
->    `BalancedGreedyArenaFair` and `BalancedGreedyPairingFair`, with the
->    same constructors and return shapes as `BalancedGreedyArena` and
->    `BalancedGreedyPairing`, each usable without the other. Repeat machine
->    plays nearly disappear in replays (144 players over 20 rounds: 304
->    repeats down to 0), 3-player groups rotate fairly, and both are
->    faster: round creation drops from 10 ms to 3 ms for 16 players and
->    from 124 ms to 17 ms for 128 players with 3 games per round.
->    Write-up: [proposal 1].
-> 2. **A more flexible way to run machine groupings (an improvement on
->    the job Label banks does).** The director names the groupings once, and every player
->    gets the same mix of them without the director picking a label for
->    each game: in single-game rounds (1.5 to 2.8 times the different
->    opponents of Label banks), in rounds of several games, and with any
->    ratio such as 1 New : 2 Old. When a grouping is short of machines,
->    groups play their games in different orders instead of queueing, and
->    events ran 3 to 37% shorter than with Label banks in my simulations.
->    It also meets the IFPA's new grouping rule for the events that need
->    it. This one is bigger on your side: a new director setting naming
->    the groupings (or, if that's too much for now, one new arena
->    assignment choice where every label counts as a grouping), and two new
->    classes in place of the Balanced ones when it's on. Write-up:
->    [proposal 2].
->
-> I know either would mean testing and work on your side, so each write-up
-> covers what I think adopting it involves, what players would notice
-> (including the trade-offs), how I tested it, and what I couldn't check.
-> I'm happy to run test events, replay events you choose, add tests, or
-> reshape either PR. You can find the PRs here...
-
-## Draft pull request description
+## Pull request description
 
 > **Add label-planned pairing and arenas: machine groupings without a fixed label order**
 >

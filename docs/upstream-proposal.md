@@ -1,19 +1,16 @@
-# Proposal for the MPE author (not sent)
+# Proposal 1: BalancedGreedyArenaFair and BalancedGreedyPairingFair
 
 This is the primary proposal for incremental changes to the pairing and
 arena assignment algorithms. It combines all the upstream work that uses
 MPE's existing method signatures into a single pull request, and covers
 what changes, what adopting each part would involve on the MPE side, what
 users would notice, how it was tested, and what we could not check from
-outside. Nothing here has been sent: per
-[mpe-access-rules.md](background/mpe-access-rules.md), nothing goes upstream until the
-project owner has reviewed it.
+outside.
 
 A second, separate proposal, the label planner
 ([upstream-proposal-label-planner.md](upstream-proposal-label-planner.md)),
-is meant to be sent at the same time. The two share no code and each can be
-taken without the other; that page explains how they relate and has a
-combined first message for sending both.
+was sent at the same time. The two share no code and each can be
+taken without the other; that page explains how they relate.
 
 ## The proposal
 
@@ -447,38 +444,7 @@ The ones this proposal leans on:
    together, and the 3-player counts count rounds in a 3-player group.
    (Only matters for working out rounds played for late arrivals.)
 
-## Draft message to the MPE author
-
-If both proposals go together, use the combined message in
-[upstream-proposal-label-planner.md](upstream-proposal-label-planner.md#sending-the-two-together)
-instead. This one is for sending the first proposal alone.
-
-> Hi, I've been benchmarking the pairing and arena classes against replays
-> of real events exported through the API, and I put together a PR that I
-> think improves things. It adds two classes and changes no existing file.
-> They're independent, so either can be used without the other:
->
-> - `BalancedGreedyArenaFair`, with the same constructor and return shape
->   as `BalancedGreedyArena`: in replays it avoids almost every repeat
->   machine play (144 players over 20 rounds: 304 repeats down to 0), uses
->   every machine, and is much faster. It can optionally take machine
->   labels and the label for each game for Label banks.
-> - `BalancedGreedyPairingFair`, with the same constructor and return shape
->   as `BalancedGreedyPairing`: 3-player groups rotate fairly and it's
->   faster. It can optionally take this event's standings to even out
->   opponent strength for a narrower strength of schedule.
->
-> Together, round creation drops from 10 ms to 3 ms for 16 players and
-> from 124 ms to 17 ms for 128 players with 3 games per round.
->
-> I know adopting either would mean testing on your side and possibly
-> changes I can't see, so I've written up what I think it would involve,
-> what players would notice (including one trade-off), how I tested it,
-> and what I couldn't check. I'm happy to run test events, replay any
-> events you choose, add tests, or split or reshape the PR. You can find
-> the PR here...
-
-## Draft pull request description
+## Pull request description
 
 > **Add BalancedGreedyArenaFair and BalancedGreedyPairingFair**
 >
