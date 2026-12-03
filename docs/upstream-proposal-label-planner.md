@@ -463,8 +463,8 @@ A new collapsible section on Common configuration options, titled
 > Arena groupings use labels to split your arenas into groups, for example
 > New, Mid and Old, and make sure every player plays the same number of
 > games on each grouping as every other player. You choose which labels
-> are groupings once, and Match Play works out which grouping each player plays
-> every round. You don't choose a label when you start a round.
+> are groupings once, and Match Play works out which grouping each player
+> plays every round, so you don't choose a label for each game.
 >
 > Arena groupings work with **Balanced** player pairing and **Balanced**
 > arena assignment. They can't be used with the other pairing options or
