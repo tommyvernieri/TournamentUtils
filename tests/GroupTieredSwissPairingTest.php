@@ -39,4 +39,26 @@ class GroupTieredSwissPairingTest extends TestCase
             }
         }
     }
+
+    public function test_every_group_has_three_or_four_players()
+    {
+        $builder = new haugstrup\TournamentUtils\GroupTieredSwissPairing(5, range(1, 16));
+        $roundCounts = array_keys($builder->group_maps);
+
+        foreach ($roundCounts as $rounds) {
+            for ($playerCount = 16; $playerCount <= 160; $playerCount++) {
+                $builder = new haugstrup\TournamentUtils\GroupTieredSwissPairing($rounds, range(1, $playerCount), ['max_players' => 160]);
+                for ($round = 0; $round < $rounds; $round++) {
+                    $groups = $builder->build($round);
+                    $sizes = array_map('count', $groups);
+                    $label = "rounds=$rounds players=$playerCount round=$round sizes=".implode(',', $sizes);
+
+                    $this->assertEquals($playerCount, array_sum($sizes), $label);
+                    foreach ($sizes as $size) {
+                        $this->assertContains($size, [3, 4], $label);
+                    }
+                }
+            }
+        }
+    }
 }

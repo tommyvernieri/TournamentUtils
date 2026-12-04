@@ -468,10 +468,16 @@ class GroupTieredSwissPairing extends Base
             $number_of_players = $size;
 
             // If we're in the third to last group and...
-            // ...there are 9 players left
-            // ...all tiers are 4
-            // Then make all three player groups
-            if (count($round_map) - 3 == $index && count($players) == 9 && $round_map[$index] === 4) {
+            // ...the last two tiers are 4 (one group each)
+            // ...the remaining players are 3 short of filling the last three tiers
+            // Then this tier must give up a player, otherwise the last two tiers
+            // would have to split 5 players (a 2 and a 3 player group).
+            // E.g. tiers 4,4,4 with 9 players become 3,3,3 and
+            // tiers 8,4,4 with 13 players become 7,3,3.
+            if (count($round_map) - 3 == $index
+                && $round_map[$index + 1] === 4
+                && $round_map[$index + 2] === 4
+                && count($players) === ($round_map[$index] + 8 - 3)) {
                 $number_of_players--;
             }
 
