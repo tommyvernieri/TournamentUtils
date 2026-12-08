@@ -18,8 +18,17 @@
   Anything that still looks like a real player id after anonymizing is
   replaced with "?P" and listed under export.warnings, so it can be checked.
 
+  With -Ratings it also adds each player's Match Play rating from before the
+  event (rating, ratingRd), read from Match Play's published ratings files
+  (the CDN CSVs its API documentation points to, not the API). The RD is
+  advanced to the event's day. Both are rounded so a value can't be looked up
+  in those files: ratings to 10, RD to 5.
+
 .EXAMPLE
   powershell -ExecutionPolicy Bypass -File Export-MpeTournament.ps1 210709 202988
+
+.EXAMPLE
+  powershell -ExecutionPolicy Bypass -File Export-MpeTournament.ps1 -Ratings 277725 279085 280385
 #>
 # No param block on purpose: every argument is a tournament id.
 $OutDir = Join-Path $PSScriptRoot 'out'
@@ -31,8 +40,13 @@ Set-StrictMode -Version 2
 # Windows PowerShell 5.1 defaults to old TLS versions the API refuses.
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
-# Tournament ids: every argument (spaces or commas), else ask.
-$idText = ($args | ForEach-Object { [string]$_ }) -join ' '
+# Tournament ids: every argument (spaces or commas), else ask. -Ratings is the one switch.
+$WithRatings = $false
+$idArgs = @()
+foreach ($a in $args) {
+  if ([string]$a -match '^-{1,2}ratings$') { $WithRatings = $true } else { $idArgs += [string]$a }
+}
+$idText = $idArgs -join ' '
 if (-not $idText.Trim()) { $idText = Read-Host 'Tournament ids (separated by spaces)' }
 $TournamentId = @()
 foreach ($part in ($idText -split '[,\s]+')) {
@@ -117,6 +131,125 @@ function Get-AllPages([string]$path) {
     if ($items.Count -lt 25) { break }       # short page: last one
   }
   return @{ items = $all.ToArray(); pages = $pagesInfo }
+}
+
+# ---------- Ratings (-Ratings) ----------
+
+# Match Play publishes its ratings as two CSV files on its CDN (docs.matchplay.events, Data exports), and asks
+# that they be fetched from there, not the API: the latest ratings, and a year of rating changes. They hold
+# names, so they're cached outside the repository, in the temp folder, one copy a day.
+$RatingFiles = @{
+  latest    = 'https://mp-ratings.sfo3.cdn.digitaloceanspaces.com/latest-ratings.csv'
+  revisions = 'https://mp-ratings.sfo3.cdn.digitaloceanspaces.com/latest-rating-revisions.csv'
+}
+$RatingCache = Join-Path ([IO.Path]::GetTempPath()) 'mpe-ratings-cache'
+# Match Play's Glicko settings (docs.matchplay.events, Match Play Ratings): one-day rating periods, c = 2, max RD 75.
+$RatingC = 2
+$RatingMaxRd = 75
+
+function Get-RatingCsv([string]$which) {
+  New-Item -ItemType Directory -Force -Path $RatingCache | Out-Null
+  $file = Join-Path $RatingCache ("$which-" + (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd') + '.csv')
+  if (-not (Test-Path $file)) {
+    Write-Host "  downloading $which ratings (once a day, to $RatingCache)"
+    Invoke-WebRequest -Uri $RatingFiles[$which] -OutFile $file -UseBasicParsing
+  }
+  return $file
+}
+
+# The column of a CSV header for one of several likely names, else null. Case, punctuation and any
+# parenthesized part are ignored, so "Last Rating Period (Data from: 2026-12-05)" is "lastratingperiod".
+function Find-Column([string[]]$header, [string[]]$names) {
+  foreach ($want in $names) {
+    foreach ($h in $header) {
+      if ((($h -replace '\([^)]*\)', '') -replace '[^a-zA-Z]', '').ToLower() -eq ($want -replace '[^a-zA-Z]', '').ToLower()) { return $h }
+    }
+  }
+  return $null
+}
+
+# Reads a ratings CSV into rows of { user, ifpa, rating, rd, date }. In the latest-ratings file the date is the
+# player's last rating period, when their rating last changed. Stops, showing only the header (never a
+# data row), when it can't tell which columns hold the player and the rating.
+function Read-RatingCsv([string]$file, [bool]$needDate) {
+  $rows = Import-Csv -Path $file
+  if ($rows.Count -eq 0) { throw "No rows in $file" }
+  $header = @($rows[0].PSObject.Properties | ForEach-Object { $_.Name })
+  $col = @{
+    user   = Find-Column $header @('userId', 'user_id', 'user', 'matchplayUserId', 'mpUserId')
+    ifpa   = Find-Column $header @('ifpaId', 'ifpa_id', 'ifpa', 'ifpaNumber')
+    rating = Find-Column $header @('rating', 'value', 'newRating', 'ratingValue')
+    rd     = Find-Column $header @('rd', 'ratingDeviation', 'deviation', 'newRd')
+    date   = Find-Column $header @('date', 'lastRatingPeriod', 'ratingPeriod', 'period', 'periodDate', 'createdAt', 'created_at', 'processedAt', 'updatedAt')
+  }
+  if ((-not $col.user -and -not $col.ifpa) -or -not $col.rating -or ($needDate -and -not $col.date)) {
+    throw ("Can't tell the columns of $(Split-Path $file -Leaf). Its header is: " + ($header -join ', ') +
+      ". Add the right names to Read-RatingCsv's lists.")
+  }
+  Write-Host ("  $(Split-Path $file -Leaf): " + (($col.GetEnumerator() | Where-Object { $_.Value } | ForEach-Object { "$($_.Key)=$($_.Value)" }) -join ', '))
+  foreach ($r in $rows) {
+    [pscustomobject]@{
+      user   = if ($col.user) { [string]$r.($col.user) } else { '' }
+      ifpa   = if ($col.ifpa) { [string]$r.($col.ifpa) } else { '' }
+      rating = [double]$r.($col.rating)
+      rd     = if ($col.rd -and $r.($col.rd) -ne '') { [double]$r.($col.rd) } else { $null }
+      date   = if ($col.date -and $r.($col.date) -ne '') { [DateTime]::Parse([string]$r.($col.date), [Globalization.CultureInfo]::InvariantCulture, [Globalization.DateTimeStyles]::AdjustToUniversal -bor [Globalization.DateTimeStyles]::AssumeUniversal) } else { $null }
+    }
+  }
+}
+
+$script:RatingData = $null
+function Get-RatingData {
+  if ($null -eq $script:RatingData) {
+    $revisions = Read-RatingCsv (Get-RatingCsv 'revisions') $true
+    $latest = Read-RatingCsv (Get-RatingCsv 'latest') $true
+    $byKey = @{}
+    foreach ($r in $revisions) {
+      foreach ($k in @("u:$($r.user)", "i:$($r.ifpa)")) {
+        if ($k.Length -le 2) { continue }
+        if (-not $byKey.ContainsKey($k)) { $byKey[$k] = New-Object System.Collections.ArrayList }
+        [void]$byKey[$k].Add($r)
+      }
+    }
+    $now = @{}
+    foreach ($r in $latest) {
+      if ($r.user) { $now["u:$($r.user)"] = $r }
+      if ($r.ifpa) { $now["i:$($r.ifpa)"] = $r }
+    }
+    $script:RatingData = @{ revisions = $byKey; latest = $now }
+  }
+  return $script:RatingData
+}
+
+# A player's rating from before `start`: their last change dated before the event's day (UTC) — a change dated
+# before the event can't include it, whether the date is the rating period's or the day Match Play processed it,
+# about a week later — else their latest rating, if its last rating period is before that day too. Null otherwise: their rating changed after the event and the year of changes doesn't
+# show what it was before.
+function Get-RatingBefore([string]$userId, [string]$ifpaId, [DateTime]$start) {
+  $data = Get-RatingData
+  $day = $start.ToUniversalTime().Date
+  $keys = @()
+  if ($userId) { $keys += "u:$userId" }
+  if ($ifpaId -and $ifpaId -ne '0') { $keys += "i:$ifpaId" }
+  foreach ($k in $keys) {
+    $changes = $data.revisions[$k]
+    if ($changes) {
+      $before = @($changes | Where-Object { $null -ne $_.date -and $_.date -lt $day } | Sort-Object date)
+      if ($before.Count -gt 0) { return $before[-1] }
+    }
+    $now = $data.latest[$k]
+    if ($now -and $null -ne $now.date -and $now.date -lt $day) { return $now }
+  }
+  return $null
+}
+
+# RD on the event's day. The files hold a player's RD as of their last rating change, and RD grows each rating
+# period (day) without play: RD = min(sqrt(RD^2 + c^2), max), as advanceRD in src/GlickoCalculator.php does.
+function Get-RdOn([double]$rd, $asOf, [DateTime]$start) {
+  if ($null -eq $asOf) { return $rd }
+  $days = ($start.ToUniversalTime().Date - ([DateTime]$asOf).Date).Days
+  if ($days -le 0) { return $rd }
+  return [Math]::Min([Math]::Sqrt($rd * $rd + $RatingC * $RatingC * $days), $RatingMaxRd)
 }
 
 # ---------- Anonymizing ----------
@@ -218,7 +351,7 @@ function Find-Leftovers($obj, [hashtable]$realIds, [string]$path, $warnings) {
   if (-not ($obj -is [System.Management.Automation.PSCustomObject])) { return }
   foreach ($p in @($obj.PSObject.Properties)) {
     $v = $p.Value
-    if (($v -is [int] -or $v -is [long]) -and $p.Name -notmatch 'arena|round|game|tournament|bank|index|count|seed|points|position') {
+    if (($v -is [int] -or $v -is [long]) -and $p.Name -notmatch 'arena|round|game|tournament|bank|index|count|seed|points|position|rating') {
       if ($realIds.ContainsKey([string][long]$v)) {
         [void]$warnings.Add("$path.$($p.Name)"); $obj.($p.Name) = '?P'
       }
@@ -303,6 +436,32 @@ foreach ($tid in $TournamentId) {
     }
   }
 
+  # Ratings from before the event, by Match Play user and IFPA number, read before those are removed.
+  $ratingNote = $null
+  if ($WithRatings) {
+    $startText = $null
+    foreach ($k in @('startUtc', 'start', 'startDate')) { if ($tournament.PSObject.Properties[$k] -and $tournament.$k) { $startText = [string]$tournament.$k; break } }
+    if (-not $startText) { throw "Tournament $tid has no start time to take ratings from before." }
+    $start = [DateTime]::Parse($startText, [Globalization.CultureInfo]::InvariantCulture, [Globalization.DateTimeStyles]::AdjustToUniversal -bor [Globalization.DateTimeStyles]::AssumeUniversal)
+    $rated = 0
+    foreach ($p in $players) {
+      $user = ''; $ifpa = ''
+      if ($p.PSObject.Properties['claimedBy'] -and $p.claimedBy) { $user = [string]$p.claimedBy }
+      if ($p.PSObject.Properties['ifpaId'] -and $p.ifpaId) { $ifpa = [string]$p.ifpaId }
+      $r = Get-RatingBefore $user $ifpa $start
+      $rating = $null; $rd = $null
+      if ($r) {
+        $rating = [int]([Math]::Round($r.rating / 10) * 10)
+        if ($null -ne $r.rd) { $rd = [int]([Math]::Round((Get-RdOn $r.rd $r.date $start) / 5) * 5) }
+        $rated++
+      }
+      $p | Add-Member -NotePropertyName rating -NotePropertyValue $rating -Force
+      $p | Add-Member -NotePropertyName ratingRd -NotePropertyValue $rd -Force
+    }
+    $ratingNote = [ordered]@{ asOf = $start.Date.ToString('yyyy-MM-dd'); rated = $rated; rounding = 'rating to 10, rd to 5'; rd = 'advanced to the event day' }
+    Write-Host "  ratings from before $($start.Date.ToString('yyyy-MM-dd')): $rated of $($players.Count) players"
+  }
+
   Protect-Object $tournament $map 'tournament'
   Protect-Object $rounds $map 'round'
   Protect-Object $games $map 'game'
@@ -323,6 +482,7 @@ foreach ($tid in $TournamentId) {
       playerCount  = $map.Count
       rawKeys      = $keys
       warnings     = $warnings.ToArray()
+      ratings      = $ratingNote
     }
     tournament = $tournament
     rounds     = $rounds
