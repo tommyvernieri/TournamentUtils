@@ -20,8 +20,9 @@
 
   With -Ratings it also adds each player's Match Play rating from before the
   event (rating, ratingRd), read from Match Play's published ratings files
-  (the CDN CSVs its API documentation points to, not the API), rounded so a
-  value can't be looked up in those files: ratings to 10, RD to 5.
+  (the CDN CSVs its API documentation points to, not the API). The RD is
+  advanced to the event's day. Both are rounded so a value can't be looked up
+  in those files: ratings to 10, RD to 5.
 
 .EXAMPLE
   powershell -ExecutionPolicy Bypass -File Export-MpeTournament.ps1 210709 202988
@@ -142,6 +143,9 @@ $RatingFiles = @{
   revisions = 'https://mp-ratings.sfo3.cdn.digitaloceanspaces.com/latest-rating-revisions.csv'
 }
 $RatingCache = Join-Path ([IO.Path]::GetTempPath()) 'mpe-ratings-cache'
+# Match Play's Glicko settings (docs.matchplay.events, Match Play Ratings): one-day rating periods, c = 2, max RD 75.
+$RatingC = 2
+$RatingMaxRd = 75
 
 function Get-RatingCsv([string]$which) {
   New-Item -ItemType Directory -Force -Path $RatingCache | Out-Null
@@ -217,9 +221,9 @@ function Get-RatingData {
   return $script:RatingData
 }
 
-# A player's rating from before `start`: their last change dated before the event's day (UTC) — Match Play counts
-# an event a week after it, so nothing of the event is in it — else their latest rating, if its last rating period
-# is before that day too. Null otherwise: their rating changed after the event and the year of changes doesn't
+# A player's rating from before `start`: their last change dated before the event's day (UTC) — a change dated
+# before the event can't include it, whether the date is the rating period's or the day Match Play processed it,
+# about a week later — else their latest rating, if its last rating period is before that day too. Null otherwise: their rating changed after the event and the year of changes doesn't
 # show what it was before.
 function Get-RatingBefore([string]$userId, [string]$ifpaId, [DateTime]$start) {
   $data = Get-RatingData
@@ -237,6 +241,15 @@ function Get-RatingBefore([string]$userId, [string]$ifpaId, [DateTime]$start) {
     if ($now -and $null -ne $now.date -and $now.date -lt $day) { return $now }
   }
   return $null
+}
+
+# RD on the event's day. The files hold a player's RD as of their last rating change, and RD grows each rating
+# period (day) without play: RD = min(sqrt(RD^2 + c^2), max), as advanceRD in src/GlickoCalculator.php does.
+function Get-RdOn([double]$rd, $asOf, [DateTime]$start) {
+  if ($null -eq $asOf) { return $rd }
+  $days = ($start.ToUniversalTime().Date - ([DateTime]$asOf).Date).Days
+  if ($days -le 0) { return $rd }
+  return [Math]::Min([Math]::Sqrt($rd * $rd + $RatingC * $RatingC * $days), $RatingMaxRd)
 }
 
 # ---------- Anonymizing ----------
@@ -439,13 +452,13 @@ foreach ($tid in $TournamentId) {
       $rating = $null; $rd = $null
       if ($r) {
         $rating = [int]([Math]::Round($r.rating / 10) * 10)
-        if ($null -ne $r.rd) { $rd = [int]([Math]::Round($r.rd / 5) * 5) }
+        if ($null -ne $r.rd) { $rd = [int]([Math]::Round((Get-RdOn $r.rd $r.date $start) / 5) * 5) }
         $rated++
       }
       $p | Add-Member -NotePropertyName rating -NotePropertyValue $rating -Force
       $p | Add-Member -NotePropertyName ratingRd -NotePropertyValue $rd -Force
     }
-    $ratingNote = [ordered]@{ asOf = $start.Date.ToString('yyyy-MM-dd'); rated = $rated; rounding = 'rating to 10, rd to 5' }
+    $ratingNote = [ordered]@{ asOf = $start.Date.ToString('yyyy-MM-dd'); rated = $rated; rounding = 'rating to 10, rd to 5'; rd = 'advanced to the event day' }
     Write-Host "  ratings from before $($start.Date.ToString('yyyy-MM-dd')): $rated of $($players.Count) players"
   }
 
