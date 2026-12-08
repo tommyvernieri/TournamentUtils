@@ -153,17 +153,19 @@ function Get-RatingCsv([string]$which) {
   return $file
 }
 
-# The column of a CSV header for one of several likely names (case and punctuation ignored), else null.
+# The column of a CSV header for one of several likely names, else null. Case, punctuation and any
+# parenthesized part are ignored, so "Last Rating Period (Data from: 2026-12-05)" is "lastratingperiod".
 function Find-Column([string[]]$header, [string[]]$names) {
   foreach ($want in $names) {
     foreach ($h in $header) {
-      if (($h -replace '[^a-zA-Z]', '').ToLower() -eq ($want -replace '[^a-zA-Z]', '').ToLower()) { return $h }
+      if ((($h -replace '\([^)]*\)', '') -replace '[^a-zA-Z]', '').ToLower() -eq ($want -replace '[^a-zA-Z]', '').ToLower()) { return $h }
     }
   }
   return $null
 }
 
-# Reads a ratings CSV into rows of { user, ifpa, rating, rd, date }. Stops, showing only the header (never a
+# Reads a ratings CSV into rows of { user, ifpa, rating, rd, date }. In the latest-ratings file the date is the
+# player's last rating period, when their rating last changed. Stops, showing only the header (never a
 # data row), when it can't tell which columns hold the player and the rating.
 function Read-RatingCsv([string]$file, [bool]$needDate) {
   $rows = Import-Csv -Path $file
@@ -174,7 +176,7 @@ function Read-RatingCsv([string]$file, [bool]$needDate) {
     ifpa   = Find-Column $header @('ifpaId', 'ifpa_id', 'ifpa', 'ifpaNumber')
     rating = Find-Column $header @('rating', 'value', 'newRating', 'ratingValue')
     rd     = Find-Column $header @('rd', 'ratingDeviation', 'deviation', 'newRd')
-    date   = Find-Column $header @('date', 'ratingPeriod', 'period', 'periodDate', 'createdAt', 'created_at', 'processedAt', 'updatedAt')
+    date   = Find-Column $header @('date', 'lastRatingPeriod', 'ratingPeriod', 'period', 'periodDate', 'createdAt', 'created_at', 'processedAt', 'updatedAt')
   }
   if ((-not $col.user -and -not $col.ifpa) -or -not $col.rating -or ($needDate -and -not $col.date)) {
     throw ("Can't tell the columns of $(Split-Path $file -Leaf). Its header is: " + ($header -join ', ') +
@@ -196,7 +198,7 @@ $script:RatingData = $null
 function Get-RatingData {
   if ($null -eq $script:RatingData) {
     $revisions = Read-RatingCsv (Get-RatingCsv 'revisions') $true
-    $latest = Read-RatingCsv (Get-RatingCsv 'latest') $false
+    $latest = Read-RatingCsv (Get-RatingCsv 'latest') $true
     $byKey = @{}
     foreach ($r in $revisions) {
       foreach ($k in @("u:$($r.user)", "i:$($r.ifpa)")) {
@@ -210,14 +212,15 @@ function Get-RatingData {
       if ($r.user) { $now["u:$($r.user)"] = $r }
       if ($r.ifpa) { $now["i:$($r.ifpa)"] = $r }
     }
-    $script:RatingData = @{ revisions = $byKey; latest = $now; oldest = ($revisions | Measure-Object -Property date -Minimum).Minimum }
+    $script:RatingData = @{ revisions = $byKey; latest = $now }
   }
   return $script:RatingData
 }
 
 # A player's rating from before `start`: their last change dated before the event's day (UTC) — Match Play counts
-# an event a week after it, so nothing of the event is in it — else, with no change since, their latest rating.
-# Null where neither says (a change after the event and none before it in the year the file covers).
+# an event a week after it, so nothing of the event is in it — else their latest rating, if its last rating period
+# is before that day too. Null otherwise: their rating changed after the event and the year of changes doesn't
+# show what it was before.
 function Get-RatingBefore([string]$userId, [string]$ifpaId, [DateTime]$start) {
   $data = Get-RatingData
   $day = $start.ToUniversalTime().Date
@@ -227,11 +230,11 @@ function Get-RatingBefore([string]$userId, [string]$ifpaId, [DateTime]$start) {
   foreach ($k in $keys) {
     $changes = $data.revisions[$k]
     if ($changes) {
-      $before = @($changes | Where-Object { $_.date -lt $day } | Sort-Object date)
+      $before = @($changes | Where-Object { $null -ne $_.date -and $_.date -lt $day } | Sort-Object date)
       if ($before.Count -gt 0) { return $before[-1] }
-      if ($data.oldest -lt $day) { return $null }
     }
-    if ($data.latest.ContainsKey($k)) { return $data.latest[$k] }
+    $now = $data.latest[$k]
+    if ($now -and $null -ne $now.date -and $now.date -lt $day) { return $now }
   }
   return $null
 }

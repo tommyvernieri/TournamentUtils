@@ -17,8 +17,8 @@ powershell -ExecutionPolicy Bypass -File .\Export-MpeTournament.ps1 210709 20298
   documentation points to; not the API), cached one copy a day in the temp
   folder, never in the repository, since they hold names. The rating is the
   player's last change dated before the event's day, else their latest rating
-  when they've had no change since; Match Play counts an event a week after it,
-  so none of the event is in it. Ratings are rounded (to 10, RD to 5) so a
+  when its last rating period is before that day too (else none); Match Play
+  counts an event a week after it, so none of the event is in it. Ratings are rounded (to 10, RD to 5) so a
   value can't be looked up in those files. If the files' columns aren't the
   ones it expects, it stops and shows only their header row.
 
