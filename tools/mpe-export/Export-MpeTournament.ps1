@@ -351,7 +351,7 @@ function Find-Leftovers($obj, [hashtable]$realIds, [string]$path, $warnings) {
   if (-not ($obj -is [System.Management.Automation.PSCustomObject])) { return }
   foreach ($p in @($obj.PSObject.Properties)) {
     $v = $p.Value
-    if (($v -is [int] -or $v -is [long]) -and $p.Name -notmatch 'arena|round|game|tournament|bank|index|count|seed|points|position|rating') {
+    if (($v -is [int] -or $v -is [long]) -and $p.Name -notmatch 'arena|round|game|tournament|bank|index|count|seed|points|position|rating|score|strokes') {
       if ($realIds.ContainsKey([string][long]$v)) {
         [void]$warnings.Add("$path.$($p.Name)"); $obj.($p.Name) = '?P'
       }
@@ -392,6 +392,17 @@ foreach ($tid in $TournamentId) {
   }
   $games = $g.items
 
+  # Pingolf and best game results are single player games (one per player per hole/arena), not games.
+  # Fetched for those formats, or whenever the tournament has no multi-player games.
+  $singleGames = @()
+  $sg = $null
+  $singleSource = $null
+  if (([string]$tournament.type -match 'golf|best|card') -or $games.Count -eq 0) {
+    $singleSource = "/api/tournaments/$tid/single-player-games?limit=500&sortBy=createdAt"
+    try { $sg = Get-AllPages $singleSource; $singleGames = $sg.items }
+    catch { Write-Host "  single player games unavailable ($(Get-StatusCode $_))"; $singleSource = $null }
+  }
+
   $standings = $null
   try { $standings = Get-Items (Invoke-Api "/api/tournaments/$tid/standings") }
   catch { Write-Host "  standings unavailable ($(Get-StatusCode $_))" }
@@ -410,6 +421,7 @@ foreach ($tid in $TournamentId) {
     round      = Get-KeyList $rounds
     game       = Get-KeyList $games
     standing   = Get-KeyList $standings
+    singlePlayerGame = Get-KeyList $singleGames
   }
   if ($players.Count -gt 0 -and $players[0].PSObject.Properties['tournamentPlayer']) { $keys.playerPivot = Get-KeyList $players[0].tournamentPlayer }
   if ($arenas.Count -gt 0 -and $arenas[0].PSObject.Properties['tournamentArena']) { $keys.arenaPivot = Get-KeyList $arenas[0].tournamentArena }
@@ -427,9 +439,13 @@ foreach ($tid in $TournamentId) {
     $realIds[[string][long]$p.playerId] = $true
   }
   # Players that appear in games but not in the player list.
-  foreach ($gm in $games) {
-    if ($gm.PSObject.Properties['playerIds']) {
-      foreach ($gpid in @($gm.playerIds)) {
+  foreach ($gm in @($games) + @($singleGames)) {
+    if ($null -eq $gm) { continue }
+    $gids = @()
+    if ($gm.PSObject.Properties['playerIds']) { $gids += @($gm.playerIds) }
+    if ($gm.PSObject.Properties['playerId'] -and $null -ne $gm.playerId) { $gids += $gm.playerId }
+    if ($gids.Count -gt 0) {
+      foreach ($gpid in $gids) {
         $k = [string][long]$gpid
         if (-not $map.ContainsKey($k)) { $n++; $map[$k] = ('P{0:D3}' -f $n); $realIds[$k] = $true }
       }
@@ -466,12 +482,14 @@ foreach ($tid in $TournamentId) {
   Protect-Object $rounds $map 'round'
   Protect-Object $games $map 'game'
   Protect-Object $standings $map 'standing'
+  Protect-Object $singleGames $map 'game'
 
   $warnings = New-Object System.Collections.ArrayList
   Find-Leftovers $tournament $realIds 'tournament' $warnings
   Find-Leftovers $rounds $realIds 'rounds' $warnings
   Find-Leftovers $games $realIds 'games' $warnings
   Find-Leftovers $standings $realIds 'standings' $warnings
+  Find-Leftovers $singleGames $realIds 'singlePlayerGames' $warnings
 
   $out = [ordered]@{
     export = [ordered]@{
@@ -479,6 +497,8 @@ foreach ($tid in $TournamentId) {
       exportedAt   = (Get-Date).ToUniversalTime().ToString('o')
       gamesSource  = ($gamesSource -replace '\d{4,}', '{id}')
       gamesPages   = $g.pages
+      singlePlayerGamesSource = if ($singleSource) { $singleSource -replace '\d{4,}', '{id}' } else { $null }
+      singlePlayerGamesPages  = if ($sg) { $sg.pages } else { @() }
       playerCount  = $map.Count
       rawKeys      = $keys
       warnings     = $warnings.ToArray()
@@ -488,12 +508,13 @@ foreach ($tid in $TournamentId) {
     rounds     = $rounds
     games      = $games
     standings  = $standings
+    singlePlayerGames = $singleGames
   }
 
   $file = Join-Path $OutDir "tournament-$tid.json"
   $json = $out | ConvertTo-Json -Depth 30
   [IO.File]::WriteAllText($file, $json, (New-Object Text.UTF8Encoding($false)))
-  Write-Host "  wrote $file ($($games.Count) games, $($map.Count) players, $($warnings.Count) warnings)"
+  Write-Host "  wrote $file ($($games.Count) games, $($singleGames.Count) single player games, $($map.Count) players, $($warnings.Count) warnings)"
 }
 
 Write-Host "Done: $script:RequestCount API requests."

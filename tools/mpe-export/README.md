@@ -29,6 +29,10 @@ powershell -ExecutionPolicy Bypass -File .\Export-MpeTournament.ps1 210709 20298
   ```powershell
   powershell -ExecutionPolicy Bypass -File .\Export-MpeTournament.ps1 -Ratings 277725 279085 280385
   ```
+- Pingolf (and best game) results are single player games, one per player per
+  hole. For those formats, or any tournament without multi-player games, the
+  export adds them as `singlePlayerGames` (from
+  `/api/tournaments/{id}/single-player-games`, 500 a page).
 - The token comes from `$env:MATCHPLAY_API_TOKEN`, or a hidden prompt. It is
   never written to disk.
 - Player ids become `P001`, `P002`, ... (numbered by seed). Names, IFPA
@@ -42,4 +46,4 @@ powershell -ExecutionPolicy Bypass -File .\Export-MpeTournament.ps1 210709 20298
 - Throttled to at most one request every 2 seconds (30 per minute, a quarter
   of the API's general limit), at most 20 tournaments and 50 pages per list
   per run. A 429 or 5xx waits (honoring `Retry-After`) and retries up to 3
-  times. One tournament is about 5 requests.
+  times. One tournament is about 5 requests (6 for pingolf).
